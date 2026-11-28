@@ -2948,6 +2948,16 @@ def main() -> int:
             log.replace("beamPitch=0.0", "beamPitch=-20.0", 1), status, root
         )
         assert any("smoke fixture beam is not near-horizontal" in error for error in steep_fixture_errors), steep_fixture_errors
+        steep_rendered_errors = verify_wisp_zap_client.verify(
+            log.replace(
+                "TC_SMOKE_WISP_SIDE_VIEW_RENDERED=YES id=17 beamYaw=0.0 beamPitch=0.0",
+                "TC_SMOKE_WISP_SIDE_VIEW_RENDERED=YES id=17 beamYaw=0.0 beamPitch=-20.0",
+                1,
+            ),
+            status,
+            root,
+        )
+        assert any("render-stage camera did not preserve broadside yaw and beam-midpoint pitch" in error for error in steep_rendered_errors), steep_rendered_errors
         misaligned_side_view_errors = verify_wisp_zap_client.verify(
             log.replace("beamYaw=0.0 beamPitch=0.0 yaw=85.0", "beamYaw=65.0 beamPitch=0.0 yaw=85.0", 1), status, root
         )

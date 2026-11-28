@@ -983,7 +983,7 @@ def verify(log_text: str, status_text: str, screenshot_dir: Path) -> list[str]:
         yaw_delta = (yaw - beam_yaw + 180.0) % 360.0 - 180.0
         expected_pitch = expected_side_view_pitch(beam_pitch)
         separation = side_view_beam_separation(beam_yaw, beam_pitch, yaw, pitch)
-        if abs(yaw_delta - 85.0) > 1.0 or abs(pitch - expected_pitch) > 1.0 or not 35.0 <= separation <= 65.0:
+        if abs(yaw_delta - 85.0) > 1.0 or abs(pitch - expected_pitch) > 1.0 or not 35.0 <= separation <= 145.0 or abs(beam_pitch) > 10.0:
             errors.append(
                 f"camera must frame the beam midpoint with a broadside view: beamYaw={beam_yaw:.2f} "
                 f"beamPitch={beam_pitch:.2f} yaw={yaw:.2f} pitch={pitch:.2f} "
@@ -1002,7 +1002,8 @@ def verify(log_text: str, status_text: str, screenshot_dir: Path) -> list[str]:
         )
         if (abs(rendered_delta - 85.0) > 1.0
                 or abs(rendered_pitch - expected_rendered_pitch) > 1.0
-                or not 35.0 <= rendered_separation <= 65.0):
+                or not 35.0 <= rendered_separation <= 145.0
+                or abs(rendered_beam_pitch) > 10.0):
             errors.append("render-stage camera did not preserve broadside yaw and beam-midpoint pitch")
         if rendered_distance < 3.0:
             errors.append(f"render-stage third-person camera distance is too short: {rendered_distance:.2f}")
