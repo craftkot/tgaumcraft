@@ -142,6 +142,32 @@ def render() -> str:
     exit 1
   }
 
+  wisp_wait_for_fresh_fill_result() {
+    local after_lines="$1" min_blocks="$2" max_blocks="$3" match relative_line line_number changed
+    for _ in $(seq 1 200); do
+      match="$(tail -n +"$((after_lines + 1))" client-smoke/client.log \
+        | grep -n -E -m1 'Successfully filled [0-9]+ block\(s\)' || true)"
+      if [ -n "$match" ]; then
+        relative_line="$(cut -d: -f1 <<< "$match")"
+        match="$(cut -d: -f2- <<< "$match")"
+        line_number="$((after_lines + relative_line))"
+        changed="$(sed -E 's/.*Successfully filled ([0-9]+) block\(s\).*/\1/' <<< "$match")"
+        if ! [[ "$changed" =~ ^[0-9]+$ ]] || [ "$changed" -lt "$min_blocks" ] || [ "$changed" -gt "$max_blocks" ]; then
+          echo "WISP_SIGHTLINE_CLEAR_COUNT_REJECTED=changed:$changed expected:$min_blocks..$max_blocks" | tee -a client-smoke-status.txt
+          tail -40 client-smoke/client.log >&2
+          return 1
+        fi
+        WISP_SIGHTLINE_CLEAR_CHANGED="$changed"
+        echo "WISP_SERVER_OR_CLIENT_MARKER_CONFIRMED=Successfully filled $changed block(s) line=$line_number" | tee -a client-smoke-status.txt
+        return 0
+      fi
+      sleep 0.01
+    done
+    echo "WISP_FRESH_FILL_RESULT_TIMEOUT=afterLine:$after_lines expected:$min_blocks..$max_blocks" | tee -a client-smoke-status.txt
+    tail -120 client-smoke/client.log >&2
+    return 1
+  }
+
   wisp_start_zap_video_capture() {
     local progress="client-smoke/wisp-zap-video-progress.txt"
     rm -f "$progress" client-smoke/wisp-zap-video.mp4
@@ -413,7 +439,7 @@ PY
 
   wisp_move_player_to_live_wisp() {
     local after_lines="$1" teleport_match relative_line
-    local player_x player_y player_z staging_log_lines support_log_lines sightline_log_lines live_support_log_lines
+    local player_x player_y player_z staging_log_lines support_log_lines live_support_log_lines sightline_log_lines
 
     # BETA26 Wisp flight is implemented in this entity's custom server tick;
     # vanilla NoAI does not stop it. Freeze this exact Wisp only in smoke mode.
@@ -430,16 +456,6 @@ PY
     wisp_wait_for_fresh_log_marker "$support_log_lines" "Successfully filled 36 block(s)"
     echo 'WISP_CAMERA_SUPPORT_PREBUILT=YES relativeTo=LIVE_WISP_XZ_AND_Y relativeY=-8..-5 block=minecraft:obsidian radius=1' | tee -a client-smoke-status.txt
     echo 'WISP_CAMERA_SUPPORT_PLATFORM=YES checked=live_wisp_fill blocks=36' | tee -a client-smoke-status.txt
-
-    # The initial 9x9 stone staging floor is at Y=148. After the live-Wisp
-    # reposition it intersects the player's body and eye ray; the completed
-    # client frame then reports BLOCK at that floor instead of the Wisp entity.
-    # Remove this smoke-only floor while Creative. The live obsidian support pad
-    # above remains intact and catches the player after the teleport.
-    sightline_log_lines="$(wc -l < client-smoke/client.log)"
-    wisp_fast_command '/fill 6 148 6 14 148 14 minecraft:air replace minecraft:stone' 0.5 2
-    wisp_wait_for_fresh_log_marker "$sightline_log_lines" "Successfully filled 81 block(s)"
-    echo 'WISP_CAMERA_SIGHTLINE_CLEAR=YES originalFloor=6,148,6..14,148,14 blocks=81' | tee -a client-smoke-status.txt
 
     # Teleport two blocks below the frozen Wisp. The player-relative setblock/check
     # remains authoritative; the same-ID hit and <=3.01 hitDistance prove actual reach.
@@ -463,6 +479,15 @@ PY
         echo 'WISP_CAMERA_LIVE_SUPPORT=YES checked=player_block_below block=minecraft:obsidian' | tee -a client-smoke-status.txt
         echo "WISP_CAMERA_REPOSITION=LIVE_WISP_MELEE_POSITION $WISP_ATTACK_REPOSITION_LINE" | tee -a client-smoke-status.txt
         echo 'WISP_CAMERA_REANCHORED=LIVE_WISP_MELEE_POSITION' | tee -a client-smoke-status.txt
+
+        # Clear the original floor only after teleport and server-confirmed support.
+        # The 3x3 pad can replace up to nine stone blocks at Y=148, so the valid
+        # remaining count is 72..81 rather than an unconditional 81.
+        sightline_log_lines="$(wc -l < client-smoke/client.log)"
+        wisp_fast_command '/fill 6 148 6 14 148 14 minecraft:air replace minecraft:stone' 0.5 2
+        wisp_wait_for_fresh_fill_result "$sightline_log_lines" 72 81
+        echo "WISP_SIGHTLINE_FILL_RESULT=YES changed=$WISP_SIGHTLINE_CLEAR_CHANGED min=72 max=81" | tee -a client-smoke-status.txt
+        echo "WISP_CAMERA_SIGHTLINE_CLEAR=YES originalFloor=6,148,6..14,148,14 changed=$WISP_SIGHTLINE_CLEAR_CHANGED min=72 max=81" | tee -a client-smoke-status.txt
         return 0
       fi
       sleep 0.025
