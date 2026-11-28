@@ -2181,3 +2181,17 @@ This refinement supersedes the earlier temporary 10% mean-threshold note; no pro
 
 
 - Review follow-up on `cc44801`: corrected the negative no-support harness to read the generated client log before asserting that teleport never occurred, and moved the synthetic verifier marker definition before its first use. This is a test-only correction; it does not change the prebuild sequence or game behavior. The parent CI had not yet completed when this correction was made.
+
+
+## 2026-11-28 — assert the Wisp support gate prevents teleport dispatch
+
+- Fresh main inputs re-read: main HEAD a4280834adc5a20b6951098af937d30ca4aeca56, AGENTS.md, ROADMAP_RU.md, analysis/PARALLEL_WORKFLOW_RU.md, and analysis/PROGRESS_AUDIT_2026_10_16.md. Main still reserves integration for PRs; the explicit closure lane remains on feature/closure-near-complete. No main roadmap, shared CI, Gradle, registry, localization, or other feature branch changed.
+- The previous negative no-prebuilt-support harness asserted that no server teleport response appeared. That did not directly prove the client never dispatched the teleport command. Added a command log and an exact ordered command assertion: freeze the same Wisp, build the 36-block pad, place the Wisp-relative player support, query/confirm that support, and then stop. The test now explicitly rejects any tp @p dispatch when the support marker is absent, in addition to requiring non-zero exit, missing success markers, and no server teleport response.
+- Changed files in this code iteration: tools/test_wisp_zap_client_smoke.py only. No production Java, renderer, Wisp AI, hitbox, damage, payload, camera thresholds, assets, Gradle, workflow YAML, registries, localization, or other lane changed.
+- Code/test commit: [bc4096d](https://github.com/craftkot/tgaumcraft/commit/bc4096d6a8a9fe739de0c548e92742359f680dd9).
+- Fresh open-PR inventory contains #1–#62. I checked changed filenames for every other open PR (#1–#3 and #5–#62); none overlaps tools/test_wisp_zap_client_smoke.py, tools/verify_wisp_zap_client.py, tools/client_wisp_zap_smoke.py, or this lane journal.
+- Exact-SHA workflows for bc4096d were created: Wisp real-client [#46177296617](https://github.com/craftkot/tgaumcraft/actions/runs/46177296617), Wisp geometry [#46177296673](https://github.com/craftkot/tgaumcraft/actions/runs/46177296673), Full Port CI [#46177296547](https://github.com/craftkot/tgaumcraft/actions/runs/46177296547), and Aura/Crystal GameTests [#46177296680](https://github.com/craftkot/tgaumcraft/actions/runs/46177296680). At this journal update, Wisp client/geometry and Aura GameTests are QUEUED; Full Port CI is IN_PROGRESS after its Core parity step SUCCESS. CircleCI verify-connection is SUCCESS. No Python contract, generated Bash syntax, NeoForge build, dedicated-server, GameTest, or real-client visual PASS is claimed until the corresponding exact-SHA jobs finish.
+- PR #4 remains OPEN / DRAFT / UNMERGED; compare against main reports 2,215 commits ahead, 0 behind, and 300 changed files. This is still too broad to merge as one unit. No merge or force-push.
+- Fixed audit remains 59/100 (M16 4/6, M08 5/9); no point or category closure for a smoke-test hardening change.
+- Next: inspect exact-SHA Wisp job #46177296617. Require the complete offline contract, generated bash -n, same-ID Survival hit, accepted server damage/target, matching zap payload, pixel-confirmed FXBolt ages 1/2/3 with the unchanged BETA26 fade gate, and no bolt after age 4. Only after Wisp acceptance move to the remaining M16 visual gaps, then M08.
+
