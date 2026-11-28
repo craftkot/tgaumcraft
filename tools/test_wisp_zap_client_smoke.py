@@ -607,6 +607,8 @@ def _test_attack_cursor_starts_after_live_reposition(generated: str) -> None:
             "    *\"add tc_wisp_zap_smoke_staging\"*) printf 'TC_SMOKE_WISP_STAGING_FROZEN=YES id=17\\n' >> client-smoke/client.log ;;\n"
             "    *\"run fill ~-1 ~-8 ~-1 ~1 ~-5 ~1 minecraft:obsidian\"*) printf 'Successfully filled 36 block(s)\\n' >> client-smoke/client.log ;;\n"
             "    *\"/fill 6 148 6 14 148 14 minecraft:air\"*) printf 'Successfully filled 81 block(s)\\n' >> client-smoke/client.log ;;\n"
+            "    *\"/execute if block 11 148 9 minecraft:air run say TC_SMOKE_WISP_SIGHTLINE_BLOCK_CLEAR=YES\"*) printf 'TC_SMOKE_WISP_SIGHTLINE_BLOCK_CLEAR=YES\\n' >> client-smoke/client.log ;;\n"
+            "    *\"/execute at @p if block ~ ~-1 ~ minecraft:obsidian if block ~ ~-2 ~ minecraft:air run say TC_SMOKE_WISP_LIVE_SUPPORT_HEIGHT=YES\"*) printf 'TC_SMOKE_WISP_LIVE_SUPPORT_HEIGHT=YES\\n' >> client-smoke/client.log ;;\n"
             "    *\"run tp @p ~1.0 ~-2 ~2.0 facing entity @s eyes\"*) printf 'Teleported Dev to 13.886421, 153.206460, 12.687089\\n' >> client-smoke/client.log ;;\n"
             "    *\"if block ~ ~-1 ~ minecraft:obsidian run say TC_SMOKE_WISP_LIVE_SUPPORT_BLOCK=YES\"*) printf 'TC_SMOKE_WISP_LIVE_SUPPORT_BLOCK=YES\\n' >> client-smoke/client.log ;;\n"
             "    *\"remove tc_wisp_zap_smoke_staging\"*) printf 'TC_SMOKE_WISP_STAGING_RELEASED=YES id=17\\n' >> client-smoke/client.log ;;\n"
@@ -639,6 +641,8 @@ def _test_attack_cursor_starts_after_live_reposition(generated: str) -> None:
             "/execute at @p run setblock ~ ~-1 ~ minecraft:obsidian",
             "/execute at @p if block ~ ~-1 ~ minecraft:obsidian run say TC_SMOKE_WISP_LIVE_SUPPORT_BLOCK=YES",
             "/fill 6 148 6 14 148 14 minecraft:air",
+            "/execute if block 11 148 9 minecraft:air run say TC_SMOKE_WISP_SIGHTLINE_BLOCK_CLEAR=YES",
+            "/execute at @p if block ~ ~-1 ~ minecraft:obsidian if block ~ ~-2 ~ minecraft:air run say TC_SMOKE_WISP_LIVE_SUPPORT_HEIGHT=YES",
             "/tag @e[type=thaumcraft:wisp,name=tc_wisp_zap_smoke,limit=1] remove tc_wisp_zap_smoke_staging",
         ], commands
         status = (root / "client-smoke-status.txt").read_text(encoding="utf-8")
@@ -647,17 +651,23 @@ def _test_attack_cursor_starts_after_live_reposition(generated: str) -> None:
         assert "WISP_SERVER_OR_CLIENT_MARKER_CONFIRMED=Successfully filled 81 block(s) line=6" in status, status
         assert "WISP_SIGHTLINE_FILL_RESULT=YES changed=81 min=81 max=81" in status, status
         assert "WISP_CAMERA_SIGHTLINE_CLEAR=YES originalFloor=6,148,6..14,148,14 changed=81 min=81 max=81" in status, status
+        assert "WISP_CAMERA_SIGHTLINE_BLOCK_CLEAR=YES block=11,148,9" in status, status
+        assert "WISP_CAMERA_LIVE_SUPPORT_HEIGHT=YES blockBelow=obsidian blockTwoBelow=air" in status, status
         assert "WISP_CAMERA_LIVE_SUPPORT=YES checked=player_block_below block=minecraft:obsidian" in status, status
         assert status.count("WISP_CAMERA_STAGING_FREEZE=YES") == 1, status
         assert status.count("WISP_CAMERA_SUPPORT_PREBUILT=YES") == 1, status
         assert status.count("WISP_CAMERA_SUPPORT_PLATFORM=YES") == 1, status
         assert status.count("WISP_CAMERA_SIGHTLINE_CLEAR=YES") == 1, status
+        assert status.count("WISP_CAMERA_SIGHTLINE_BLOCK_CLEAR=YES") == 1, status
+        assert status.count("WISP_CAMERA_LIVE_SUPPORT_HEIGHT=YES") == 1, status
         assert status.count("WISP_CAMERA_LIVE_SUPPORT=YES") == 1, status
         assert status.count("WISP_CAMERA_STAGING_RELEASE=YES") == 1, status
         assert "WISP_SERVER_OR_CLIENT_MARKER_CONFIRMED=TC_SMOKE_WISP_STAGING_FROZEN=YES line=2" in status, status
         assert "WISP_SERVER_OR_CLIENT_MARKER_CONFIRMED=Successfully filled 36 block(s) line=3" in status, status
         assert "WISP_SERVER_OR_CLIENT_MARKER_CONFIRMED=TC_SMOKE_WISP_LIVE_SUPPORT_BLOCK=YES line=5" in status, status
-        assert "WISP_SERVER_OR_CLIENT_MARKER_CONFIRMED=TC_SMOKE_WISP_STAGING_RELEASED=YES id=17 line=7" in status, status
+        assert "WISP_SERVER_OR_CLIENT_MARKER_CONFIRMED=TC_SMOKE_WISP_SIGHTLINE_BLOCK_CLEAR=YES line=7" in status, status
+        assert "WISP_SERVER_OR_CLIENT_MARKER_CONFIRMED=TC_SMOKE_WISP_LIVE_SUPPORT_HEIGHT=YES line=8" in status, status
+        assert "WISP_SERVER_OR_CLIENT_MARKER_CONFIRMED=TC_SMOKE_WISP_STAGING_RELEASED=YES id=17 line=9" in status, status
         assert "WISP_CAMERA_REPOSITION=LIVE_WISP_MELEE_POSITION Teleported Dev to 13.886421, 153.206460, 12.687089" in status, status
 
     # A release before accepted server damage/target assignment must not remove the tag.
@@ -761,6 +771,8 @@ wisp_fast_command() {
     *"run tp @p ~1.0 ~-2 ~2.0 facing entity @s eyes"*) printf 'Teleported Dev to 13.886421, 153.206460, 12.687089\n' >> client-smoke/client.log ;;
     *"if block ~ ~-1 ~ minecraft:obsidian run say TC_SMOKE_WISP_LIVE_SUPPORT_BLOCK=YES"*) printf 'TC_SMOKE_WISP_LIVE_SUPPORT_BLOCK=YES\n' >> client-smoke/client.log ;;
     *"/fill 6 148 6 14 148 14 minecraft:air"*) printf 'Successfully filled 81 block(s)\n' >> client-smoke/client.log ;;
+    *"/execute if block 11 148 9 minecraft:air run say TC_SMOKE_WISP_SIGHTLINE_BLOCK_CLEAR=YES"*) printf 'TC_SMOKE_WISP_SIGHTLINE_BLOCK_CLEAR=YES\n' >> client-smoke/client.log ;;
+    *"/execute at @p if block ~ ~-1 ~ minecraft:obsidian if block ~ ~-2 ~ minecraft:air run say TC_SMOKE_WISP_LIVE_SUPPORT_HEIGHT=YES"*) printf 'TC_SMOKE_WISP_LIVE_SUPPORT_HEIGHT=YES\n' >> client-smoke/client.log ;;
   esac
 }
 ''' + fresh_marker_function + fresh_fill_result_function + reposition_function + r'''
@@ -778,6 +790,8 @@ wisp_move_player_to_live_wisp 1
         assert result.returncode == 0, result.stdout + result.stderr
         assert "WISP_SIGHTLINE_FILL_RESULT=YES changed=81 min=81 max=81" in status, status
         assert "WISP_CAMERA_SIGHTLINE_CLEAR=YES" in status, status
+        assert "WISP_CAMERA_SIGHTLINE_BLOCK_CLEAR=YES" in status, status
+        assert "WISP_CAMERA_LIVE_SUPPORT_HEIGHT=YES" in status, status
         assert "WISP_CAMERA_LIVE_SUPPORT=YES" in status, status
 
     # A partial sightline clear must fail closed after support.
@@ -830,6 +844,8 @@ wisp_move_player_to_live_wisp 1
             "    *\"add tc_wisp_zap_smoke_staging\"*) printf 'TC_SMOKE_WISP_STAGING_FROZEN=YES id=17\\n' >> client-smoke/client.log ;;\n"
             "    *\"run fill ~-1 ~-8 ~-1 ~1 ~-5 ~1 minecraft:obsidian\"*) printf 'Successfully filled 36 block(s)\\n' >> client-smoke/client.log ;;\n"
             "    *\"/fill 6 148 6 14 148 14 minecraft:air\"*) printf 'Successfully filled 81 block(s)\\n' >> client-smoke/client.log ;;\n"
+            "    *\"/execute if block 11 148 9 minecraft:air run say TC_SMOKE_WISP_SIGHTLINE_BLOCK_CLEAR=YES\"*) printf 'TC_SMOKE_WISP_SIGHTLINE_BLOCK_CLEAR=YES\\n' >> client-smoke/client.log ;;\n"
+            "    *\"/execute at @p if block ~ ~-1 ~ minecraft:obsidian if block ~ ~-2 ~ minecraft:air run say TC_SMOKE_WISP_LIVE_SUPPORT_HEIGHT=YES\"*) printf 'TC_SMOKE_WISP_LIVE_SUPPORT_HEIGHT=YES\\n' >> client-smoke/client.log ;;\n"
             "    *\"run tp @p ~1.0 ~-2 ~2.0 facing entity @s eyes\"*) printf 'Teleported Dev to 13.886421, 153.206460, 12.687089\\n' >> client-smoke/client.log ;;\n"
             "  esac\n"
             "}\n"
@@ -2731,6 +2747,10 @@ def main() -> int:
         missing_support_height_status = status.replace(support_height_marker, "", 1)
         missing_support_height_errors = verify_wisp_zap_client.verify(log, missing_support_height_status, root)
         assert any("missing real-client status marker: " + support_height_marker in error for error in missing_support_height_errors), missing_support_height_errors
+
+        partial_clear_status = status.replace("Successfully filled 81 block(s) line=999", "Successfully filled 80 block(s) line=999", 1).replace("changed=81 min=81 max=81", "changed=80 min=81 max=81")
+        partial_clear_errors = verify_wisp_zap_client.verify(log, partial_clear_status, root)
+        assert any("sightline clear must replace all 81 blocks and match the server response" in error for error in partial_clear_errors), partial_clear_errors
 
         late_live_support_status = status.replace(
             "WISP_CAMERA_LIVE_SUPPORT=YES checked=player_block_below block=minecraft:obsidian\n", "", 1
