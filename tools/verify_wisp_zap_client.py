@@ -30,7 +30,7 @@ BASELINE_SCREENSHOTS = SCREENSHOTS[1:3]
 BOLT_BASELINE_SCREENSHOT = "79-wisp-third-person-before-zap.png"
 AIM_ROI = (128, 128, 448, 320)
 # The smoke viewport is 1024x768 at the left of the 1280x800 X11 root.
-# The 70-degree broadside view keeps both Wisp and player endpoints inside one additive-delta ROI.
+# The 85-degree broadside view keeps both Wisp and player endpoints inside one additive-delta ROI.
 BOLT_ROI = (768, 480, 128, 280)  # width, height, left, top
 VIEWPORT_WIDTH = 1024
 VIEWPORT_HEIGHT = 768
@@ -81,7 +81,7 @@ REQUIRED_STATUS = (
     "WISP_FIXTURE_TELEPORT=YES",
     "WISP_CAMERA_SUPPORT_PREBUILT=YES relativeTo=LIVE_WISP_XZ_AND_Y relativeY=-8..-5 block=minecraft:obsidian radius=1",
     "WISP_CAMERA_SUPPORT_PLATFORM=YES checked=live_wisp_fill blocks=36",
-    "WISP_CAMERA_PLAYER_SUPPORT_PREBUILT=YES relativeTo=LIVE_WISP_XZ_AND_Y offset=+1,-3,+2 block=minecraft:obsidian",
+    "WISP_CAMERA_PLAYER_SUPPORT_PREBUILT=YES relativeTo=LIVE_WISP_XZ_AND_Y offset=+1,-1,+2 block=minecraft:obsidian",
     "WISP_SIGHTLINE_FILL_RESULT=YES",
     "WISP_CAMERA_SIGHTLINE_CLEAR=YES originalFloor=6,148,6..14,148,14",
     "WISP_CAMERA_SIGHTLINE_BLOCK_CLEAR=YES block=11,148,9",
@@ -631,8 +631,10 @@ def extract_video_frames(status_file: Path, video_file: Path, screenshot_dir: Pa
             f"rendered side-view pitch does not frame the beam midpoint: "
             f"actual={rendered_pitch:.2f} expected={expected_pitch:.2f}"
         )
-    if not 35.0 <= separation <= 65.0:
-        errors.append(f"rendered camera is too close to the beam axis: separation={separation:.2f} degrees")
+    if not 35.0 <= separation <= 145.0:
+        errors.append(f"rendered camera is not broadside to the beam axis: separation={separation:.2f} degrees")
+    if abs(beam_pitch) > 10.0:
+        errors.append(f"smoke fixture beam is not near-horizontal: beamPitch={beam_pitch:.2f} degrees")
     if camera_distance < 3.0:
         errors.append(f"third-person side-view camera was obstructed/too close: {camera_distance:.2f} blocks")
     if [int(frame[2]) for frame in observed] != [1, 2, 3]:

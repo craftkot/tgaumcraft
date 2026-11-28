@@ -463,13 +463,13 @@ PY
     # Prebuild support before teleport: the chat round-trip is long enough for
     # an unsupported Creative player to fall below the Wisp-relative pad.
     player_support_log_lines="$(wc -l < client-smoke/client.log)"
-    wisp_fast_command '/execute as @e[type=thaumcraft:wisp,name=tc_wisp_zap_smoke,limit=1] at @s run setblock ~1 ~-3 ~2 minecraft:obsidian' 0.5 2
-    wisp_fast_command '/execute as @e[type=thaumcraft:wisp,name=tc_wisp_zap_smoke,limit=1] at @s if block ~1 ~-3 ~2 minecraft:obsidian run say TC_SMOKE_WISP_PLAYER_SUPPORT_PREBUILT=YES' 0.5 2
+    wisp_fast_command '/execute as @e[type=thaumcraft:wisp,name=tc_wisp_zap_smoke,limit=1] at @s run setblock ~1 ~-1 ~2 minecraft:obsidian' 0.5 2
+    wisp_fast_command '/execute as @e[type=thaumcraft:wisp,name=tc_wisp_zap_smoke,limit=1] at @s if block ~1 ~-1 ~2 minecraft:obsidian run say TC_SMOKE_WISP_PLAYER_SUPPORT_PREBUILT=YES' 0.5 2
     wisp_wait_for_fresh_log_marker "$player_support_log_lines" 'TC_SMOKE_WISP_PLAYER_SUPPORT_PREBUILT=YES'
-    echo 'WISP_CAMERA_PLAYER_SUPPORT_PREBUILT=YES relativeTo=LIVE_WISP_XZ_AND_Y offset=+1,-3,+2 block=minecraft:obsidian' | tee -a client-smoke-status.txt
+    echo 'WISP_CAMERA_PLAYER_SUPPORT_PREBUILT=YES relativeTo=LIVE_WISP_XZ_AND_Y offset=+1,-1,+2 block=minecraft:obsidian' | tee -a client-smoke-status.txt
 
     # The same-ID hit and <=3.01 hitDistance still prove actual melee reach.
-    wisp_fast_command '/execute as @e[type=thaumcraft:wisp,name=tc_wisp_zap_smoke,limit=1] at @s run tp @p ~1.0 ~-2 ~2.0 facing entity @s eyes' 0.5 2
+    wisp_fast_command '/execute as @e[type=thaumcraft:wisp,name=tc_wisp_zap_smoke,limit=1] at @s run tp @p ~1.0 ~ ~2.0 facing entity @s eyes' 0.5 2
     for _ in $(seq 1 200); do
       teleport_match="$(tail -n +"$((after_lines + 1))" client-smoke/client.log | grep -n -F 'Teleported Dev to ' | head -1 || true)"
       if [ -n "$teleport_match" ]; then
@@ -1111,7 +1111,7 @@ PY
   # Put the player on one known floor block and ask the server to prove that
   # exact block is obsidian before spawning or aiming at the Wisp.
   fixture_teleport_log_lines="$(wc -l < client-smoke/client.log)"
-  wisp_fast_command '/tp @p 12.5 149 10.5 0 -42'
+  wisp_fast_command '/tp @p 12.5 149 10.5 0 -31.2'
   wisp_wait_for_teleport "$fixture_teleport_log_lines"
   wisp_send_chat '/execute if block 12 148 10 minecraft:obsidian run say TC_SMOKE_WISP_SUPPORT_BLOCK=YES' 'TC_SMOKE_WISP_SUPPORT_BLOCK=YES'
   wisp_send_chat '/execute if entity @p[gamemode=creative] run say TC_SMOKE_WISP_PLAYER_CREATIVE=YES' 'TC_SMOKE_WISP_PLAYER_CREATIVE=YES'
@@ -1132,7 +1132,7 @@ PY
   # the trigger for the real click; no external screenshot is taken beforehand.
   wisp_start_zap_video_capture
   aim_log_lines="$(wc -l < client-smoke/client.log)"
-  wisp_fast_command "/summon thaumcraft:wisp 12.5 151.3 11.5 {Type:\"aer\",Tags:[\"tc_wisp_zap_smoke\"],CustomName:'{\"text\":\"tc_wisp_zap_smoke\"}',CustomNameVisible:0b}"
+  wisp_fast_command "/summon thaumcraft:wisp 12.5 151.0 11.5 {Type:\"aer\",Tags:[\"tc_wisp_zap_smoke\"],CustomName:'{\"text\":\"tc_wisp_zap_smoke\"}',CustomNameVisible:0b}"
   # BETA26 FXBolt joins the source and target entity base positions. Keep the Wisp
   # airborne so a depth-tested bolt is not buried in the platform surface.
   wisp_send_chat '/execute if entity @e[type=thaumcraft:wisp,name=tc_wisp_zap_smoke,limit=1] run say TC_SMOKE_WISP_NAMED_SOURCE=YES' 'TC_SMOKE_WISP_NAMED_SOURCE=YES'
