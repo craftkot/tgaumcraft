@@ -2195,3 +2195,13 @@ This refinement supersedes the earlier temporary 10% mean-threshold note; no pro
 - Fixed audit remains 59/100 (M16 4/6, M08 5/9); no point or category closure for a smoke-test hardening change.
 - Next: inspect exact-SHA Wisp job #46177296617. Require the complete offline contract, generated bash -n, same-ID Survival hit, accepted server damage/target, matching zap payload, pixel-confirmed FXBolt ages 1/2/3 with the unchanged BETA26 fade gate, and no bolt after age 4. Only after Wisp acceptance move to the remaining M16 visual gaps, then M08.
 
+
+
+### Exact-SHA results after the support-dispatch regression
+
+- Wisp geometry run [#46177296673](https://github.com/craftkot/tgaumcraft/actions/runs/46177296673) SUCCESS on code/test SHA bc4096d: BETA26 FXBolt geometry 37 assertions PASS and Wisp atlas frame/UV parity 24 assertions PASS.
+- Full Port CI [#46177296547](https://github.com/craftkot/tgaumcraft/actions/runs/46177296547) SUCCESS on bc4096d. The job completed Core parity, source/asset checks, NeoForge build, dedicated-server startup (Done 11.308s), and JAR artifact upload (artifact ID 15275847683). This is build/server evidence, not a Wisp client gameplay pass.
+- Wisp real-client [#46177296617](https://github.com/craftkot/tgaumcraft/actions/runs/46177296617) and Aura/Crystal GameTests [#46177296680](https://github.com/craftkot/tgaumcraft/actions/runs/46177296680) remain QUEUED at this poll. The Wisp offline contract and Bash syntax have not yet executed on this SHA; no real-client result is claimed.
+- Independent re-analysis of the older real-client artifact from [#45957627523](https://github.com/craftkot/tgaumcraft/actions/runs/45957627523), using the current verifier's exact ROI mask/component/normalization logic on video frames 761/763/766, reproduced integrated Aer signals per projected length of 1880.94 / 1437.77 / 764.47. Ratios are 1.308 and 1.881, both above the existing 1.20 gate. The screenshots visibly contain the bolt at all three ages. This supports the conclusion that the earlier median-brightness failure was a verifier metric problem; it is historical artifact analysis, not new-SHA gameplay acceptance.
+- BETA26 alpha remains source-shaped in LegacyWispZapGeometry: age 1 = 2/3, age 2 = 1/3, age 3 = 0.1; no production renderer or lifetime change was made.
+
