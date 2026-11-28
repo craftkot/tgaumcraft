@@ -559,6 +559,7 @@ def _test_attack_cursor_starts_after_live_reposition(generated: str) -> None:
     assert setblock_command in reposition_body and support_check_command in reposition_body
     assert sightline_block_clear_command in reposition_body and support_height_command in reposition_body
     assert "~2.0 facing entity @s eyes" in teleport_command
+    assert "run tp @p ~1.0 ~-2 ~ facing entity @s eyes" not in reposition_body
     assert "replace minecraft:stone" not in reposition_body
     assert reposition_body.index(staging_tag_add) < reposition_body.index(fill_command) < reposition_body.index(teleport_command) < reposition_body.index(setblock_command) < reposition_body.index(support_check_command) < reposition_body.index(sightline_clear_command) < reposition_body.index(sightline_block_clear_command) < reposition_body.index(support_height_command)
     assert reposition_body.count("run fill") == 1
@@ -2719,7 +2720,7 @@ def main() -> int:
         assert late_sightline_status != status, "late sightline fixture mutation did not change status order"
         late_sightline_errors = verify_wisp_zap_client.verify(log, late_sightline_status, root)
         assert any(
-            "the original stone staging floor must be cleared only after the player is teleported onto and server-confirmed on obsidian support"
+            "the full sightline plane must be cleared only after the player is teleported onto and server-confirmed on obsidian support"
             in error for error in late_sightline_errors
         ), late_sightline_errors
 
@@ -2738,7 +2739,7 @@ def main() -> int:
             log, late_live_support_status, root
         )
         assert any(
-            "the original stone staging floor must be cleared only after the player is teleported onto and server-confirmed on obsidian support" in error
+            "the full sightline plane must be cleared only after the player is teleported onto and server-confirmed on obsidian support" in error
             for error in late_live_support_errors
         ), late_live_support_errors
 
