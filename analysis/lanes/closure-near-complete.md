@@ -2267,3 +2267,14 @@ This refinement supersedes the earlier temporary 10% mean-threshold note; no pro
 - Main remains `a4280834adc5a20b6951098af937d30ca4aeca56`; PR [#4](https://github.com/craftkot/tgaumcraft/pull/4) remains OPEN / DRAFT / UNMERGED. Compare before this code commit: 2,231 commits ahead, 0 behind, 370 changed files. No merge or force-push.
 - Fixed rubric remains **59/100** (M16 **4/6**, M08 **5/9**). No score is awarded for a smoke-test correction; actual Wisp Survival hit, accepted server damage/target, matching payload, pixel-confirmed FXBolt ages 1/2/3, BETA26 fade, and age-4 expiry still require a fresh exact-SHA real-client run.
 - Next: inspect the workflows triggered by `723774e`. Require the exact-SHA offline Python contract, generated Bash syntax, then the actual Minecraft client. If the offline contract still fails, correct that specific regression fixture before any gameplay claims.
+
+### Exact-SHA CI poll for 723774e — 2026-11-28
+
+- Wisp geometry [#46189911842](https://github.com/craftkot/tgaumcraft/actions/runs/46189911842): **SUCCESS** on exact code SHA `723774ec6eea93edf1b30a54498b35eaee88502a`.
+- Wisp real-client [#46189911734](https://github.com/craftkot/tgaumcraft/actions/runs/46189911734): **IN_PROGRESS** at step 6 (BETA26 geometry + offline Python contract). Bash generation and Minecraft launch have not started. The job-log endpoint returned BlobNotFound while the job was still active; no failure or success is inferred.
+- Full Port CI [#46189911703](https://github.com/craftkot/tgaumcraft/actions/runs/46189911703): Core parity **SUCCESS**; NeoForge build **IN_PROGRESS**; dedicated-server smoke and JAR upload pending.
+- Aura/Crystal GameTests [#46189911907](https://github.com/craftkot/tgaumcraft/actions/runs/46189911907): native GameTests **IN_PROGRESS** after runner validation.
+- Other M16 workflows triggered by the code commit are mixed IN_PROGRESS/QUEUED; only their exact run results count for their respective visual/audio checks. No aggregate category acceptance is inferred.
+- Added a status comment to PR [#4](https://github.com/craftkot/tgaumcraft/pull/4), comment ID `7245795743`, linking the exact code commit and runs. PR remains OPEN / DRAFT / UNMERGED.
+- Branch comparison after the code + journal commits: `main` remains `a4280834adc5a20b6951098af937d30ca4aeca56`; lane is ahead 2,233 commits, 0 behind. The compare endpoint reports 300 changed paths (its response is capped); PR metadata previously reported 370 changed files. This oversized PR is not safe to merge as a unit.
+- Fixed audit remains **59/100** (M16 4/6, M08 5/9). Next: inspect the completed exact-SHA Wisp job, require offline contract + Bash syntax before evaluating the actual client, then inspect Full Port CI and Aura GameTests separately.
