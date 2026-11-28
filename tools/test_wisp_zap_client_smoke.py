@@ -2105,7 +2105,7 @@ def main() -> int:
         "Successfully filled 81 block(s)",
         "WISP_FIXTURE_PLATFORM_FILL=YES",
         '/fill 6 148 6 14 148 14 minecraft:obsidian',
-        '/tp @p 12.5 149 10.5 0 -42',
+        '/tp @p 12.5 149 10.5 0 -31.2',
         '/execute if block 12 148 10 minecraft:obsidian run say TC_SMOKE_WISP_SUPPORT_BLOCK=YES',
         "TC_SMOKE_WISP_SUPPORT_BLOCK=YES",
         "TC_SMOKE_WISP_NAMED_SOURCE=YES",
