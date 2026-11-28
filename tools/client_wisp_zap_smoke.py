@@ -457,9 +457,10 @@ PY
     echo 'WISP_CAMERA_SUPPORT_PREBUILT=YES relativeTo=LIVE_WISP_XZ_AND_Y relativeY=-8..-5 block=minecraft:obsidian radius=1' | tee -a client-smoke-status.txt
     echo 'WISP_CAMERA_SUPPORT_PLATFORM=YES checked=live_wisp_fill blocks=36' | tee -a client-smoke-status.txt
 
-    # Teleport two blocks below the frozen Wisp. The player-relative setblock/check
-    # remains authoritative; the same-ID hit and <=3.01 hitDistance prove actual reach.
-    wisp_fast_command '/execute as @e[type=thaumcraft:wisp,name=tc_wisp_zap_smoke,limit=1] at @s run tp @p ~1.0 ~-2 ~ facing entity @s eyes' 0.5 2
+    # Stand beside, not underneath, the 3x3 support pad. Its +2 Z offset keeps
+    # the player's one-block support outside the pad's opaque X/Z footprint.
+    # The same-ID hit and <=3.01 hitDistance still prove actual melee reach.
+    wisp_fast_command '/execute as @e[type=thaumcraft:wisp,name=tc_wisp_zap_smoke,limit=1] at @s run tp @p ~1.0 ~-2 ~2.0 facing entity @s eyes' 0.5 2
     for _ in $(seq 1 200); do
       teleport_match="$(tail -n +"$((after_lines + 1))" client-smoke/client.log | grep -n -F 'Teleported Dev to ' | head -1 || true)"
       if [ -n "$teleport_match" ]; then
@@ -480,14 +481,18 @@ PY
         echo "WISP_CAMERA_REPOSITION=LIVE_WISP_MELEE_POSITION $WISP_ATTACK_REPOSITION_LINE" | tee -a client-smoke-status.txt
         echo 'WISP_CAMERA_REANCHORED=LIVE_WISP_MELEE_POSITION' | tee -a client-smoke-status.txt
 
-        # Clear the original floor only after teleport and server-confirmed support.
-        # The 3x3 pad can replace up to nine stone blocks at Y=148, so the valid
-        # remaining count is 72..81 rather than an unconditional 81.
+        # Clear every block type from the sightline plane, not only stone: the
+        # temporary obsidian pad may overlap Y=148 and an opaque leftover blocks
+        # the Wisp ray. The player's support is outside that pad and must remain.
         sightline_log_lines="$(wc -l < client-smoke/client.log)"
-        wisp_fast_command '/fill 6 148 6 14 148 14 minecraft:air replace minecraft:stone' 0.5 2
+        wisp_fast_command '/fill 6 148 6 14 148 14 minecraft:air' 0.5 2
         wisp_wait_for_fresh_fill_result "$sightline_log_lines" 72 81
         echo "WISP_SIGHTLINE_FILL_RESULT=YES changed=$WISP_SIGHTLINE_CLEAR_CHANGED min=72 max=81" | tee -a client-smoke-status.txt
         echo "WISP_CAMERA_SIGHTLINE_CLEAR=YES originalFloor=6,148,6..14,148,14 changed=$WISP_SIGHTLINE_CLEAR_CHANGED min=72 max=81" | tee -a client-smoke-status.txt
+        wisp_send_chat '/execute if block 11 148 9 minecraft:air run say TC_SMOKE_WISP_SIGHTLINE_BLOCK_CLEAR=YES' 'TC_SMOKE_WISP_SIGHTLINE_BLOCK_CLEAR=YES'
+        echo 'WISP_CAMERA_SIGHTLINE_BLOCK_CLEAR=YES block=11,148,9' | tee -a client-smoke-status.txt
+        wisp_send_chat '/execute at @p if block ~ ~-1 ~ minecraft:obsidian if block ~ ~-2 ~ minecraft:air run say TC_SMOKE_WISP_LIVE_SUPPORT_HEIGHT=YES' 'TC_SMOKE_WISP_LIVE_SUPPORT_HEIGHT=YES'
+        echo 'WISP_CAMERA_LIVE_SUPPORT_HEIGHT=YES blockBelow=obsidian blockTwoBelow=air' | tee -a client-smoke-status.txt
         return 0
       fi
       sleep 0.025
