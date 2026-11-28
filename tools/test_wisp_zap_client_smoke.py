@@ -866,6 +866,51 @@ wisp_move_player_to_live_wisp 1
         assert "WISP_FRESH_MARKER_TIMEOUT=TC_SMOKE_WISP_LIVE_SUPPORT_BLOCK=YES" in status, status
         assert "WISP_CAMERA_LIVE_SUPPORT=YES" not in status, status
 
+    # A one-block support is required: a second solid block below it must stop repositioning.
+    with tempfile.TemporaryDirectory(prefix="tc-wisp-live-reposition-obstructed-support-height-") as directory:
+        root = Path(directory)
+        client_dir = root / "client-smoke"
+        client_dir.mkdir()
+        (client_dir / "client.log").write_text("PREEXISTING_FRAME=YES\n", encoding="utf-8")
+        (root / "client-smoke-status.txt").write_text("", encoding="utf-8")
+        commands_path = root / "commands.log"
+        harness = (
+            "set -euo pipefail\n"
+            "wisp_fast_command() {\n"
+            "  printf '%s\\n' \"$1\" >> commands.log\n"
+            "  case \"$1\" in\n"
+            "    *\"add tc_wisp_zap_smoke_staging\"*) printf 'TC_SMOKE_WISP_STAGING_FROZEN=YES id=17\\n' >> client-smoke/client.log ;;\n"
+            "    *\"run fill ~-1 ~-8 ~-1 ~1 ~-5 ~1 minecraft:obsidian\"*) printf 'Successfully filled 36 block(s)\\n' >> client-smoke/client.log ;;\n"
+            "    *\"run tp @p ~1.0 ~-2 ~2.0 facing entity @s eyes\"*) printf 'Teleported Dev to 13.886421, 153.206460, 12.687089\\n' >> client-smoke/client.log ;;\n"
+            "    *\"if block ~ ~-1 ~ minecraft:obsidian run say TC_SMOKE_WISP_LIVE_SUPPORT_BLOCK=YES\"*) printf 'TC_SMOKE_WISP_LIVE_SUPPORT_BLOCK=YES\\n' >> client-smoke/client.log ;;\n"
+            "    *\"/fill 6 148 6 14 148 14 minecraft:air\"*) printf 'Successfully filled 81 block(s)\\n' >> client-smoke/client.log ;;\n"
+            "    *\"/execute if block 11 148 9 minecraft:air run say TC_SMOKE_WISP_SIGHTLINE_BLOCK_CLEAR=YES\"*) printf 'TC_SMOKE_WISP_SIGHTLINE_BLOCK_CLEAR=YES\\n' >> client-smoke/client.log ;;\n"
+            "  esac\n"
+            "}\n"
+            + fresh_marker_function
+            + fresh_fill_result_function
+            + reposition_function
+            + "\nwisp_move_player_to_live_wisp 1\n"
+        )
+        result = subprocess.run(
+            ["bash", "-c", harness],
+            cwd=root,
+            text=True,
+            capture_output=True,
+            check=False,
+            timeout=10,
+        )
+        status = (root / "client-smoke-status.txt").read_text(encoding="utf-8")
+        commands = commands_path.read_text(encoding="utf-8").splitlines()
+        assert result.returncode != 0, result.stdout + result.stderr
+        assert "WISP_CAMERA_LIVE_SUPPORT=YES" in status, status
+        assert "WISP_CAMERA_SIGHTLINE_CLEAR=YES" in status, status
+        assert "WISP_CAMERA_SIGHTLINE_BLOCK_CLEAR=YES" in status, status
+        assert "WISP_FRESH_MARKER_TIMEOUT=TC_SMOKE_WISP_LIVE_SUPPORT_HEIGHT=YES" in status, status
+        assert "WISP_CAMERA_LIVE_SUPPORT_HEIGHT=YES" not in status, status
+        assert commands[-1] == "/execute at @p if block ~ ~-1 ~ minecraft:obsidian if block ~ ~-2 ~ minecraft:air run say TC_SMOKE_WISP_LIVE_SUPPORT_HEIGHT=YES", commands
+        assert not any("remove tc_wisp_zap_smoke_staging" in command for command in commands), commands
+
     fresh_marker_body = _bash_function_body(generated, "wisp_wait_for_fresh_log_marker")
     fresh_marker_function = "  wisp_wait_for_fresh_log_marker() {\n" + fresh_marker_body + "\n  }\n"
     with tempfile.TemporaryDirectory(prefix="tc-wisp-fresh-survival-marker-") as directory:
