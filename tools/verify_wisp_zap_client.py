@@ -1326,7 +1326,7 @@ def verify(log_text: str, status_text: str, screenshot_dir: Path) -> list[str]:
             r"WISP_SERVER_OR_CLIENT_MARKER_CONFIRMED=Successfully filled (\d+) block\(s\) line=(\d+)",
             status_text,
         )
-        if 72 <= int(match.group(1)) <= 81
+        if int(match.group(1)) == 81
         and support_platform_positions
         and match.start() > support_platform_positions[0]
     ]
@@ -1377,15 +1377,15 @@ def verify(log_text: str, status_text: str, screenshot_dir: Path) -> list[str]:
         clear_min = int(sightline_clear_matches[0].group(2))
         clear_max = int(sightline_clear_matches[0].group(3))
         if (
-            result_min != 72
+            result_min != 81
             or result_max != 81
-            or clear_min != 72
+            or clear_min != 81
             or clear_max != 81
-            or not 72 <= confirmed_count <= 81
+            or confirmed_count != 81
             or confirmed_count != result_count
             or result_count != clear_count
         ):
-            errors.append("sightline clear count must match the server response and remain within the 72..81 overlap bound")
+            errors.append("sightline clear must replace all 81 blocks and match the server response")
         positions = (
             staging_freeze_positions[0],
             support_prebuilt_positions[0],
