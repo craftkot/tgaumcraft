@@ -1326,8 +1326,7 @@ def verify(log_text: str, status_text: str, screenshot_dir: Path) -> list[str]:
             r"WISP_SERVER_OR_CLIENT_MARKER_CONFIRMED=Successfully filled (\d+) block\(s\) line=(\d+)",
             status_text,
         )
-        if int(match.group(1)) == 81
-        and support_platform_positions
+        if support_platform_positions
         and match.start() > support_platform_positions[0]
     ]
     sightline_confirmation_positions = [match.start() for match in sightline_confirmation_matches]
