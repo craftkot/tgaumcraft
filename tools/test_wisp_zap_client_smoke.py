@@ -1956,24 +1956,27 @@ def _test_wisp_fixture_floor_fill(generated: str) -> None:
     assert "WISP_FIXTURE_PLATFORM_FILL_NOOP=YES" in generated
 
     wait_body = _bash_function_body(generated, "wisp_wait_for_fill")
-    wait_function = "wisp_wait_for_fill() {\\n" + wait_body + "\\n}\\n"
+    newline = chr(10)
+    wait_function = "wisp_wait_for_fill() {" + newline + wait_body + newline + "}" + newline
 
     def run_case(server_line: str, expected_marker: str, expect_success: bool) -> None:
         with tempfile.TemporaryDirectory(prefix="tc-wisp-floor-fill-") as directory:
             root = Path(directory)
             client_dir = root / "client-smoke"
             client_dir.mkdir()
-            (client_dir / "client.log").write_text("STALE=YES\\n", encoding="utf-8")
+            (client_dir / "client.log").write_text("STALE=YES" + newline, encoding="utf-8")
             (root / "client-smoke-status.txt").write_text("", encoding="utf-8")
-            call = "wisp_wait_for_fill 1\\n" if expect_success else (
-                "if wisp_wait_for_fill 1; then echo 'no-op fill was accepted'; exit 1; fi\\n"
+            call = (
+                "wisp_wait_for_fill 1" + newline
+                if expect_success
+                else "if wisp_wait_for_fill 1; then echo 'no-op fill was accepted'; exit 1; fi" + newline
             )
             harness = (
-                "set -euo pipefail\\n"
+                "set -euo pipefail" + newline
                 + wait_function
-                + "printf '%s\\\\n' '" + server_line + "' >> client-smoke/client.log\\n"
+                + "echo '" + server_line + "' >> client-smoke/client.log" + newline
                 + call
-                + "grep -Fq '" + expected_marker + "' client-smoke-status.txt\\n"
+                + "grep -Fq '" + expected_marker + "' client-smoke-status.txt" + newline
             )
             result = subprocess.run(
                 ["bash", "-c", harness],
