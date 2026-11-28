@@ -847,9 +847,11 @@ wisp_move_player_to_live_wisp 1
         client_dir.mkdir()
         (client_dir / "client.log").write_text("PREEXISTING_FRAME=YES\n", encoding="utf-8")
         (root / "client-smoke-status.txt").write_text("", encoding="utf-8")
+        commands_path = root / "commands.log"
         harness = (
             "set -euo pipefail\n"
             "wisp_fast_command() {\n"
+            "  printf '%s\\n' \"$1\" >> commands.log\n"
             "  case \"$1\" in\n"
             "    *\"add tc_wisp_zap_smoke_staging\"*) printf 'TC_SMOKE_WISP_STAGING_FROZEN=YES id=17\\n' >> client-smoke/client.log ;;\n"
             "    *\"run fill ~-1 ~-8 ~-1 ~1 ~-5 ~1 minecraft:obsidian\"*) printf 'Successfully filled 36 block(s)\\n' >> client-smoke/client.log ;;\n"
@@ -873,6 +875,15 @@ wisp_move_player_to_live_wisp 1
         )
         status = (root / "client-smoke-status.txt").read_text(encoding="utf-8")
         client_log = (client_dir / "client.log").read_text(encoding="utf-8")
+        commands = commands_path.read_text(encoding="utf-8").splitlines()
+        expected_commands = [
+            "/tag @e[type=thaumcraft:wisp,name=tc_wisp_zap_smoke,limit=1] add tc_wisp_zap_smoke_staging",
+            "/execute as @e[type=thaumcraft:wisp,name=tc_wisp_zap_smoke,limit=1] at @s run fill ~-1 ~-8 ~-1 ~1 ~-5 ~1 minecraft:obsidian",
+            "/execute as @e[type=thaumcraft:wisp,name=tc_wisp_zap_smoke,limit=1] at @s run setblock ~1 ~-3 ~2 minecraft:obsidian",
+            "/execute as @e[type=thaumcraft:wisp,name=tc_wisp_zap_smoke,limit=1] at @s if block ~1 ~-3 ~2 minecraft:obsidian run say TC_SMOKE_WISP_PLAYER_SUPPORT_PREBUILT=YES",
+        ]
+        assert commands == expected_commands, commands
+        assert not any("tp @p" in command for command in commands), commands
         assert result.returncode != 0, result.stdout + result.stderr
         assert "WISP_FRESH_MARKER_TIMEOUT=TC_SMOKE_WISP_PLAYER_SUPPORT_PREBUILT=YES" in status, status
         assert "WISP_CAMERA_PLAYER_SUPPORT_PREBUILT=YES" not in status, status
