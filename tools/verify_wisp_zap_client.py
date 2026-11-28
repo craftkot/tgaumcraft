@@ -1408,7 +1408,7 @@ def verify(log_text: str, status_text: str, screenshot_dir: Path) -> list[str]:
                 or positions[5] >= positions[6]
             ):
                 errors.append(
-                    "the original stone staging floor must be cleared only after the player is teleported onto and server-confirmed on obsidian support"
+                    "the full sightline plane must be cleared only after the player is teleported onto and server-confirmed on obsidian support"
                 )
             if not positions[6] < positions[7] < positions[8] < positions[9]:
                 errors.append("the opaque Wisp sightline block must be cleared and one-block player support height verified before Survival")
