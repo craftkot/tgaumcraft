@@ -55,6 +55,7 @@ def side_view_beam_separation(beam_yaw: float, beam_pitch: float, camera_yaw: fl
 REQUIRED_LOG_MARKERS = (
     "TC_SMOKE_WISP_CHUNK_LOADED=YES",
     "TC_SMOKE_WISP_STAGING_FROZEN=YES",
+    "TC_SMOKE_WISP_PLAYER_SUPPORT_PREBUILT=YES",
     "TC_SMOKE_WISP_STAGING_RELEASED=YES",
     "TC_SMOKE_WISP_RENDERED=YES",
     "TC_SMOKE_WISP_FRAME_COMPLETE=YES",
@@ -80,6 +81,7 @@ REQUIRED_STATUS = (
     "WISP_FIXTURE_TELEPORT=YES",
     "WISP_CAMERA_SUPPORT_PREBUILT=YES relativeTo=LIVE_WISP_XZ_AND_Y relativeY=-8..-5 block=minecraft:obsidian radius=1",
     "WISP_CAMERA_SUPPORT_PLATFORM=YES checked=live_wisp_fill blocks=36",
+    "WISP_CAMERA_PLAYER_SUPPORT_PREBUILT=YES relativeTo=LIVE_WISP_XZ_AND_Y offset=+1,-3,+2 block=minecraft:obsidian",
     "WISP_SIGHTLINE_FILL_RESULT=YES",
     "WISP_CAMERA_SIGHTLINE_CLEAR=YES originalFloor=6,148,6..14,148,14",
     "WISP_CAMERA_SIGHTLINE_BLOCK_CLEAR=YES block=11,148,9",
@@ -1321,6 +1323,7 @@ def verify(log_text: str, status_text: str, screenshot_dir: Path) -> list[str]:
     staging_freeze_positions = [m.start() for m in re.finditer("WISP_CAMERA_STAGING_FREEZE=YES", status_text)]
     support_prebuilt_positions = [m.start() for m in re.finditer("WISP_CAMERA_SUPPORT_PREBUILT=YES", status_text)]
     support_platform_positions = [m.start() for m in re.finditer("WISP_CAMERA_SUPPORT_PLATFORM=YES", status_text)]
+    player_support_prebuilt_positions = [m.start() for m in re.finditer("WISP_CAMERA_PLAYER_SUPPORT_PREBUILT=YES", status_text)]
     sightline_confirmation_matches = [
         match for match in re.finditer(
             r"WISP_SERVER_OR_CLIENT_MARKER_CONFIRMED=Successfully filled (\d+) block\(s\) line=(\d+)",
@@ -1355,6 +1358,7 @@ def verify(log_text: str, status_text: str, screenshot_dir: Path) -> list[str]:
         len(staging_freeze_positions),
         len(support_prebuilt_positions),
         len(support_platform_positions),
+        len(player_support_prebuilt_positions),
         len(live_support_positions),
         len(sightline_confirmation_positions),
         len(sightline_fill_result_positions),
@@ -1366,7 +1370,7 @@ def verify(log_text: str, status_text: str, screenshot_dir: Path) -> list[str]:
         len(staging_release_positions),
     )
     if any(count != 1 for count in attempt_counts):
-        errors.append("Wisp smoke must stage once, confirm live support, clear the full sightline plane, verify the blocker and one-block support height, enter Survival once, and release once after the accepted hit")
+        errors.append("Wisp smoke must stage once, prebuild the Wisp-relative player support before teleport, confirm live support, clear the full sightline plane, verify the blocker and one-block support height, enter Survival once, and release once after the accepted hit")
     else:
         confirmed_count = int(sightline_confirmation_matches[0].group(1))
         result_count = int(sightline_fill_result_matches[0].group(1))
@@ -1389,6 +1393,7 @@ def verify(log_text: str, status_text: str, screenshot_dir: Path) -> list[str]:
             staging_freeze_positions[0],
             support_prebuilt_positions[0],
             support_platform_positions[0],
+            player_support_prebuilt_positions[0],
             live_support_positions[0],
             sightline_confirmation_positions[0],
             sightline_fill_result_positions[0],
@@ -1400,16 +1405,17 @@ def verify(log_text: str, status_text: str, screenshot_dir: Path) -> list[str]:
             staging_release_positions[0],
         )
         if not all(left < right for left, right in zip(positions, positions[1:])):
+            if positions[2] >= positions[3] or positions[3] >= positions[4]:
+                errors.append("Wisp-relative player support must be built and server-confirmed before the live teleport")
             if (
-                positions[2] >= positions[3]
-                or positions[3] >= positions[4]
-                or positions[4] >= positions[5]
+                positions[4] >= positions[5]
                 or positions[5] >= positions[6]
+                or positions[6] >= positions[7]
             ):
                 errors.append(
                     "the full sightline plane must be cleared only after the player is teleported onto and server-confirmed on obsidian support"
                 )
-            if not positions[6] < positions[7] < positions[8] < positions[9]:
+            if not positions[7] < positions[8] < positions[9] < positions[10]:
                 errors.append("the opaque Wisp sightline block must be cleared and one-block player support height verified before Survival")
             errors.append("Wisp must remain staged through the Survival attack and release only after the accepted hit")
 

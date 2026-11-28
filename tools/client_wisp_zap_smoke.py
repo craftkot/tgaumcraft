@@ -439,7 +439,7 @@ PY
 
   wisp_move_player_to_live_wisp() {
     local after_lines="$1" teleport_match relative_line
-    local player_x player_y player_z staging_log_lines support_log_lines live_support_log_lines sightline_log_lines
+    local player_x player_y player_z staging_log_lines support_log_lines player_support_log_lines live_support_log_lines sightline_log_lines
     local sightline_block_log_lines support_height_log_lines
 
     # BETA26 Wisp flight is implemented in this entity's custom server tick;
@@ -460,6 +460,14 @@ PY
 
     # Stand beside, not underneath, the 3x3 support pad. Its +2 Z offset keeps
     # the player's one-block support outside the pad's opaque X/Z footprint.
+    # Prebuild support before teleport: the chat round-trip is long enough for
+    # an unsupported Creative player to fall below the Wisp-relative pad.
+    player_support_log_lines="$(wc -l < client-smoke/client.log)"
+    wisp_fast_command '/execute as @e[type=thaumcraft:wisp,name=tc_wisp_zap_smoke,limit=1] at @s run setblock ~1 ~-3 ~2 minecraft:obsidian' 0.5 2
+    wisp_fast_command '/execute as @e[type=thaumcraft:wisp,name=tc_wisp_zap_smoke,limit=1] at @s if block ~1 ~-3 ~2 minecraft:obsidian run say TC_SMOKE_WISP_PLAYER_SUPPORT_PREBUILT=YES' 0.5 2
+    wisp_wait_for_fresh_log_marker "$player_support_log_lines" 'TC_SMOKE_WISP_PLAYER_SUPPORT_PREBUILT=YES'
+    echo 'WISP_CAMERA_PLAYER_SUPPORT_PREBUILT=YES relativeTo=LIVE_WISP_XZ_AND_Y offset=+1,-3,+2 block=minecraft:obsidian' | tee -a client-smoke-status.txt
+
     # The same-ID hit and <=3.01 hitDistance still prove actual melee reach.
     wisp_fast_command '/execute as @e[type=thaumcraft:wisp,name=tc_wisp_zap_smoke,limit=1] at @s run tp @p ~1.0 ~-2 ~2.0 facing entity @s eyes' 0.5 2
     for _ in $(seq 1 200); do
@@ -474,7 +482,6 @@ PY
           exit 1
         fi
 
-        wisp_fast_command '/execute at @p run setblock ~ ~-1 ~ minecraft:obsidian' 0.5 2
         live_support_log_lines="$(wc -l < client-smoke/client.log)"
         wisp_fast_command '/execute at @p if block ~ ~-1 ~ minecraft:obsidian run say TC_SMOKE_WISP_LIVE_SUPPORT_BLOCK=YES' 0.5 2
         wisp_wait_for_fresh_log_marker "$live_support_log_lines" 'TC_SMOKE_WISP_LIVE_SUPPORT_BLOCK=YES'
