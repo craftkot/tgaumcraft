@@ -547,15 +547,20 @@ def _test_attack_cursor_starts_after_live_reposition(generated: str) -> None:
     reposition_body = _bash_function_body(generated, "wisp_move_player_to_live_wisp")
     staging_tag_add = "/tag @e[type=thaumcraft:wisp,name=tc_wisp_zap_smoke,limit=1] add tc_wisp_zap_smoke_staging"
     fill_command = "run fill ~-1 ~-8 ~-1 ~1 ~-5 ~1 minecraft:obsidian"
-    sightline_clear_command = "/fill 6 148 6 14 148 14 minecraft:air replace minecraft:stone"
-    teleport_command = "run tp @p ~1.0 ~-2 ~ facing entity @s eyes"
+    sightline_clear_command = "/fill 6 148 6 14 148 14 minecraft:air"
+    sightline_block_clear_command = "/execute if block 11 148 9 minecraft:air run say TC_SMOKE_WISP_SIGHTLINE_BLOCK_CLEAR=YES"
+    support_height_command = "/execute at @p if block ~ ~-1 ~ minecraft:obsidian if block ~ ~-2 ~ minecraft:air run say TC_SMOKE_WISP_LIVE_SUPPORT_HEIGHT=YES"
+    teleport_command = "run tp @p ~1.0 ~-2 ~2.0 facing entity @s eyes"
     setblock_command = "run setblock ~ ~-1 ~ minecraft:obsidian"
     support_check_command = "if block ~ ~-1 ~ minecraft:obsidian run say TC_SMOKE_WISP_LIVE_SUPPORT_BLOCK=YES"
     assert staging_tag_add in reposition_body
     assert "TC_SMOKE_WISP_STAGING_FROZEN=YES" in reposition_body
     assert fill_command in reposition_body and sightline_clear_command in reposition_body and teleport_command in reposition_body
     assert setblock_command in reposition_body and support_check_command in reposition_body
-    assert reposition_body.index(staging_tag_add) < reposition_body.index(fill_command) < reposition_body.index(teleport_command) < reposition_body.index(setblock_command) < reposition_body.index(support_check_command) < reposition_body.index(sightline_clear_command)
+    assert sightline_block_clear_command in reposition_body and support_height_command in reposition_body
+    assert "~2.0 facing entity @s eyes" in teleport_command
+    assert "replace minecraft:stone" not in reposition_body
+    assert reposition_body.index(staging_tag_add) < reposition_body.index(fill_command) < reposition_body.index(teleport_command) < reposition_body.index(setblock_command) < reposition_body.index(support_check_command) < reposition_body.index(sightline_clear_command) < reposition_body.index(sightline_block_clear_command) < reposition_body.index(support_height_command)
     assert reposition_body.count("run fill") == 1
     assert "WISP_CAMERA_SUPPORT_PLATFORM_READY" not in reposition_body
     assert "WISP_CAMERA_SUPPORT_PREBUILT=YES relativeTo=LIVE_WISP_XZ_AND_Y relativeY=-8..-5 block=minecraft:obsidian radius=1" in reposition_body
@@ -2344,6 +2349,8 @@ def main() -> int:
     assert "WISP_SIGHTLINE_FILL_RESULT=YES" in verify_wisp_zap_client.REQUIRED_STATUS
     assert "WISP_CAMERA_SIGHTLINE_CLEAR=YES originalFloor=6,148,6..14,148,14" in verify_wisp_zap_client.REQUIRED_STATUS
     assert "WISP_CAMERA_LIVE_SUPPORT=YES checked=player_block_below block=minecraft:obsidian" in verify_wisp_zap_client.REQUIRED_STATUS
+    assert "WISP_CAMERA_SIGHTLINE_BLOCK_CLEAR=YES block=11,148,9" in verify_wisp_zap_client.REQUIRED_STATUS
+    assert "WISP_CAMERA_LIVE_SUPPORT_HEIGHT=YES blockBelow=obsidian blockTwoBelow=air" in verify_wisp_zap_client.REQUIRED_STATUS
     assert "WISP_CAMERA_STAGING_FREEZE=YES" in verify_wisp_zap_client.REQUIRED_STATUS
     assert "WISP_CAMERA_SIGHTLINE_CLEAR=YES originalFloor=6,148,6..14,148,14" in verify_wisp_zap_client.REQUIRED_STATUS
     assert "WISP_CAMERA_STAGING_RELEASE=YES" in verify_wisp_zap_client.REQUIRED_STATUS
@@ -2453,6 +2460,8 @@ def main() -> int:
         "WISP_SERVER_OR_CLIENT_MARKER_CONFIRMED=Successfully filled 72 block(s) line=999",
         "WISP_SIGHTLINE_FILL_RESULT=YES changed=72 min=72 max=81",
         "WISP_CAMERA_SIGHTLINE_CLEAR=YES originalFloor=6,148,6..14,148,14 changed=72 min=72 max=81",
+        "WISP_CAMERA_SIGHTLINE_BLOCK_CLEAR=YES block=11,148,9",
+        "WISP_CAMERA_LIVE_SUPPORT_HEIGHT=YES blockBelow=obsidian blockTwoBelow=air",
         "WISP_SERVER_OR_CLIENT_MARKER_CONFIRMED=Set own game mode to Survival Mode line=950",
         "TC_SMOKE_WISP_PLAYER_SURVIVAL=YES",
         "WISP_ATTACK_CLICK_DISPATCHED=YES id=17",
@@ -2688,16 +2697,22 @@ def main() -> int:
         live_support_marker = "WISP_CAMERA_LIVE_SUPPORT=YES checked=player_block_below block=minecraft:obsidian"
         sightline_confirmation_marker = "WISP_SERVER_OR_CLIENT_MARKER_CONFIRMED=Successfully filled 72 block(s) line=999"
         sightline_result_marker = "WISP_SIGHTLINE_FILL_RESULT=YES changed=72 min=72 max=81"
+        sightline_block_marker = "WISP_CAMERA_SIGHTLINE_BLOCK_CLEAR=YES block=11,148,9"
+        support_height_marker = "WISP_CAMERA_LIVE_SUPPORT_HEIGHT=YES blockBelow=obsidian blockTwoBelow=air"
         normal_sightline_order = "\n".join((
             live_support_marker,
             sightline_confirmation_marker,
             sightline_result_marker,
             sightline_marker,
+            sightline_block_marker,
+            support_height_marker,
         ))
         late_sightline_order = "\n".join((
             sightline_confirmation_marker,
             sightline_result_marker,
             sightline_marker,
+            sightline_block_marker,
+            support_height_marker,
             live_support_marker,
         ))
         late_sightline_status = status.replace(normal_sightline_order, late_sightline_order, 1)
@@ -2707,6 +2722,14 @@ def main() -> int:
             "the original stone staging floor must be cleared only after the player is teleported onto and server-confirmed on obsidian support"
             in error for error in late_sightline_errors
         ), late_sightline_errors
+
+        missing_block_clear_status = status.replace(sightline_block_marker, "", 1)
+        missing_block_clear_errors = verify_wisp_zap_client.verify(log, missing_block_clear_status, root)
+        assert any("missing real-client status marker: " + sightline_block_marker in error for error in missing_block_clear_errors), missing_block_clear_errors
+
+        missing_support_height_status = status.replace(support_height_marker, "", 1)
+        missing_support_height_errors = verify_wisp_zap_client.verify(log, missing_support_height_status, root)
+        assert any("missing real-client status marker: " + support_height_marker in error for error in missing_support_height_errors), missing_support_height_errors
 
         late_live_support_status = status.replace(
             "WISP_CAMERA_LIVE_SUPPORT=YES checked=player_block_below block=minecraft:obsidian\n", "", 1
