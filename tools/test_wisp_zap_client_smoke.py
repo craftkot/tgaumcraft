@@ -1947,6 +1947,48 @@ def _test_wisp_smoke_staging_gate() -> None:
     assert "TC_SMOKE_WISP_STAGING_RELEASED=YES id=" in tick_body
     assert tick_body.index("TC_SMOKE_WISP_STAGING_RELEASED=YES") < tick_body.index("tickServer();")
 
+def _test_wisp_fixture_floor_fill(generated: str) -> None:
+    """The setup floor must be deterministic and the fill gate must reject a no-op."""
+    fill_command = "wisp_fast_command '/fill 6 148 6 14 148 14 minecraft:obsidian'"
+    support_check = "wisp_send_chat '/execute if block 12 148 10 minecraft:obsidian run say TC_SMOKE_WISP_SUPPORT_BLOCK=YES'"
+    assert generated.count(fill_command) == 1
+    assert generated.count(support_check) == 1
+    assert "WISP_FIXTURE_PLATFORM_FILL_NOOP=YES" in generated
+
+    wait_body = _bash_function_body(generated, "wisp_wait_for_fill")
+    wait_function = "wisp_wait_for_fill() {\\n" + wait_body + "\\n}\\n"
+
+    def run_case(server_line: str, expected_marker: str, expect_success: bool) -> None:
+        with tempfile.TemporaryDirectory(prefix="tc-wisp-floor-fill-") as directory:
+            root = Path(directory)
+            client_dir = root / "client-smoke"
+            client_dir.mkdir()
+            (client_dir / "client.log").write_text("STALE=YES\\n", encoding="utf-8")
+            (root / "client-smoke-status.txt").write_text("", encoding="utf-8")
+            call = "wisp_wait_for_fill 1\\n" if expect_success else (
+                "if wisp_wait_for_fill 1; then echo 'no-op fill was accepted'; exit 1; fi\\n"
+            )
+            harness = (
+                "set -euo pipefail\\n"
+                + wait_function
+                + "printf '%s\\\\n' '" + server_line + "' >> client-smoke/client.log\\n"
+                + call
+                + "grep -Fq '" + expected_marker + "' client-smoke-status.txt\\n"
+            )
+            result = subprocess.run(
+                ["bash", "-c", harness],
+                cwd=root,
+                text=True,
+                capture_output=True,
+                check=False,
+                timeout=10,
+            )
+            assert result.returncode == 0, result.stdout + result.stderr
+
+    run_case("No blocks were filled", "WISP_FIXTURE_PLATFORM_FILL_NOOP=YES", False)
+    run_case("Successfully filled 81 block(s)", "WISP_FIXTURE_PLATFORM_FILL=YES", True)
+
+
 def _test_video_capture_uses_ffmpeg_progress_timestamp() -> None:
     fixture = "#!/usr/bin/env bash\nprintf 'guiScale:2\\n' > run/options.txt\nif grep -q ready; then\n  send_chat() {\n    true\n  }\n  # The initial world is already creative + peaceful, as established"
     with patch.object(Path, "read_text", return_value=fixture):
@@ -2046,6 +2088,7 @@ def main() -> int:
     _test_wisp_zap_fixture_elevation(generated)
     _test_side_view_tracks_live_wisp()
     _test_wisp_smoke_staging_gate()
+    _test_wisp_fixture_floor_fill(generated)
 
     required = (
         "wisp_send_chat()",
@@ -2056,9 +2099,9 @@ def main() -> int:
         "wisp_wait_for_fill()",
         "Successfully filled 81 block(s)",
         "WISP_FIXTURE_PLATFORM_FILL=YES",
-        '/fill 6 148 6 14 148 14 minecraft:stone',
+        '/fill 6 148 6 14 148 14 minecraft:obsidian',
         '/tp @p 12.5 149 10.5 0 -42',
-        '/execute if block 12 148 10 minecraft:stone run say TC_SMOKE_WISP_SUPPORT_BLOCK=YES',
+        '/execute if block 12 148 10 minecraft:obsidian run say TC_SMOKE_WISP_SUPPORT_BLOCK=YES',
         "TC_SMOKE_WISP_SUPPORT_BLOCK=YES",
         "TC_SMOKE_WISP_NAMED_SOURCE=YES",
         "TC_SMOKE_WISP_SOURCE_BASE_CLEAR=YES",
@@ -2199,11 +2242,11 @@ def main() -> int:
     setup = generated.split("  wisp_command '/difficulty normal'", 1)[1]
     teleport_index = setup.index("wisp_command '/tp @p 10.5 149 8.5 0 22'")
     loaded_index = setup.index("wisp_wait_for_loaded_chunk")
-    fill_index = setup.index("wisp_fast_command '/fill 6 148 6 14 148 14 minecraft:stone'")
+    fill_index = setup.index("wisp_fast_command '/fill 6 148 6 14 148 14 minecraft:obsidian'")
     fill_wait_index = setup.index('wisp_wait_for_fill "$fill_log_lines"', fill_index)
     fixture_teleport_index = setup.index("wisp_fast_command '/tp @p 12.5 149 10.5 0 -42'", fill_wait_index)
     fixture_wait_index = setup.index('wisp_wait_for_teleport "$fixture_teleport_log_lines"', fixture_teleport_index)
-    support_index = setup.index("wisp_send_chat '/execute if block 12 148 10 minecraft:stone run say TC_SMOKE_WISP_SUPPORT_BLOCK=YES'", fixture_wait_index)
+    support_index = setup.index("wisp_send_chat '/execute if block 12 148 10 minecraft:obsidian run say TC_SMOKE_WISP_SUPPORT_BLOCK=YES'", fixture_wait_index)
     creative_marker_index = setup.index("wisp_send_chat '/execute if entity @p[gamemode=creative] run say TC_SMOKE_WISP_PLAYER_CREATIVE=YES'", support_index)
     night_index = setup.index("wisp_send_chat '/time set midnight' 'Set the time to 18000'")
     baseline_a_index = setup.index("wisp_capture 79-wisp-before-a", creative_marker_index)

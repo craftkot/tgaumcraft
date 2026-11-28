@@ -1052,8 +1052,14 @@ PY
   wisp_wait_for_fill() {
     local after_lines="$1"
     for _ in $(seq 1 200); do
-      local fill_line
-      fill_line="$(tail -n +"$((after_lines + 1))" client-smoke/client.log | grep -F 'Successfully filled 81 block(s)' | tail -1 || true)"
+      local fresh_lines no_op_line fill_line
+      fresh_lines="$(tail -n +"$((after_lines + 1))" client-smoke/client.log)"
+      no_op_line="$(grep -F 'No blocks were filled' <<< "$fresh_lines" | tail -1 || true)"
+      if [ -n "$no_op_line" ]; then
+        echo "WISP_FIXTURE_PLATFORM_FILL_NOOP=YES $no_op_line" | tee -a client-smoke-status.txt
+        return 1
+      fi
+      fill_line="$(grep -F 'Successfully filled 81 block(s)' <<< "$fresh_lines" | tail -1 || true)"
       if [ -n "$fill_line" ]; then
         echo "WISP_FIXTURE_PLATFORM_FILL=YES $fill_line" | tee -a client-smoke-status.txt
         return 0
@@ -1062,7 +1068,7 @@ PY
     done
     echo 'WISP_FIXTURE_PLATFORM_FILL_TIMEOUT=YES' | tee -a client-smoke-status.txt
     tail -120 client-smoke/client.log >&2
-    exit 1
+    return 1
   }
 
   wisp_capture() {
@@ -1096,18 +1102,18 @@ PY
   wisp_command '/tp @p 10.5 149 8.5 0 22'
   wisp_wait_for_loaded_chunk
   fill_log_lines="$(wc -l < client-smoke/client.log)"
-  # Use an absolute 9x9 floor inside the already-loaded chunk. The previous
-  # relative fill reported 35 changed blocks, but telemetry showed the player
-  # falling immediately after teleport; a fill count did not prove support.
-  wisp_fast_command '/fill 6 148 6 14 148 14 minecraft:stone'
+  # Use obsidian for the temporary 9x9 floor. The generated overworld area
+  # can already be stone, making a stone fill a no-op ("No blocks were filled").
+  # The later full-plane air fill removes this smoke-only floor before the hit.
+  wisp_fast_command '/fill 6 148 6 14 148 14 minecraft:obsidian'
   wisp_wait_for_fill "$fill_log_lines"
 
   # Put the player on one known floor block and ask the server to prove that
-  # exact block is stone before spawning or aiming at the Wisp.
+  # exact block is obsidian before spawning or aiming at the Wisp.
   fixture_teleport_log_lines="$(wc -l < client-smoke/client.log)"
   wisp_fast_command '/tp @p 12.5 149 10.5 0 -42'
   wisp_wait_for_teleport "$fixture_teleport_log_lines"
-  wisp_send_chat '/execute if block 12 148 10 minecraft:stone run say TC_SMOKE_WISP_SUPPORT_BLOCK=YES' 'TC_SMOKE_WISP_SUPPORT_BLOCK=YES'
+  wisp_send_chat '/execute if block 12 148 10 minecraft:obsidian run say TC_SMOKE_WISP_SUPPORT_BLOCK=YES' 'TC_SMOKE_WISP_SUPPORT_BLOCK=YES'
   wisp_send_chat '/execute if entity @p[gamemode=creative] run say TC_SMOKE_WISP_PLAYER_CREATIVE=YES' 'TC_SMOKE_WISP_PLAYER_CREATIVE=YES'
 
   # Capture stable animation-noise baselines BEFORE the Wisp exists. BETA26
