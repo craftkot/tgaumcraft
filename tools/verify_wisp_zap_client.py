@@ -82,6 +82,8 @@ REQUIRED_STATUS = (
     "WISP_CAMERA_SUPPORT_PLATFORM=YES checked=live_wisp_fill blocks=36",
     "WISP_SIGHTLINE_FILL_RESULT=YES",
     "WISP_CAMERA_SIGHTLINE_CLEAR=YES originalFloor=6,148,6..14,148,14",
+    "WISP_CAMERA_SIGHTLINE_BLOCK_CLEAR=YES block=11,148,9",
+    "WISP_CAMERA_LIVE_SUPPORT_HEIGHT=YES blockBelow=obsidian blockTwoBelow=air",
     "WISP_CAMERA_LIVE_SUPPORT=YES checked=player_block_below block=minecraft:obsidian",
     "WISP_CAMERA_STAGING_FREEZE=YES",
     "WISP_CAMERA_STAGING_RELEASE=YES",
@@ -1339,6 +1341,8 @@ def verify(log_text: str, status_text: str, screenshot_dir: Path) -> list[str]:
         status_text,
     ))
     sightline_clear_positions = [match.start() for match in sightline_clear_matches]
+    sightline_block_clear_positions = [m.start() for m in re.finditer("WISP_CAMERA_SIGHTLINE_BLOCK_CLEAR=YES block=11,148,9", status_text)]
+    support_height_positions = [m.start() for m in re.finditer("WISP_CAMERA_LIVE_SUPPORT_HEIGHT=YES blockBelow=obsidian blockTwoBelow=air", status_text)]
     live_support_positions = [m.start() for m in re.finditer("WISP_CAMERA_LIVE_SUPPORT=YES", status_text)]
     staging_release_positions = [m.start() for m in re.finditer("WISP_CAMERA_STAGING_RELEASE=YES", status_text)]
     survival_confirmation_positions = [
@@ -1356,12 +1360,14 @@ def verify(log_text: str, status_text: str, screenshot_dir: Path) -> list[str]:
         len(sightline_confirmation_positions),
         len(sightline_fill_result_positions),
         len(sightline_clear_positions),
+        len(sightline_block_clear_positions),
+        len(support_height_positions),
         len(survival_confirmation_positions),
         len(survival_status_positions),
         len(staging_release_positions),
     )
     if any(count != 1 for count in attempt_counts):
-        errors.append("Wisp smoke must stage once, confirm live support, clear the floor once, enter Survival once, and release once after the accepted hit")
+        errors.append("Wisp smoke must stage once, confirm live support, clear the full sightline plane, verify the blocker and one-block support height, enter Survival once, and release once after the accepted hit")
     else:
         confirmed_count = int(sightline_confirmation_matches[0].group(1))
         result_count = int(sightline_fill_result_matches[0].group(1))
@@ -1388,6 +1394,8 @@ def verify(log_text: str, status_text: str, screenshot_dir: Path) -> list[str]:
             sightline_confirmation_positions[0],
             sightline_fill_result_positions[0],
             sightline_clear_positions[0],
+            sightline_block_clear_positions[0],
+            support_height_positions[0],
             survival_confirmation_positions[0],
             survival_status_positions[0],
             staging_release_positions[0],
@@ -1402,8 +1410,8 @@ def verify(log_text: str, status_text: str, screenshot_dir: Path) -> list[str]:
                 errors.append(
                     "the original stone staging floor must be cleared only after the player is teleported onto and server-confirmed on obsidian support"
                 )
-            if positions[6] >= positions[7]:
-                errors.append("live Wisp support and sightline clearance must be confirmed before Survival")
+            if not positions[6] < positions[7] < positions[8] < positions[9]:
+                errors.append("the opaque Wisp sightline block must be cleared and one-block player support height verified before Survival")
             errors.append("Wisp must remain staged through the Survival attack and release only after the accepted hit")
 
     attack_click_position = status_text.find("WISP_ATTACK_CLICK_DISPATCHED=YES")
