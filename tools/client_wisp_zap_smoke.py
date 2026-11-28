@@ -440,6 +440,7 @@ PY
   wisp_move_player_to_live_wisp() {
     local after_lines="$1" teleport_match relative_line
     local player_x player_y player_z staging_log_lines support_log_lines live_support_log_lines sightline_log_lines
+    local sightline_block_log_lines support_height_log_lines
 
     # BETA26 Wisp flight is implemented in this entity's custom server tick;
     # vanilla NoAI does not stop it. Freeze this exact Wisp only in smoke mode.
@@ -489,9 +490,13 @@ PY
         wisp_wait_for_fresh_fill_result "$sightline_log_lines" 81 81
         echo "WISP_SIGHTLINE_FILL_RESULT=YES changed=$WISP_SIGHTLINE_CLEAR_CHANGED min=81 max=81" | tee -a client-smoke-status.txt
         echo "WISP_CAMERA_SIGHTLINE_CLEAR=YES originalFloor=6,148,6..14,148,14 changed=$WISP_SIGHTLINE_CLEAR_CHANGED min=81 max=81" | tee -a client-smoke-status.txt
-        wisp_send_chat '/execute if block 11 148 9 minecraft:air run say TC_SMOKE_WISP_SIGHTLINE_BLOCK_CLEAR=YES' 'TC_SMOKE_WISP_SIGHTLINE_BLOCK_CLEAR=YES'
+        sightline_block_log_lines="$(wc -l < client-smoke/client.log)"
+        wisp_fast_command '/execute if block 11 148 9 minecraft:air run say TC_SMOKE_WISP_SIGHTLINE_BLOCK_CLEAR=YES' 0.5 2
+        wisp_wait_for_fresh_log_marker "$sightline_block_log_lines" 'TC_SMOKE_WISP_SIGHTLINE_BLOCK_CLEAR=YES'
         echo 'WISP_CAMERA_SIGHTLINE_BLOCK_CLEAR=YES block=11,148,9' | tee -a client-smoke-status.txt
-        wisp_send_chat '/execute at @p if block ~ ~-1 ~ minecraft:obsidian if block ~ ~-2 ~ minecraft:air run say TC_SMOKE_WISP_LIVE_SUPPORT_HEIGHT=YES' 'TC_SMOKE_WISP_LIVE_SUPPORT_HEIGHT=YES'
+        support_height_log_lines="$(wc -l < client-smoke/client.log)"
+        wisp_fast_command '/execute at @p if block ~ ~-1 ~ minecraft:obsidian if block ~ ~-2 ~ minecraft:air run say TC_SMOKE_WISP_LIVE_SUPPORT_HEIGHT=YES' 0.5 2
+        wisp_wait_for_fresh_log_marker "$support_height_log_lines" 'TC_SMOKE_WISP_LIVE_SUPPORT_HEIGHT=YES'
         echo 'WISP_CAMERA_LIVE_SUPPORT_HEIGHT=YES blockBelow=obsidian blockTwoBelow=air' | tee -a client-smoke-status.txt
         return 0
       fi
