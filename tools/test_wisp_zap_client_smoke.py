@@ -2715,7 +2715,7 @@ def main() -> int:
             log, late_live_support_status, root
         )
         assert any(
-            "live Wisp support floor must be built and confirmed before Survival" in error
+            "the original stone staging floor must be cleared only after the player is teleported onto and server-confirmed on obsidian support" in error
             for error in late_live_support_errors
         ), late_live_support_errors
 
