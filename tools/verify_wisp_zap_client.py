@@ -80,8 +80,8 @@ REQUIRED_STATUS = (
     "WISP_FIXTURE_TELEPORT=YES",
     "WISP_CAMERA_SUPPORT_PREBUILT=YES relativeTo=LIVE_WISP_XZ_AND_Y relativeY=-8..-5 block=minecraft:obsidian radius=1",
     "WISP_CAMERA_SUPPORT_PLATFORM=YES checked=live_wisp_fill blocks=36",
-    "WISP_SERVER_OR_CLIENT_MARKER_CONFIRMED=Successfully filled 81 block(s) line=",
-    "WISP_CAMERA_SIGHTLINE_CLEAR=YES originalFloor=6,148,6..14,148,14 blocks=81",
+    "WISP_SIGHTLINE_FILL_RESULT=YES",
+    "WISP_CAMERA_SIGHTLINE_CLEAR=YES originalFloor=6,148,6..14,148,14",
     "WISP_CAMERA_LIVE_SUPPORT=YES checked=player_block_below block=minecraft:obsidian",
     "WISP_CAMERA_STAGING_FREEZE=YES",
     "WISP_CAMERA_STAGING_RELEASE=YES",
@@ -1319,15 +1319,26 @@ def verify(log_text: str, status_text: str, screenshot_dir: Path) -> list[str]:
     staging_freeze_positions = [m.start() for m in re.finditer("WISP_CAMERA_STAGING_FREEZE=YES", status_text)]
     support_prebuilt_positions = [m.start() for m in re.finditer("WISP_CAMERA_SUPPORT_PREBUILT=YES", status_text)]
     support_platform_positions = [m.start() for m in re.finditer("WISP_CAMERA_SUPPORT_PLATFORM=YES", status_text)]
-    sightline_confirmation_positions = [
-        m.start() for m in re.finditer(
-            re.escape("WISP_SERVER_OR_CLIENT_MARKER_CONFIRMED=Successfully filled 81 block(s) line="),
+    sightline_confirmation_matches = [
+        match for match in re.finditer(
+            r"WISP_SERVER_OR_CLIENT_MARKER_CONFIRMED=Successfully filled (\d+) block\(s\) line=(\d+)",
             status_text,
         )
+        if 72 <= int(match.group(1)) <= 81
+        and support_platform_positions
+        and match.start() > support_platform_positions[0]
     ]
-    sightline_clear_positions = [
-        m.start() for m in re.finditer("WISP_CAMERA_SIGHTLINE_CLEAR=YES", status_text)
-    ]
+    sightline_confirmation_positions = [match.start() for match in sightline_confirmation_matches]
+    sightline_fill_result_matches = list(re.finditer(
+        r"WISP_SIGHTLINE_FILL_RESULT=YES changed=(\d+) min=(\d+) max=(\d+)",
+        status_text,
+    ))
+    sightline_fill_result_positions = [match.start() for match in sightline_fill_result_matches]
+    sightline_clear_matches = list(re.finditer(
+        r"WISP_CAMERA_SIGHTLINE_CLEAR=YES originalFloor=6,148,6\.\.14,148,14 changed=(\d+) min=(\d+) max=(\d+)",
+        status_text,
+    ))
+    sightline_clear_positions = [match.start() for match in sightline_clear_matches]
     live_support_positions = [m.start() for m in re.finditer("WISP_CAMERA_LIVE_SUPPORT=YES", status_text)]
     staging_release_positions = [m.start() for m in re.finditer("WISP_CAMERA_STAGING_RELEASE=YES", status_text)]
     survival_confirmation_positions = [
@@ -1341,23 +1352,42 @@ def verify(log_text: str, status_text: str, screenshot_dir: Path) -> list[str]:
         len(staging_freeze_positions),
         len(support_prebuilt_positions),
         len(support_platform_positions),
-        len(sightline_confirmation_positions),
-        len(sightline_clear_positions),
         len(live_support_positions),
+        len(sightline_confirmation_positions),
+        len(sightline_fill_result_positions),
+        len(sightline_clear_positions),
         len(survival_confirmation_positions),
         len(survival_status_positions),
         len(staging_release_positions),
     )
     if any(count != 1 for count in attempt_counts):
-        errors.append("Wisp smoke must stage once, enter Survival once, and release once after the accepted hit")
+        errors.append("Wisp smoke must stage once, confirm live support, clear the floor once, enter Survival once, and release once after the accepted hit")
     else:
+        confirmed_count = int(sightline_confirmation_matches[0].group(1))
+        result_count = int(sightline_fill_result_matches[0].group(1))
+        result_min = int(sightline_fill_result_matches[0].group(2))
+        result_max = int(sightline_fill_result_matches[0].group(3))
+        clear_count = int(sightline_clear_matches[0].group(1))
+        clear_min = int(sightline_clear_matches[0].group(2))
+        clear_max = int(sightline_clear_matches[0].group(3))
+        if (
+            result_min != 72
+            or result_max != 81
+            or clear_min != 72
+            or clear_max != 81
+            or not 72 <= confirmed_count <= 81
+            or confirmed_count != result_count
+            or result_count != clear_count
+        ):
+            errors.append("sightline clear count must match the server response and remain within the 72..81 overlap bound")
         positions = (
             staging_freeze_positions[0],
             support_prebuilt_positions[0],
             support_platform_positions[0],
-            sightline_confirmation_positions[0],
-            sightline_clear_positions[0],
             live_support_positions[0],
+            sightline_confirmation_positions[0],
+            sightline_fill_result_positions[0],
+            sightline_clear_positions[0],
             survival_confirmation_positions[0],
             survival_status_positions[0],
             staging_release_positions[0],
@@ -1367,12 +1397,13 @@ def verify(log_text: str, status_text: str, screenshot_dir: Path) -> list[str]:
                 positions[2] >= positions[3]
                 or positions[3] >= positions[4]
                 or positions[4] >= positions[5]
+                or positions[5] >= positions[6]
             ):
                 errors.append(
-                    "the original stone staging floor must be server-cleared after support-pad construction and before live player reposition"
+                    "the original stone staging floor must be cleared only after the player is teleported onto and server-confirmed on obsidian support"
                 )
-            if positions[5] >= positions[6]:
-                errors.append("live Wisp support floor must be built and confirmed before Survival")
+            if positions[6] >= positions[7]:
+                errors.append("live Wisp support and sightline clearance must be confirmed before Survival")
             errors.append("Wisp must remain staged through the Survival attack and release only after the accepted hit")
 
     attack_click_position = status_text.find("WISP_ATTACK_CLICK_DISPATCHED=YES")
