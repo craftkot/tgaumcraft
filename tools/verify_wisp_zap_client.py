@@ -79,7 +79,7 @@ REQUIRED_STATUS = (
     "WISP_FIXTURE_PLATFORM_FILL=YES",
     "WISP_ZAP_ATTACK_INPUT=REAL_CLIENT_LEFT_CLICK",
     "WISP_FIXTURE_TELEPORT=YES",
-    "WISP_CAMERA_SUPPORT_PREBUILT=YES relativeTo=LIVE_WISP_XZ_AND_Y relativeY=-8..-5 block=minecraft:obsidian radius=1",
+    "WISP_CAMERA_SUPPORT_PREBUILT=YES relativeTo=LIVE_WISP_XZ_AND_Y relativeY=-6..-3 block=minecraft:obsidian radius=1",
     "WISP_CAMERA_SUPPORT_PLATFORM=YES checked=live_wisp_fill blocks=36",
     "WISP_CAMERA_PLAYER_SUPPORT_PREBUILT=YES relativeTo=LIVE_WISP_XZ_AND_Y offset=+1,-1,+2 block=minecraft:obsidian",
     "WISP_SIGHTLINE_FILL_RESULT=YES",

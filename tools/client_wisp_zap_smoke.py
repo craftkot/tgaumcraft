@@ -453,9 +453,9 @@ PY
     # This prevents the pad and the later live-Wisp teleport using different
     # flight positions while chat commands round-trip.
     support_log_lines="$(wc -l < client-smoke/client.log)"
-    wisp_fast_command '/execute as @e[type=thaumcraft:wisp,name=tc_wisp_zap_smoke,limit=1] at @s run fill ~-1 ~-8 ~-1 ~1 ~-5 ~1 minecraft:obsidian' 0.5 2
+    wisp_fast_command '/execute as @e[type=thaumcraft:wisp,name=tc_wisp_zap_smoke,limit=1] at @s run fill ~-1 ~-6 ~-1 ~1 ~-3 ~1 minecraft:obsidian' 0.5 2
     wisp_wait_for_fresh_log_marker "$support_log_lines" "Successfully filled 36 block(s)"
-    echo 'WISP_CAMERA_SUPPORT_PREBUILT=YES relativeTo=LIVE_WISP_XZ_AND_Y relativeY=-8..-5 block=minecraft:obsidian radius=1' | tee -a client-smoke-status.txt
+    echo 'WISP_CAMERA_SUPPORT_PREBUILT=YES relativeTo=LIVE_WISP_XZ_AND_Y relativeY=-6..-3 block=minecraft:obsidian radius=1' | tee -a client-smoke-status.txt
     echo 'WISP_CAMERA_SUPPORT_PLATFORM=YES checked=live_wisp_fill blocks=36' | tee -a client-smoke-status.txt
 
     # Stand beside, not underneath, the 3x3 support pad. Its +2 Z offset keeps
@@ -490,8 +490,8 @@ PY
         echo 'WISP_CAMERA_REANCHORED=LIVE_WISP_MELEE_POSITION' | tee -a client-smoke-status.txt
 
         # Clear every block type from the sightline plane, not only stone: the
-        # temporary obsidian pad may overlap Y=148 and an opaque leftover blocks
-        # the Wisp ray. The player's support is outside that pad and must remain.
+        # raised camera pad stays above the original Y=148 floor plane. Clear the
+        # floor only; the player's separate support remains outside the pad.
         sightline_log_lines="$(wc -l < client-smoke/client.log)"
         wisp_fast_command '/fill 6 148 6 14 148 14 minecraft:air' 0.5 2
         wisp_wait_for_fresh_fill_result "$sightline_log_lines" 81 81
