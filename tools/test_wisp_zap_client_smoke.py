@@ -2944,19 +2944,19 @@ def main() -> int:
             log.replace("pitch=0.0", "pitch=10.0", 1), status, root
         )
         assert any("camera must frame the beam midpoint with a broadside view" in error for error in wrong_pitch_errors), wrong_pitch_errors
-        steep_fixture_errors = verify_wisp_zap_client.verify(
-            log.replace("beamPitch=0.0", "beamPitch=-20.0", 1), status, root
+        steep_fixture_log = log.replace(
+            "TC_SMOKE_WISP_CAMERA_SIDE_VIEW=YES id=17 beamYaw=0.0 beamPitch=0.0 yaw=85.0 pitch=0.0",
+            "TC_SMOKE_WISP_CAMERA_SIDE_VIEW=YES id=17 beamYaw=0.0 beamPitch=-20.0 yaw=85.0 pitch=-10.0",
+            1,
         )
-        assert any("smoke fixture beam is not near-horizontal" in error for error in steep_fixture_errors), steep_fixture_errors
-        steep_rendered_errors = verify_wisp_zap_client.verify(
-            log.replace(
-                "TC_SMOKE_WISP_SIDE_VIEW_RENDERED=YES id=17 beamYaw=0.0 beamPitch=0.0",
-                "TC_SMOKE_WISP_SIDE_VIEW_RENDERED=YES id=17 beamYaw=0.0 beamPitch=-20.0",
-                1,
-            ),
-            status,
-            root,
+        steep_fixture_errors = verify_wisp_zap_client.verify(steep_fixture_log, status, root)
+        assert any("camera must frame the beam midpoint with a broadside view" in error for error in steep_fixture_errors), steep_fixture_errors
+        steep_rendered_log = log.replace(
+            "TC_SMOKE_WISP_SIDE_VIEW_RENDERED=YES id=17 beamYaw=0.0 beamPitch=0.0 yaw=85.0 pitch=0.0",
+            "TC_SMOKE_WISP_SIDE_VIEW_RENDERED=YES id=17 beamYaw=0.0 beamPitch=-20.0 yaw=85.0 pitch=-10.0",
+            1,
         )
+        steep_rendered_errors = verify_wisp_zap_client.verify(steep_rendered_log, status, root)
         assert any("render-stage camera did not preserve broadside yaw and beam-midpoint pitch" in error for error in steep_rendered_errors), steep_rendered_errors
         misaligned_side_view_errors = verify_wisp_zap_client.verify(
             log.replace("beamYaw=0.0 beamPitch=0.0 yaw=85.0", "beamYaw=65.0 beamPitch=0.0 yaw=85.0", 1), status, root
