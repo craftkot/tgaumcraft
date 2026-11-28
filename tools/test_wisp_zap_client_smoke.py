@@ -838,10 +838,9 @@ wisp_move_player_to_live_wisp 1
         assert "WISP_SIGHTLINE_CLEAR_COUNT_REJECTED=changed:80 expected:81..81" in status, status
         assert "WISP_CAMERA_SIGHTLINE_CLEAR=YES" not in status, status
 
-    # A successful fill is not enough: confirm obsidian below the player after
-    # teleport. Do not bind this support proof to Wisp proximity: flight can move
-    # the Wisp beyond a staging radius during chat round-trips. The later same-ID
-    # EntityHitResult and hit distance <=3.01 are the authoritative melee-reach checks.
+    # A successful pad fill is not enough: require the dedicated player support
+    # to be built and server-confirmed before teleport. If it is absent, do not
+    # move the player or proceed to sightline clearing / melee setup.
     with tempfile.TemporaryDirectory(prefix="tc-wisp-live-reposition-no-support-") as directory:
         root = Path(directory)
         client_dir = root / "client-smoke"
@@ -873,6 +872,7 @@ wisp_move_player_to_live_wisp 1
             timeout=10,
         )
         status = (root / "client-smoke-status.txt").read_text(encoding="utf-8")
+        client_log = (client_dir / "client.log").read_text(encoding="utf-8")
         assert result.returncode != 0, result.stdout + result.stderr
         assert "WISP_FRESH_MARKER_TIMEOUT=TC_SMOKE_WISP_PLAYER_SUPPORT_PREBUILT=YES" in status, status
         assert "WISP_CAMERA_PLAYER_SUPPORT_PREBUILT=YES" not in status, status
@@ -2757,6 +2757,7 @@ def main() -> int:
             for error in missing_base_clear_errors
         ), missing_base_clear_errors
 
+        player_support_prebuilt_marker = "WISP_CAMERA_PLAYER_SUPPORT_PREBUILT=YES relativeTo=LIVE_WISP_XZ_AND_Y offset=+1,-3,+2 block=minecraft:obsidian"
         missing_player_support_status = status.replace(player_support_prebuilt_marker + "\n", "", 1)
         missing_player_support_errors = verify_wisp_zap_client.verify(log, missing_player_support_status, root)
         assert any(
@@ -2790,7 +2791,6 @@ def main() -> int:
             in error for error in missing_sightline_errors
         ), missing_sightline_errors
 
-        player_support_prebuilt_marker = "WISP_CAMERA_PLAYER_SUPPORT_PREBUILT=YES relativeTo=LIVE_WISP_XZ_AND_Y offset=+1,-3,+2 block=minecraft:obsidian"
         live_support_marker = "WISP_CAMERA_LIVE_SUPPORT=YES checked=player_block_below block=minecraft:obsidian"
         sightline_confirmation_marker = "WISP_SERVER_OR_CLIENT_MARKER_CONFIRMED=Successfully filled 81 block(s) line=999"
         sightline_result_marker = "WISP_SIGHTLINE_FILL_RESULT=YES changed=81 min=81 max=81"
