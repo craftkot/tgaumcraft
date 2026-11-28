@@ -2764,7 +2764,7 @@ def main() -> int:
         )
         assert any("camera must frame the beam midpoint with a broadside view" in error for error in misaligned_side_view_errors), misaligned_side_view_errors
         wrapped_side_view_errors = verify_wisp_zap_client.verify(
-            log.replace("beamYaw=0.0 beamPitch=-60.0 yaw=85.0", "beamYaw=170.0 beamPitch=-60.0 yaw=-120.0", 1), status, root
+            log.replace("beamYaw=0.0 beamPitch=-60.0 yaw=85.0", "beamYaw=170.0 beamPitch=-60.0 yaw=-105.0", 1), status, root
         )
         assert wrapped_side_view_errors == [], wrapped_side_view_errors
         first_person_errors = verify_wisp_zap_client.verify(
