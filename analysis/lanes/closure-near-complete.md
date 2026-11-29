@@ -10,7 +10,13 @@
 
 **Проверки до нового SHA:** на `ae9791a` Full Port CI, Aura/Crystal GameTests, Wisp real-client, crystal outline real-client, pearl forms, six crystal placement audio, workbench GUI, Salis/Nitor smoke и item texture regression завершились SUCCESS. Отдельный Jar real-client retry после Maven Central 429 уже прошёл установку зависимостей и выполняет запуск клиента; результат ещё не получен.
 
-**Новый код:** ожидаются exact-SHA Aura/Crystal GameTests и Full Port CI. До их завершения это только source-level fix + GameTest, не подтверждённая игровая приёмка. Индекс остаётся **59/100**, M08 **5/9**, M16 **4/6**. Следующее действие — проверить новый GameTest/NeoForge build, затем получить итог Jar real-client и продолжить только при чистых результатах.
+**Exact-SHA validation for code commit `739ae13fcefe649cb053bebfe14333416494c142`:**
+- Aura/Crystal GameTests push [#46294726164](https://github.com/craftkot/tgaumcraft/actions/runs/46294726164) and PR [#46294732477](https://github.com/craftkot/tgaumcraft/actions/runs/46294732477): **SUCCESS**. All 32 required GameTests passed; logs include `TC_GAMETEST_CRYSTAL_PURPUR_STAIRS_SUPPORT=PASS` and `TC_GAMETEST_CRYSTAL_POLISHED_STONE_SUPPORT=PASS variants=3 purpur_stairs=YES glass_rejected=YES gold_rejected=YES`. Cold-restart aura persistence also passed.
+- Full Port CI push [#46294726192](https://github.com/craftkot/tgaumcraft/actions/runs/46294726192) and PR [#46294732532](https://github.com/craftkot/tgaumcraft/actions/runs/46294732532): **SUCCESS**; Core parity, NeoForge build, dedicated-server smoke and JAR upload completed.
+- Parent-SHA Jar real-client retry [#46288162206](https://github.com/craftkot/tgaumcraft/actions/runs/46288162206) completed **SUCCESS** after the earlier Maven Central 429. This is valid for unchanged jar code, but the new exact-SHA Jar client [#46294732478](https://github.com/craftkot/tgaumcraft/actions/runs/46294732478) is still running.
+- Other exact-SHA M16 client workflows remain in progress; they are not counted as accepted.
+
+No audit points awarded. Fixed index remains **59/100**, M08 **5/9**, M16 **4/6**. Next action: inspect the new-SHA Jar and crystal-outline client results, then continue with the next independently verifiable M08 parity gap.
 
 ---
 
