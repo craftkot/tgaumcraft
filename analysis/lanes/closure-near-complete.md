@@ -1,3 +1,17 @@
+## 2026-11-29 — M08 Shulker dynamic support: production parity correction
+
+- Fresh main HEAD remains `a4280834adc5a20b6951098af937d30ca4aeca56`; own branch HEAD before this code change was `a8ac1542a9678cb647822c3f052f04411008eab5`. PR [#4](https://github.com/craftkot/tgaumcraft/pull/4) remains OPEN / DRAFT / UNMERGED.
+- Exact-SHA native GameTest run [#46311886179](https://github.com/craftkot/tgaumcraft/actions/runs/46311886179) compiled and launched the dedicated server; 34 existing required tests passed, but the new Shulker matrix failed at WHITE / facing DOWN / OPENING: `modern isFaceSturdy=true`, while BETA26 expects no supported faces during OPENING. The failure was a real production-predicate mismatch, not just event dispatch.
+- Pinned BETA26 source `BlockShulkerBox#getBlockFaceShape` was re-read. It consults `TileEntityShulkerBox.AnimationStatus`: CLOSED = all faces; OPENING/CLOSING = none; OPENED = only the two faces parallel to FACING. The port had delegated to modern `BlockState.isFaceSturdy`, which cannot see the live block-entity animation state.
+- Production correction: `CrystalClusterBlock.hasCrystalSupport` now reads the already-loaded Shulker block entity and mirrors that exact animation/facing matrix. Missing block entity fails closed. The existing no-force-load chunk lookup remains unchanged. The GameTest now treats modern `isFaceSturdy` as diagnostic only and asserts the production crystal-support predicate against all 16 colors × six facings × four animation states; the representative crystal placement/removal/restore path remains.
+- Changed files: `src/neoforge/java/dev/ehtid/thaumcraft/block/CrystalClusterBlock.java`, `src/neoforge/java/dev/ehtid/thaumcraft/gametest/CrystalSpreadGameTests.java`.
+- Code commit: [`7af722c4d43e5635ccffd8f46114ee052f139e07`](https://github.com/craftkot/tgaumcraft/commit/7af722c4d43e5635ccffd8f46114ee052f139e07). Exact-SHA Full Port CI [#46313355962](https://github.com/craftkot/tgaumcraft/actions/runs/46313355962) was queued when recorded; no new Shulker GameTest PASS or full build PASS is claimed yet. CircleCI verify-connection was pending at the first status poll.
+- Checked all 28 other open PRs (#1–#3, #5–#20, #22, #48, #56–#62) for overlap with both Java files, the support tag and this lane journal; no overlap. No registry, Gradle, workflow, localization, main or foreign branch changes.
+- Fixed rubric remains **59/100**, M08 **5/9**. This corrects one compatibility defect but is not a category closure or a point award.
+- Next: inspect exact-SHA native GameTest and Full Port CI logs for `TC_GAMETEST_CRYSTAL_SHULKER_BETA26_SUPPORT=PASS`; if the new matrix fails, diagnose the first exact color/facing/status before changing expected behavior. Then inspect real client outline/placement for a Shulker-backed crystal.
+
+---
+
 ## 2026-11-29 — M08 Shulker event-handler acceptance assertion
 
 - Follow-up to the failed first run [#46311355355](https://github.com/craftkot/tgaumcraft/actions/runs/46311355355): the first test stopped before any face-matrix assertion because the level's block event had not yet been applied when the test immediately inspected `getAnimationStatus()`.
