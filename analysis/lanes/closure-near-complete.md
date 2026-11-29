@@ -1,3 +1,15 @@
+## 2026-11-29 — M08 Shulker matrix: missing purple variant
+
+- Exact-SHA Aura/Crystal run [#46313351435](https://github.com/craftkot/tgaumcraft/actions/runs/46313351435) exercised the new dynamic-support code. The Shulker matrix progressed through the earlier colors, then failed at PURPLE / facing DOWN / CLOSED: `modernSturdy=true`, `crystalSupport=false`, expected true.
+- Root cause: the tag had the uncolored `minecraft:shulker_box` and 15 colored variants but omitted the distinct `minecraft:purple_shulker_box` returned for `DyeColor.PURPLE`. The test's all-color loop exposed this missing resource entry.
+- Added `minecraft:purple_shulker_box` to `crystal_supports`; no Java logic or other support variants changed in this follow-up.
+- Tag fix commit: [`90197cda2db7b573c4cb67878ff697c3ea5a7576`](https://github.com/craftkot/tgaumcraft/commit/90197cda2db7b573c4cb67878ff697c3ea5a7576). Exact-SHA GameTest and Full Port CI results are pending; no Shulker PASS is claimed.
+- The same failed GameTest run also ended later on a separate Flux Rift entity-ticking assertion (`entities=0`, `directPresent=false`, `removed=false`, `entityTicks=0`, chunk loaded). This is a distinct pre-existing/independent M08 test failure, not caused by the Shulker tag. Re-check it on the next exact-SHA run; if it reproduces, diagnose its own entity-registration/ticking path rather than relaxing the Shulker test.
+- Fixed rubric remains **59/100**, M08 **5/9**. The dynamic Shulker support remains unaccepted until the complete native matrix marker and required suite pass on one exact SHA.
+- Next: inspect the exact-SHA GameTest and Full Port CI after the purple-tag fix. Require `TC_GAMETEST_CRYSTAL_SHULKER_BETA26_SUPPORT=PASS`; separately confirm whether the Flux Rift ticking failure reproduces.
+
+---
+
 ## 2026-11-29 — M08 Shulker dynamic support: production parity correction
 
 - Fresh main HEAD remains `a4280834adc5a20b6951098af937d30ca4aeca56`; own branch HEAD before this code change was `a8ac1542a9678cb647822c3f052f04411008eab5`. PR [#4](https://github.com/craftkot/tgaumcraft/pull/4) remains OPEN / DRAFT / UNMERGED.
