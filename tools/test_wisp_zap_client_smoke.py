@@ -1490,7 +1490,7 @@ def _test_video_frame_extraction(generated: str) -> None:
         windows = {
             int(age): (int(first), int(end))
             for age, first, end in re.findall(
-                r"(?m)^WISP_ZAP_VIDEO_AGE_WINDOW=YES source=17 createdAt=100 ageTick=(1|2|3) firstFrame=(\\d+) endExclusive=(\\d+)$",
+                r"(?m)^WISP_ZAP_VIDEO_AGE_WINDOW=YES source=17 createdAt=100 ageTick=(1|2|3) firstFrame=(\d+) endExclusive=(\d+)$",
                 extracted,
             )
         }
