@@ -672,6 +672,7 @@ PY
     local attack_input_line="$1" wisp_id="$2" position_mode="$3"
     local input_game_time input_player_tick input_hit_distance input_monotonic_ns input_wall_clock_ns input_line_matches input_line_count input_line_number
     local frame_selection frame_candidate_count frame_line frame_line_number camera_matches camera_count camera_line camera_line_number
+    local -a frame_selection_lines
     local client_attack_line client_attack_line_number client_attack_matches client_attack_count client_attack_tick client_attack_game_time
     local camera_tick game_time player_tick player_x player_y player_z wisp_x wisp_y wisp_z aim_dot distance
     local frame_re camera_re click_cursor
@@ -729,10 +730,12 @@ PY
       }
       END {
         if (count == 0) exit 1
-        printf "%d\\n%s\\n", count, latest
+        printf "%d\n%s\n", count, latest
       }
     ' client-smoke/client.log 2>/dev/null || true)"
-    frame_candidate_count="${frame_selection%%    frame_re='TC_SMOKE_WISP_FRAME_COMPLETE=YES id=([0-9]+) tick=([0-9]+) gameTime=([0-9]+) playerTick=([0-9]+)'
+    mapfile -t frame_selection_lines <<< "$frame_selection"
+    frame_candidate_count="${frame_selection_lines[0]:-0}"
+    frame_line="${frame_selection_lines[1]:-}"    frame_re='TC_SMOKE_WISP_FRAME_COMPLETE=YES id=([0-9]+) tick=([0-9]+) gameTime=([0-9]+) playerTick=([0-9]+)'
     if [[ "$frame_line" =~ $frame_re ]]; then
       camera_tick="$(sed -E 's/.* tick=([0-9]+) gameTime=.*/\1/' <<< "$frame_line")"
       game_time="$(sed -E 's/.* gameTime=([0-9]+) playerTick=.*/\1/' <<< "$frame_line")"
