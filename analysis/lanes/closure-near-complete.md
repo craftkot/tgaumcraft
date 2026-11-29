@@ -1,3 +1,12 @@
+## 2026-11-29 — M08 Shulker GameTest event-dispatch correction
+
+- First exact-SHA native GameTest run [#46311355355](https://github.com/craftkot/tgaumcraft/actions/runs/46311355355) compiled and launched the dedicated GameTest server; 34 existing required tests passed, while the new Shulker test failed at its first color/facing because `startOpen` queues a level block event and the test inspected the block entity before that event was delivered. Failure log: `startOpen must enter OPENING: white down status=CLOSED`. This is a test-harness timing issue, not evidence that Shulker face parity is wrong.
+- Corrected the test to dispatch the same public block-entity event (`triggerEvent(1,1)` after `startOpen`, `triggerEvent(1,0)` after `stopOpen`) before inspecting the state, then drive the actual production `ShulkerBoxBlockEntity.tick` animation. No production Java behavior or support tag was changed by this correction.
+- Test correction commit: `a31b64c1b5471cebd25209f8cc3cd966bdb54f7a`. The new exact-SHA GameTest and Full Port CI results are pending. Keep the Shulker support unaccepted until the marker passes on the final SHA.
+- Next: inspect the new GameTest log. If the event is delivered and the next assertion fails, diagnose the exact face mapping or animation ticker rather than relaxing the BETA26 expectation.
+
+---
+
 ## 2026-11-29 — M08: BETA26 dynamic Shulker Box crystal support
 
 - Fresh main HEAD: `a4280834adc5a20b6951098af937d30ca4aeca56`; branch before this iteration: `4bf170bd29fc27606af851f815231b83097d74e3`; PR [#4](https://github.com/craftkot/tgaumcraft/pull/4) remains OPEN / DRAFT / UNMERGED.
