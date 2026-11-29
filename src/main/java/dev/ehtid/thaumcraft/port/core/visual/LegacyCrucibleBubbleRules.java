@@ -37,6 +37,7 @@ public final class LegacyCrucibleBubbleRules {
         return roll;
     }
 
+    /** FXDispatcher.crucibleBubble uses 15 + world.rand.nextInt(10). */
     public static int lifetime(int randomRoll) {
         if (randomRoll < 0 || randomRoll >= 10)
             throw new IllegalArgumentException("randomRoll must be in [0, 10)");
