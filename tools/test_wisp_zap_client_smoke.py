@@ -1910,7 +1910,7 @@ def _test_wisp_zap_fixture_elevation(generated: str) -> None:
     assert support_block_z == 16 and support_block_z > 14, support_block_z
     expected_beam_pitch = -math.degrees(math.atan2(source_y - player_y, math.hypot(1.0, 2.0)))
     assert abs(expected_beam_pitch) <= 1.0e-6, expected_beam_pitch
-    assert 'Tags:["tc_wisp_zap_smoke","tc_wisp_zap_smoke_staging"]' in generated
+    assert r'Tags:[\"tc_wisp_zap_smoke\",\"tc_wisp_zap_smoke_staging\"]' in generated
     assert "run tp @p ~1.0 ~ ~2.0 facing entity @s eyes" in generated
     assert "run setblock ~1 ~-1 ~2 minecraft:barrier" in generated
     assert "TC_SMOKE_WISP_PLAYER_SUPPORT_PREBUILT=YES" in generated
