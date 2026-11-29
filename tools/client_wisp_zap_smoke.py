@@ -671,7 +671,7 @@ PY
   wisp_capture_attack_input_frame() {
     local attack_input_line="$1" wisp_id="$2" position_mode="$3"
     local input_game_time input_player_tick input_hit_distance input_monotonic_ns input_wall_clock_ns input_line_matches input_line_count input_line_number
-    local frame_matches frame_count frame_line frame_line_number camera_matches camera_count camera_line camera_line_number
+    local frame_selection frame_candidate_count frame_line frame_line_number camera_matches camera_count camera_line camera_line_number
     local client_attack_line client_attack_line_number client_attack_matches client_attack_count client_attack_tick client_attack_game_time
     local camera_tick game_time player_tick player_x player_y player_z wisp_x wisp_y wisp_z aim_dot distance
     local frame_re camera_re click_cursor
@@ -741,6 +741,7 @@ PY
       echo "WISP_ATTACK_INPUT_FRAME_LINE_PARSE_FAILED=$frame_line" | tee -a client-smoke-status.txt
       return 1
     fi
+    echo "WISP_ATTACK_INPUT_FRAME_CANDIDATES=$frame_candidate_count selectedTick=$camera_tick gameTime=$game_time playerTick=$player_tick" | tee -a client-smoke-status.txt
     camera_matches="$(grep -F "TC_SMOKE_WISP_CAMERA=YES id=$wisp_id aimTarget=render_safe_quarter tick=$camera_tick " client-smoke/client.log || true)"
     camera_count="$(printf '%s\n' "$camera_matches" | grep -c '^TC_SMOKE_WISP_CAMERA=' || true)"
     if [ "$camera_count" -ne 1 ]; then
