@@ -1064,7 +1064,7 @@ def verify(log_text: str, status_text: str, screenshot_dir: Path) -> list[str]:
     attackable_frame = _attackable_frame_for_input(log_text, attack_input)
     input_correlated_frame = _input_correlated_frame_for_input(log_text, attack_input)
     rendered = _first(
-        r"TC_SMOKE_WISP_ZAP_RENDERED=YES source=(\d+) target=(\d+) points=(\d+) age=([0-9.]+) stage=AFTER_PARTICLES"
+        r"TC_SMOKE_WISP_ZAP_RENDERED=YES source=(\d+) target=(\d+) points=(\d+) age=([0-9.]+) stage=AFTER_ENTITIES"
         r" texture=thaumcraft:textures/misc/essentia\.png blend=SRC_ALPHA_ONE depthWrite=OFF",
         log_text,
     )
@@ -1257,7 +1257,7 @@ def verify(log_text: str, status_text: str, screenshot_dir: Path) -> list[str]:
     zap_frame_pattern = re.compile(
         r"TC_SMOKE_WISP_ZAP_FRAME=YES source=(\d+) target=(\d+) createdAt=(\d+) "
         r"gameTime=(\d+) wispTick=(\d+) ageTick=(\d+) age=([0-9.]+) points=(\d+) "
-        r"cameraType=([A-Z_]+) stage=AFTER_PARTICLES .*?monotonicNs=(\d+)"
+        r"cameraType=([A-Z_]+) stage=AFTER_ENTITIES .*?monotonicNs=(\d+)"
     )
     zap_frames = list(zap_frame_pattern.finditer(log_text))
     captured_frames = re.findall(
@@ -1359,7 +1359,7 @@ def verify(log_text: str, status_text: str, screenshot_dir: Path) -> list[str]:
             rendered_for_event = re.search(
                 rf"TC_SMOKE_WISP_ZAP_RENDERED=YES source={re.escape(source_id)} "
                 rf"target={re.escape(target_id)} points=(\d+) age=([0-9.]+) "
-                rf"stage=AFTER_PARTICLES texture=thaumcraft:textures/misc/essentia\.png blend=SRC_ALPHA_ONE depthWrite=OFF "
+                rf"stage=AFTER_ENTITIES texture=thaumcraft:textures/misc/essentia\.png blend=SRC_ALPHA_ONE depthWrite=OFF "
                 rf"createdAt={re.escape(created_at)} gameTime=\d+ ageTick=\d+",
                 log_text,
             )
