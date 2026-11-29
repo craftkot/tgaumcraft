@@ -18,7 +18,7 @@ if source.count(marker) != 1:
     raise SystemExit("Shared client smoke anchor changed; refuse unsafe generation")
 source = source.split(marker, 1)[0]
 old_xvfb = "Xvfb :99 -screen 0 1280x800x24 +extension GLX +render -noreset > client-smoke/xvfb.log 2>&1 &\nXVFB_PID=$!\nsleep 3\nxdpyinfo -display :99 > client-smoke/display.txt\nopenbox > client-smoke/wm.log 2>&1 &\nWM_PID=$!\nsleep 2\nglxinfo -B | tee client-smoke/renderer.txt"
-new_xvfb = "Xvfb :99 -screen 0 1280x800x24 +extension GLX +render -noreset > client-smoke/xvfb.log 2>&1 &\nXVFB_PID=$!\nsource tools/m16/wait_for_xvfb.sh\nwait_for_xvfb \"$XVFB_PID\" \"$DISPLAY\" \\\n  client-smoke/display.txt client-smoke/xdpyinfo.log \\\n  client-smoke/xvfb.log client-smoke-status.txt 120\nopenbox > client-smoke/wm.log 2>&1 &\nWM_PID=$!\nsleep 2\nglxinfo -B | tee client-smoke/renderer.txt"
+new_xvfb = "Xvfb :99 -screen 0 1280x800x24 +extension GLX +render -noreset > client-smoke/xvfb.log 2>&1 &\nXVFB_PID=$!\n# Hosted runners can delay X-server startup; poll the live display instead of sleeping a fixed interval.\nsource tools/m16/wait_for_xvfb.sh\nwait_for_xvfb \"$XVFB_PID\" \"$DISPLAY\" \\\n  client-smoke/display.txt client-smoke/xdpyinfo.log \\\n  client-smoke/xvfb.log client-smoke-status.txt 120\nopenbox > client-smoke/wm.log 2>&1 &\nWM_PID=$!\nsleep 2\nglxinfo -B | tee client-smoke/renderer.txt"
 if source.count(old_xvfb) != 1:
     raise SystemExit("Shared Xvfb startup block changed; refuse unsafe display readiness rewrite")
 source = source.replace(old_xvfb, new_xvfb)

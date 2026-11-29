@@ -2560,3 +2560,12 @@ This refinement supersedes the earlier temporary 10% mean-threshold note; no pro
 - Changed files in this follow-up: restored `src/test/java/dev/ehtid/thaumcraft/port/core/LegacyCrucibleBubbleRulesTest.java`, updated `tools/verify_rift_ambient_sound.py`, and this journal. Open PRs #1–#3, #5–#20, #22, #48 and #56–#62 were checked by changed-file lists; none overlaps these paths.
 - Next: rerun the Rift ambient workflow on the new commit. Require both the 39-assertion Java regression and native GameTest source contract to pass before testing the Xvfb gate; then inspect `X_SERVER=PASS` and actual Minecraft PCM/render evidence. No gameplay or audio acceptance is inferred from this preflight repair.
 - Fixed rubric remains **59/100** (M16 **4/6**, M08 **5/9**); no point awarded.
+
+
+## 2026-11-29 follow-up — fix the display-gate source assertion after escaped Python literals
+
+- After restoring the standalone Java regression, Rift ambient run [#46262000120](https://github.com/craftkot/tgaumcraft/actions/runs/46262000120) passed the 39-assertion bubble core regression, the native GameTest source contract, the bubble screenshot verifier self-test, the 39-assertion froth rules and all 11 Rift camera tests.
+- The new display-startup unit suite then failed only its generator-wiring assertion: the generator stores the generated shell command inside a Python string, so quotes around `$XVFB_PID` and `$DISPLAY` are escaped in the generator source. The runtime command was present; the test compared against the unescaped textual representation. No Xvfb or Minecraft process was launched in that failed attempt.
+- Corrected the test to normalize escaped quotes before checking the generated command, and documented why the generated smoke polls Xvfb rather than using a fixed sleep. Local rerun of the three display-startup tests: **3 PASS**.
+- Next: the new commit should trigger the Rift ambient workflow again. Require the complete verifier/generator preflight to pass, then inspect the actual `X_SERVER=PASS` marker and Minecraft client evidence. The Xvfb runtime gate still has not been exercised in GitHub Actions.
+- No production code or rubric change; fixed audit remains **59/100**.

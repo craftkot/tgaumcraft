@@ -89,7 +89,8 @@ echo 'name of display: :99'
     def test_generator_uses_the_readiness_gate(self) -> None:
         source = GENERATOR.read_text(encoding="utf-8")
         self.assertIn("source tools/m16/wait_for_xvfb.sh", source)
-        self.assertIn('wait_for_xvfb "$XVFB_PID" "$DISPLAY"', source)
+        normalized = source.replace('\\"', '"')
+        self.assertIn('wait_for_xvfb "$XVFB_PID" "$DISPLAY"', normalized)
 
 
 if __name__ == "__main__":
