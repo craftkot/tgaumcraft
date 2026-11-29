@@ -1665,6 +1665,7 @@ def write_bolt_png(
     color: tuple[int, int, int] = (255, 255, 126),
     alpha: float = 1.0,
     source_center: tuple[int, int] | None = (512, 400),
+    source_radius: int = 16,
 ) -> None:
     """Write a real-size synthetic viewport with a Wisp orb and optional bolt."""
     width, height = 1280, 800
@@ -1679,9 +1680,9 @@ def write_bolt_png(
 
     if source_center is not None:
         source_x, source_y = source_center
-        for y in range(source_y - 16, source_y + 17):
-            for x in range(source_x - 16, source_x + 17):
-                if (x - source_x) ** 2 + (y - source_y) ** 2 <= 16 ** 2:
+        for y in range(source_y - source_radius, source_y + source_radius + 1):
+            for x in range(source_x - source_radius, source_x + source_radius + 1):
+                if (x - source_x) ** 2 + (y - source_y) ** 2 <= source_radius ** 2:
                     put(x, y, orb)
 
     if line is not None:
@@ -1768,6 +1769,54 @@ def _test_fxbbolt_segment_detector() -> None:
         write_bolt_png(side_baseline, line=None, source_center=(700, 400))
         write_bolt_png(side_age, line=(700, 432, 512, 572), alpha=0.1, source_center=(700, 400))
         write_bolt_png(no_orb_baseline, line=None, source_center=None)
+
+        # The real capture has a moving/pulsing Wisp billboard joined to the
+        # FXBolt at its source endpoint. A same-camera baseline therefore leaves
+        # a broad additive glow connected to the thin beam; the detector must
+        # retain the beam core without accepting a glow-only frame.
+        glow_baseline = root / "glow-baseline.png"
+        glow_source_only = root / "glow-source-only.png"
+        glow_age_one = root / "glow-age-one.png"
+        glow_age_two = root / "glow-age-two.png"
+        glow_age_three = root / "glow-age-three.png"
+        glow_expiry = root / "glow-expiry.png"
+        write_bolt_png(
+            glow_baseline, line=None, source_center=(220, 560), source_radius=16
+        )
+        write_bolt_png(
+            glow_source_only, line=None, source_center=(220, 560), source_radius=36
+        )
+        for path, alpha in (
+            (glow_age_one, 2.0 / 3.0),
+            (glow_age_two, 1.0 / 3.0),
+            (glow_age_three, 0.1),
+        ):
+            write_bolt_png(
+                path, line=(220, 560, 480, 590), alpha=alpha,
+                source_center=(220, 560), source_radius=36,
+            )
+        write_bolt_png(
+            glow_expiry, line=None, source_center=(220, 560), source_radius=16
+        )
+        glow_only_errors, glow_only_metrics = verify_wisp_zap_client.verify_bolt_segment(
+            glow_source_only, True, glow_baseline
+        )
+        assert glow_only_errors and glow_only_metrics is None, (
+            glow_only_errors, glow_only_metrics
+        )
+        glow_cycle_errors, glow_visible, _ = verify_wisp_zap_client.verify_bolt_cycle(
+            ((1, glow_age_one), (2, glow_age_two), (3, glow_age_three)),
+            glow_expiry, glow_baseline,
+        )
+        assert not glow_cycle_errors and [age for age, _ in glow_visible] == [1, 2, 3], (
+            glow_cycle_errors, [age for age, _ in glow_visible]
+        )
+        glow_signals = [
+            candidate["integrated_aer_signal_per_length"]
+            for _, candidate in glow_visible
+        ]
+        assert glow_signals[0] >= glow_signals[1] * 1.2
+        assert glow_signals[1] >= glow_signals[2] * 1.2
 
         side_errors, side_metrics = verify_wisp_zap_client.verify_bolt_segment(
             side_age, True, side_baseline

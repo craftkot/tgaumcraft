@@ -252,6 +252,84 @@ def verify_baseline_screenshot(path: Path) -> tuple[list[str], int, tuple[int, i
     return errors, len(xs), bbox
 
 
+def _trim_bolt_endpoint_glow(
+    points: list[tuple[int, int, float]]
+) -> list[tuple[int, int, float]]:
+    """Exclude a bulbous Wisp source glow while retaining the thin FXBolt body.
+
+    The real BETA26 source billboard and its additive bolt can touch in the
+    framebuffer. Treat only the locally wide endpoint as glow; do not lower
+    Aer color thresholds or the global segment-size/shape requirements.
+    """
+    if len(points) < 64:
+        return points
+
+    count = len(points)
+    mean_x = sum(point[0] for point in points) / count
+    mean_y = sum(point[1] for point in points) / count
+    variance_x = sum((point[0] - mean_x) ** 2 for point in points) / count
+    variance_y = sum((point[1] - mean_y) ** 2 for point in points) / count
+    covariance = sum(
+        (point[0] - mean_x) * (point[1] - mean_y) for point in points
+    ) / count
+    discriminant = math.sqrt(
+        max(0.0, (variance_x - variance_y) ** 2 + 4.0 * covariance ** 2)
+    )
+    minor_eigenvalue = max(
+        0.0, (variance_x + variance_y - discriminant) / 2.0
+    )
+    if math.sqrt(12.0 * minor_eigenvalue) <= 28.0:
+        return points
+
+    angle = 0.5 * math.atan2(2.0 * covariance, variance_x - variance_y)
+    axis_x, axis_y = math.cos(angle), math.sin(angle)
+    normal_x, normal_y = -axis_y, axis_x
+    projected = [
+        (
+            (x - mean_x) * axis_x + (y - mean_y) * axis_y,
+            (x - mean_x) * normal_x + (y - mean_y) * normal_y,
+        )
+        for x, y, _ in points
+    ]
+    first_projection = min(along for along, _ in projected)
+    bin_size = 8.0
+    point_bins: list[int] = []
+    normal_by_bin: dict[int, list[float]] = {}
+    for along, across in projected:
+        bin_index = int(math.floor((along - first_projection) / bin_size))
+        point_bins.append(bin_index)
+        normal_by_bin.setdefault(bin_index, []).append(across)
+
+    bin_widths: list[float] = []
+    for bin_index in range(max(point_bins) + 1):
+        values = sorted(normal_by_bin.get(bin_index, ()))
+        if len(values) < 4:
+            bin_widths.append(float("inf"))
+            continue
+        lower = values[int((len(values) - 1) * 0.05)]
+        upper = values[int(math.ceil((len(values) - 1) * 0.95))]
+        bin_widths.append(upper - lower)
+
+    best_start = best_end = run_start = -1
+    for bin_index, locally_narrow in enumerate(
+        [width <= 28.0 for width in bin_widths] + [False]
+    ):
+        if locally_narrow and run_start < 0:
+            run_start = bin_index
+        elif not locally_narrow and run_start >= 0:
+            if bin_index - run_start > best_end - best_start:
+                best_start, best_end = run_start, bin_index
+            run_start = -1
+
+    if best_start < 0 or (best_end - best_start) * bin_size < 40.0:
+        return points
+    core = [
+        point for point, bin_index in zip(points, point_bins)
+        if best_start <= bin_index < best_end
+    ]
+    return core if len(core) >= 64 else points
+
+
 def _bolt_segment_candidates(
     path: Path, baseline_path: Path, expected_visible: bool
 ) -> tuple[list[str], list[dict[str, float]]]:
@@ -330,33 +408,17 @@ def _bolt_segment_candidates(
             continue
         queue = deque([first])
         visited[first] = 1
-        count = 0
-        sum_x = sum_y = sum_xx = sum_yy = sum_xy = 0.0
-        sum_aer_delta = 0.0
-        aer_deltas: list[float] = []
-        min_x = min_y = 1 << 30
-        max_x = max_y = -1
+        component_points: list[tuple[int, int, float]] = []
         while queue:
             current = queue.popleft()
             x = current % roi_width
             y = current // roi_width
-            count += 1
             offset = current * 3
             aer_delta = (
                 (frame_pixels[offset] - baseline_pixels[offset])
                 + (frame_pixels[offset + 1] - baseline_pixels[offset + 1])
             ) / 2.0
-            sum_aer_delta += aer_delta
-            aer_deltas.append(aer_delta)
-            sum_x += x
-            sum_y += y
-            sum_xx += x * x
-            sum_yy += y * y
-            sum_xy += x * y
-            min_x = min(min_x, x)
-            min_y = min(min_y, y)
-            max_x = max(max_x, x)
-            max_y = max(max_y, y)
+            component_points.append((x, y, aer_delta))
             for neighbour_y in range(max(0, y - 1), min(roi_height, y + 2)):
                 row = neighbour_y * roi_width
                 for neighbour_x in range(max(0, x - 1), min(roi_width, x + 2)):
@@ -365,8 +427,23 @@ def _bolt_segment_candidates(
                         visited[neighbour] = 1
                         queue.append(neighbour)
 
+        if len(component_points) < 64:
+            continue
+        component_points = _trim_bolt_endpoint_glow(component_points)
+        count = len(component_points)
         if count < 64:
             continue
+        sum_x = sum(point[0] for point in component_points)
+        sum_y = sum(point[1] for point in component_points)
+        sum_xx = sum(point[0] * point[0] for point in component_points)
+        sum_yy = sum(point[1] * point[1] for point in component_points)
+        sum_xy = sum(point[0] * point[1] for point in component_points)
+        sum_aer_delta = sum(point[2] for point in component_points)
+        aer_deltas = [point[2] for point in component_points]
+        min_x = min(point[0] for point in component_points)
+        min_y = min(point[1] for point in component_points)
+        max_x = max(point[0] for point in component_points)
+        max_y = max(point[1] for point in component_points)
         mean_x = sum_x / count
         mean_y = sum_y / count
 
