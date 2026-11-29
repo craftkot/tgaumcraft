@@ -47,3 +47,31 @@ print(
     "CASTER_BASIC_ITEM_ATLAS_TEXTURE=PASS "
     f"dimensions={width}x{height} sha1={hashlib.sha1(item_bytes).hexdigest()}"
 )
+
+# BETA26 ItemsTC.filter used its own 16x16 sprite, not the tube-filter block icon.
+FILTER_TEXTURE = ASSETS / "textures/item/filter.png"
+FILTER_MODEL = ASSETS / "models/item/filter.json"
+filter_bytes = FILTER_TEXTURE.read_bytes()
+assert filter_bytes.startswith(b"\x89PNG\r\n\x1a\n"), "BETA26 filter texture is not PNG"
+filter_width, filter_height = struct.unpack(">II", filter_bytes[16:24])
+assert (filter_width, filter_height) == (16, 16), (
+    f"unexpected BETA26 filter dimensions: {filter_width}x{filter_height}"
+)
+filter_blob_sha1 = hashlib.sha1(
+    b"blob " + str(len(filter_bytes)).encode("ascii") + b"\0" + filter_bytes
+).hexdigest()
+assert filter_blob_sha1 == "8560fd67fcf857acb32b5805300a4503ec69e64d", (
+    "filter item texture must remain byte-identical to the pinned BETA26 asset"
+)
+filter_model = json.loads(FILTER_MODEL.read_text(encoding="utf-8"))
+assert filter_model.get("parent") == "minecraft:item/generated"
+assert filter_model.get("textures", {}).get("layer0") == "thaumcraft:item/filter", (
+    "ItemsTC.filter must use its own original filter sprite, not tube_filter"
+)
+assert (ASSETS / "textures/item/tube_filter.png").read_bytes() != filter_bytes, (
+    "filter item sprite must not alias the tube-filter block texture"
+)
+print(
+    "FILTER_ITEM_TEXTURE=PASS "
+    f"dimensions={filter_width}x{filter_height} git_blob_sha1={filter_blob_sha1}"
+)
