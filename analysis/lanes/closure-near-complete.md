@@ -2517,3 +2517,12 @@ This refinement supersedes the earlier temporary 10% mean-threshold note; no pro
 - New code/test exact-SHA CI is pending; no PASS is claimed until Core parity, NeoForge compile, dedicated server and relevant GameTests finish. The previous exact-SHA jar audio result is valid only for a606e6f.
 - Fixed audit remains 59/100 (M16 4/6, M08 5/9). No point is awarded: one missing RNG draw is corrected, but crucible particle visuals and broad M16 parity still need real-client acceptance.
 - Next: require exact-SHA Core parity + NeoForge build + dedicated server; then add a real-client pixel smoke for Crucible bubble/surface-froth/overflow particles and compare the emitted atlas frames against the pinned BETA26 cells.
+
+
+## 2026-11-29 follow-up — make the crucible RNG regression an executed native GameTest
+
+- Inspection of tools/run_core_parity.sh after the 26fa7cd run showed that its explicit TESTS list does not include LegacyCrucibleBubbleRulesTest. Therefore the Core parity PASS proves the new core helper compiles with the runner, but does NOT prove that the standalone test executed. That distinction is retained; no test PASS is claimed from that run.
+- tools/run_core_parity.sh is touched by open PRs #1, #3, #6 and #7; CoreParityTest.java is touched by #1 and #6. Neither shared file was modified.
+- Replaced the unregistered standalone test with CrucibleBubbleRngGameTests in the existing entity GameTest discovery path. The current Closure aura and crystal GameTests workflow already filters this path, and the runner executes all required native GameTests. The new test selects a deterministic 1-in-6 bubble seed and checks aspect/x/z selection, the legacy nextInt(10) delay draw, and the following particle lifetime/scale draws against an independent seeded RandomSource.
+- The new GameTest file path was checked against all 28 other open PRs; no overlap. The obsolete standalone src/test file was removed rather than leaving an unexecuted test in the tree.
+- The new native GameTest is now running through the existing NeoForge dedicated-server workflow. Its marker must be inspected in the actual server log before this regression is counted as PASS.
