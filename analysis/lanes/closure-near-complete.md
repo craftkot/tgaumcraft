@@ -1,3 +1,19 @@
+## 2026-11-29 — M08: восстановлена BETA26 ROCK-опора на purpur stairs
+
+**Fresh state:** main HEAD `a4280834adc5a20b6951098af937d30ca4aeca56`; рабочая ветка `feature/closure-near-complete`; исходный HEAD `ae9791ae8faaf1986d182160280e1dcd379c3331`; PR [#4](https://github.com/craftkot/tgaumcraft/pull/4) OPEN / DRAFT / UNMERGED.
+
+**Дефект:** `CrystalClusterBlock.hasCrystalSupport` использует узкий data tag вместо старого предиката BETA26 `Material.ROCK && isSideSolid`. В tag уже присутствуют `purpur_block`, `purpur_pillar` и `purpur_slab`, но отсутствует существовавший в 1.12 `purpur_stairs`. Поэтому кристалл не мог закрепиться на полной верхней грани перевёрнутой purpur-ступени, хотя BETA26 принимал такую ROCK-опору.
+
+**BETA26 reference:** [BlockCrystal.java — drawAt/getExtendedState/canPlaceBlockAt](https://github.com/TheDarkTower314/Thaumcraft-6-Source-Code/blob/954022bb777b7546281fb36df8522f0ba6b43f81/src/main/java/thaumcraft/common/blocks/world/ore/BlockCrystal.java) проверяет материал ROCK и side-solid face. [1.12 BlockStairs API](https://nekoyue.github.io/ForgeJavaDocs-NG/javadoc/1.12.2/net/minecraft/block/BlockStairs.html) подтверждает наследование stair model-state; purpur stairs используют purpur block как модельную основу.
+
+**Изменения:** добавлен `minecraft:purpur_stairs` в `crystal_supports`; существующий NeoForge GameTest расширен реальной upside-down stair fixture: проверяет full UP face, поддержку кристалла, survival placement и исходную нижнюю половину outline. Отрицательные glass/gold controls сохранены. Общие регистры, Gradle и CI не менялись.
+
+**Проверки до нового SHA:** на `ae9791a` Full Port CI, Aura/Crystal GameTests, Wisp real-client, crystal outline real-client, pearl forms, six crystal placement audio, workbench GUI, Salis/Nitor smoke и item texture regression завершились SUCCESS. Отдельный Jar real-client retry после Maven Central 429 уже прошёл установку зависимостей и выполняет запуск клиента; результат ещё не получен.
+
+**Новый код:** ожидаются exact-SHA Aura/Crystal GameTests и Full Port CI. До их завершения это только source-level fix + GameTest, не подтверждённая игровая приёмка. Индекс остаётся **59/100**, M08 **5/9**, M16 **4/6**. Следующее действие — проверить новый GameTest/NeoForge build, затем получить итог Jar real-client и продолжить только при чистых результатах.
+
+---
+
 ## 29.11.2026 — M16/Wisp: отделение FXBolt core от source glow в pixel verifier
 
 **Fresh state:** main HEAD `a4280834adc5a20b6951098af937d30ca4aeca56`; lane `feature/closure-near-complete`; PR [#4](https://github.com/craftkot/tgaumcraft/pull/4) OPEN / DRAFT / UNMERGED. Code/test commit [`2c1c243052be2ec5dbea46427c25f720500fc235`](https://github.com/craftkot/tgaumcraft/commit/2c1c243052be2ec5dbea46427c25f720500fc235).

@@ -783,6 +783,36 @@ public final class CrystalSpreadGameTests {
             }
         }
 
+        // BETA26 BlockCrystal.drawAt accepts Material.ROCK only when the touched
+        // face is side-solid. Purpur stairs existed in 1.12 and inherit ROCK
+        // from the purpur block; an upside-down stair exposes a full UP face.
+        BlockPos purpurStairsSupport = origin.offset(0, 0, 3);
+        BlockState purpurStairsState = Blocks.PURPUR_STAIRS.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.StairBlock.HALF,
+                        net.minecraft.world.level.block.state.properties.Half.TOP);
+        level.setBlock(purpurStairsSupport, purpurStairsState, 3);
+        if (!purpurStairsState.isFaceSturdy(level, purpurStairsSupport, Direction.UP)) {
+            throw new AssertionError("Upside-down purpur stairs fixture must expose a full upper face");
+        }
+        BlockPos purpurCrystalPos = purpurStairsSupport.above();
+        if (!CrystalClusterBlock.hasCrystalSupport(level, purpurCrystalPos, Direction.DOWN)) {
+            throw new AssertionError("BETA26 Material.ROCK purpur stairs support was rejected");
+        }
+        BlockState purpurCrystalState = crystal.defaultBlockState();
+        if (!purpurCrystalState.canSurvive(level, purpurCrystalPos)
+                || !level.setBlock(purpurCrystalPos, purpurCrystalState, 3)
+                || !level.getBlockState(purpurCrystalPos).is(crystal)) {
+            throw new AssertionError("Crystal placement failed on BETA26 purpur stairs support");
+        }
+        AABB purpurBounds = crystal.getShape(purpurCrystalState, level, purpurCrystalPos,
+                CollisionContext.empty()).bounds();
+        if (Math.abs(purpurBounds.minY) > 0.0001D
+                || Math.abs(purpurBounds.maxY - 0.5D) > 0.0001D) {
+            throw new AssertionError("Purpur stair support must select the BETA26 lower half outline: "
+                    + purpurBounds);
+        }
+        System.out.println("TC_GAMETEST_CRYSTAL_PURPUR_STAIRS_SUPPORT=PASS");
+
         BlockPos glassSupport = origin.offset(10, 0, 0);
         level.setBlock(glassSupport, Blocks.GLASS.defaultBlockState(), 3);
         if (crystal.defaultBlockState().canSurvive(level, glassSupport.above())) {
@@ -796,7 +826,7 @@ public final class CrystalSpreadGameTests {
         }
 
         System.out.println("TC_GAMETEST_CRYSTAL_POLISHED_STONE_SUPPORT=PASS"
-                + " variants=3 glass_rejected=YES gold_rejected=YES");
+                + " variants=3 purpur_stairs=YES glass_rejected=YES gold_rejected=YES");
         helper.succeed();
     }
 
