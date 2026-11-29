@@ -981,6 +981,10 @@ public final class CrystalSpreadGameTests {
                 }
 
                 box.startOpen(opener);
+                // Level.blockEvent is queued by the server; deliver the same
+                // block-entity event synchronously so the test can inspect
+                // OPENING before advancing the production animation ticker.
+                box.triggerEvent(1, 1);
                 if (box.getAnimationStatus() != ShulkerBoxBlockEntity.AnimationStatus.OPENING) {
                     throw new AssertionError("startOpen must enter OPENING: " + color + " " + facing
                             + " status=" + box.getAnimationStatus());
@@ -1013,6 +1017,7 @@ public final class CrystalSpreadGameTests {
                 }
 
                 box.stopOpen(opener);
+                box.triggerEvent(1, 0);
                 if (box.getAnimationStatus() != ShulkerBoxBlockEntity.AnimationStatus.CLOSING) {
                     throw new AssertionError("stopOpen must enter CLOSING: " + color + " " + facing
                             + " status=" + box.getAnimationStatus());
