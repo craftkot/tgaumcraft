@@ -2569,3 +2569,14 @@ This refinement supersedes the earlier temporary 10% mean-threshold note; no pro
 - Corrected the test to normalize escaped quotes before checking the generated command, and documented why the generated smoke polls Xvfb rather than using a fixed sleep. Local rerun of the three display-startup tests: **3 PASS**.
 - Next: the new commit should trigger the Rift ambient workflow again. Require the complete verifier/generator preflight to pass, then inspect the actual `X_SERVER=PASS` marker and Minecraft client evidence. The Xvfb runtime gate still has not been exercised in GitHub Actions.
 - No production code or rubric change; fixed audit remains **59/100**.
+
+
+## 2026-11-29 — keep the remote Flux Rift GameTest in entity-ticking range
+
+- Fresh main HEAD: `a4280834adc5a20b6951098af937d30ca4aeca56`. Own branch before this iteration: `1857767e045445e82a0f3ffa5ab20fc0fc5ed21a`; PR [#4](https://github.com/craftkot/tgaumcraft/pull/4) remains OPEN / DRAFT / UNMERGED.
+- Latest Aura/Crystal GameTests run [#46270066424](https://github.com/craftkot/tgaumcraft/actions/runs/46270066424) failed at `AuraGenerationGameTests.awaitFluxRiftRegistration`: the Rift's chunk was loaded, but after 20 ticks the entity was still absent from the ticking entity manager (`chunkLoaded=true`, `entityTicks=0`, `removed=false`). The fixture deliberately placed the chunk 512 chunks away from the GameTest player and relied only on a custom force-ticking region ticket; it did not provide a player to keep the chunk in the simulation/entity-ticking range.
+- Corrected the test fixture, not production spawn logic: add invulnerable/no-gravity FakePlayers to the remote Rift and blocker chunks, assert each player actually ticks before accepting the fixture, and remove both players during cleanup. This models the nearby player needed for normal entity ticking without changing production chunk-loading behavior or allowing force-loads.
+- Changed files: `src/neoforge/java/dev/ehtid/thaumcraft/world/AuraGenerationGameTests.java` and this lane journal. Before editing, checked the active PR file lists for #1, #3, #5–#9; none owns this test path. The other open PRs in the lane are CI/evidence or alchemy-only and do not touch it. No production class, registry, Gradle, workflow, localization, or foreign lane was changed.
+- No result is claimed yet for the modified test. Exact-SHA Aura/Crystal GameTests, full-port CI, and the Wisp real-client run must be inspected after this commit.
+- Fixed rubric remains **59/100** (M16 **4/6**, M08 **5/9**); no score change for a test-fixture correction.
+- Next: inspect the exact-SHA dedicated-server log for both `TC_GAMETEST_FLUX_RIFT_TICKING_PLAYER=PASS` markers, Rift spawn/debit acceptance, and the positive required-test summary. If that passes, return to the real-client Wisp FXBolt pixel failure and determine whether it is renderer behavior or frame-capture timing.

@@ -1,5 +1,6 @@
 package dev.ehtid.thaumcraft.world;
 
+import com.mojang.authlib.GameProfile;
 import dev.ehtid.thaumcraft.ThaumcraftPort;
 import dev.ehtid.thaumcraft.entity.FluxRiftEntity;
 import dev.ehtid.thaumcraft.block.EssentiaMirrorBlock;
@@ -42,6 +43,7 @@ import net.minecraft.world.level.chunk.PalettedContainer;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.common.IOUtilities;
+import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import java.io.IOException;
@@ -50,6 +52,7 @@ import java.util.List;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Comparator;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
@@ -200,6 +203,10 @@ public final class AuraGenerationGameTests {
         // production Rift spawning must never force-load chunks.
         level.getChunkSource().addRegionTicket(FLUX_RIFT_TEST_TICKET, riftChunk, 2, riftChunk, true);
         level.getChunk(chunkX, chunkZ);
+        // A loaded chunk outside every player's simulation range does not tick entities.
+        // Keep this deliberately remote fixture entity-ticking, as a real nearby player would.
+        FakePlayer riftChunkPlayer = spawnChunkTickingPlayer(
+                level, chunkX, chunkZ, "rift-spawn-gametest");
         BlockPos sample = new BlockPos(chunkX * 16 + 8, 0, chunkZ * 16 + 8);
 
         ThaumcraftAuraSavedData successful = new ThaumcraftAuraSavedData();
@@ -218,6 +225,11 @@ public final class AuraGenerationGameTests {
         // running. Do not assume the entity manager has published the new UUID
         // into its query index on the very next scheduled callback.
         awaitFluxRiftRegistration(helper, level, successArea, spawnAttempt, 20, () -> {
+            if (riftChunkPlayer.tickCount <= 0) {
+                throw new AssertionError("Remote Flux Rift fixture player did not enter entity ticking");
+            }
+            System.out.println("TC_GAMETEST_FLUX_RIFT_TICKING_PLAYER=PASS role=spawn ticks="
+                    + riftChunkPlayer.tickCount);
             var spawned = level.getEntitiesOfClass(FluxRiftEntity.class, successArea);
             var registered = level.getEntity(spawnAttempt.getUUID());
             boolean directPresent = registered == spawnAttempt;
@@ -326,6 +338,8 @@ public final class AuraGenerationGameTests {
             if (level.getChunkSource().getChunkNow(nearChunkX, chunkZ) == null) {
                 throw new AssertionError("Nearby Rift blocker fixture chunk did not load");
             }
+            FakePlayer blockerChunkPlayer = spawnChunkTickingPlayer(
+                    level, nearChunkX, chunkZ, "rift-blocker-gametest");
             BlockPos nearSample = new BlockPos(nearChunkX * 16 + 8, 0, chunkZ * 16 + 8);
             ThaumcraftAuraSavedData nearby = new ThaumcraftAuraSavedData();
             nearby.putChunk(nearSample, (short) 100, 0.0F, 1000.0F);
@@ -348,6 +362,11 @@ public final class AuraGenerationGameTests {
                     new BlockPos(centerX, surface.getY(), centerZ));
             awaitFluxRiftRegistration(helper, level, blockerSearchArea, blocker, 20, () -> {
                 try {
+                    if (blockerChunkPlayer.tickCount <= 0) {
+                        throw new AssertionError("Nearby Rift blocker fixture player did not enter entity ticking");
+                    }
+                    System.out.println("TC_GAMETEST_FLUX_RIFT_TICKING_PLAYER=PASS role=blocker ticks="
+                            + blockerChunkPlayer.tickCount);
                     BlockPos expectedSpawnCenter = new BlockPos(centerX, surface.getY(), centerZ);
                     if (!FluxRiftSpawnEvents.hasNearbyRift(level, expectedSpawnCenter)) {
                         throw new AssertionError("Nearby Rift fixture was not visible to the production spatial query");
@@ -363,10 +382,12 @@ public final class AuraGenerationGameTests {
                     System.out.println("TC_GAMETEST_FLUX_RIFT_SPAWN_ACCEPTED=YES");
                 } finally {
                     blocker.discard();
+                    blockerChunkPlayer.discard();
                     level.getChunkSource().removeRegionTicket(
                             FLUX_RIFT_TEST_TICKET, nearbyChunk, 2, nearbyChunk);
                 }
-                awaitFluxRiftStabilityDecay(helper, level, riftChunk, rift, initialStabilityBucket, 10.0F, 130);
+                awaitFluxRiftStabilityDecay(
+                        helper, level, riftChunk, rift, riftChunkPlayer, initialStabilityBucket, 10.0F, 130);
             });
         });
     }
@@ -1553,6 +1574,25 @@ public final class AuraGenerationGameTests {
     }
 
 
+    private static FakePlayer spawnChunkTickingPlayer(
+            ServerLevel level, int chunkX, int chunkZ, String profileName) {
+        FakePlayer player = new FakePlayer(level,
+                new GameProfile(UUID.randomUUID(), profileName));
+        player.setNoGravity(true);
+        player.setInvulnerable(true);
+        player.moveTo(
+                chunkX * 16 + 8.5D,
+                level.getMaxBuildHeight() - 8.0D,
+                chunkZ * 16 + 8.5D,
+                0.0F,
+                0.0F
+        );
+        if (!level.addFreshEntity(player)) {
+            throw new AssertionError("Unable to keep remote Flux Rift GameTest chunk entity-ticking");
+        }
+        return player;
+    }
+
     private static void awaitFluxRiftRegistration(
             GameTestHelper helper,
             ServerLevel level,
@@ -1592,6 +1632,7 @@ public final class AuraGenerationGameTests {
             ServerLevel level,
             ChunkPos riftChunk,
             FluxRiftEntity rift,
+            FakePlayer tickingPlayer,
             int initialTickBucket,
             float initialStability,
             int remainingTicks
@@ -1611,7 +1652,8 @@ public final class AuraGenerationGameTests {
                             + " stability=" + rift.getRiftStability());
                 }
                 awaitFluxRiftStabilityDecay(
-                        helper, level, riftChunk, rift, initialTickBucket, initialStability, remainingTicks - 1);
+                        helper, level, riftChunk, rift, tickingPlayer,
+                        initialTickBucket, initialStability, remainingTicks - 1);
                 return;
             }
 
@@ -1624,6 +1666,7 @@ public final class AuraGenerationGameTests {
 
             System.out.println("TC_GAMETEST_FLUX_RIFT_STABILITY_DECAY=PASS interval=120 delta=-0.2");
             rift.discard();
+            tickingPlayer.discard();
             level.getChunkSource().removeRegionTicket(FLUX_RIFT_TEST_TICKET, riftChunk, 2, riftChunk, true);
             System.out.println("TC_GAMETEST_FLUX_RIFT_TEST_TICKET_RELEASE=PASS bounded=YES forceTicks=YES");
             helper.succeed();
