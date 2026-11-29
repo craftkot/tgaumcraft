@@ -2027,7 +2027,7 @@ def _test_wisp_fixture_floor_fill(generated: str) -> None:
 
 
 def _test_video_capture_uses_wallclock_pts() -> None:
-    fixture = "#!/usr/bin/env bash\nprintf 'guiScale:2\n' > run/options.txt\nif grep -q ready; then\n  send_chat() {\n    true\n  }\n  # The initial world is already creative + peaceful, as established"
+    fixture = "#!/usr/bin/env bash\\nprintf 'guiScale:2\\n' > run/options.txt\\nif grep -q ready; then\\n  send_chat() {\n    true\n  }\n  # The initial world is already creative + peaceful, as established"
     with patch.object(Path, "read_text", return_value=fixture):
         generated = client_wisp_zap_smoke.render()
     assert "-use_wallclock_as_timestamps 1 -copyts" in generated
