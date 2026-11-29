@@ -1,3 +1,27 @@
+## 29.11.2026 — M16/Wisp: отделение FXBolt core от source glow в pixel verifier
+
+**Fresh state:** main HEAD `a4280834adc5a20b6951098af937d30ca4aeca56`; lane `feature/closure-near-complete`; PR [#4](https://github.com/craftkot/tgaumcraft/pull/4) OPEN / DRAFT / UNMERGED. Code/test commit [`2c1c243052be2ec5dbea46427c25f720500fc235`](https://github.com/craftkot/tgaumcraft/commit/2c1c243052be2ec5dbea46427c25f720500fc235).
+
+**Root cause from real artifact:** Wisp client [#46226820222](https://github.com/craftkot/tgaumcraft/actions/runs/46226820222), artifact [15295809146](https://github.com/craftkot/tgaumcraft/actions/runs/46226820222/artifacts/15295809146). Server-side same-ID Survival hit, accepted damage, target assignment, matching source/target zap payload, FXBolt render callbacks at ages 1/2/3 and age-4 expiry were present. Pixel gate nevertheless rejected age 1. Inspection of the actual MP4 and the same-camera baseline showed a visible yellow-white beam; the connected additive component also contained the pulsing Wisp billboard at the source, inflating the component's transverse width to 63–76 px and failing the unchanged 28 px maximum. This was a verifier false negative, not evidence that the production renderer omitted FXBolt.
+
+**Frame evidence from the prior real capture:** 60 fps, 1305 frames. Java render timestamps mapped to video windows: age 1 `[1286,1290)` (selected frame 1287), age 2 `[1289,1293)` (selected 1289), age 3 `[1292,1295)` (selected 1292). The revised core-only analysis on those actual frames retained:
+- age 1: 3929 pixels, projected length 252.7 px, width 22.3 px, angle 8.42°, integrated Aer signal/length 2670.1;
+- age 2: 3714 pixels, length 243.0 px, width 22.3 px, angle 10.51°, signal/length 1984.2;
+- age 3: 3298 pixels, length 223.4 px, width 23.6 px, angle 5.76°, signal/length 956.0;
+- signal ratios age1/age2 = 1.346 and age2/age3 = 2.075 (both exceed the existing 1.2 fade margin). The after-expiry screenshot produced no valid bolt component.
+
+**Change:** `tools/verify_wisp_zap_client.py` now trims only a locally bulbous endpoint from a connected component: project onto its principal axis, measure 5th–95th percentile transverse width in 8 px bins, retain the longest contiguous region no wider than the existing 28 px limit and at least 40 px long / 64 pixels. Aer color thresholds, global shape gates, BOLT_ROI, age windows, fade ratio and expiry checks were not weakened. `tools/test_wisp_zap_client_smoke.py` adds a connected source-glow + beam fixture, a glow-only negative fixture, all three BETA26 alpha ages and expiry.
+
+**BETA26 reference:** pinned source [FXBolt.java](https://github.com/TheDarkTower314/Thaumcraft-6-Source-Code/blob/954022bb777b7546281fb36df8522f0ba6b43f81/src/main/java/thaumcraft/client/fx/beams/FXBolt.java) sets `particleMaxAge=3`, uses additive blending and `clamp(1 - particleAge/3, 0.1, 1)`; [PacketFXWispZap.java](https://github.com/TheDarkTower314/Thaumcraft-6-Source-Code/blob/954022bb777b7546281fb36df8522f0ba6b43f81/src/main/java/thaumcraft/common/lib/network/fx/PacketFXWispZap.java) resolves source and target entities and emits the bolt between their base positions. No production Java, AI, packet, texture or renderer code changed.
+
+**Exact-SHA validation for code commit `2c1c243`:**
+- Wisp geometry [#46230573260](https://github.com/craftkot/tgaumcraft/actions/runs/46230573260): SUCCESS.
+- Full Port CI PR [#46230573199](https://github.com/craftkot/tgaumcraft/actions/runs/46230573199) and push [#46230568819](https://github.com/craftkot/tgaumcraft/actions/runs/46230568819): SUCCESS; Core parity, NeoForge build, dedicated server and JAR upload completed.
+- Aura/Crystal GameTests [#46230573145](https://github.com/craftkot/tgaumcraft/actions/runs/46230573145): SUCCESS.
+- Wisp real-client push [#46230568808](https://github.com/craftkot/tgaumcraft/actions/runs/46230568808) and PR [#46230573315](https://github.com/craftkot/tgaumcraft/actions/runs/46230573315): offline contract and generated Bash syntax PASS; Minecraft client step was still running at journal time. Do not claim real-client pixel acceptance until steps 8–10 finish on this SHA.
+
+**Scope / audit:** only `tools/verify_wisp_zap_client.py` and `tools/test_wisp_zap_client_smoke.py` changed in the code commit; no overlap was found with 28 other open PRs on these paths. No merge, force-push, main write or foreign-branch write. Fixed rubric remains **59/100**, M16 **4/6**, M08 **5/9**; no point awarded and M16 is not closed. After Wisp exact-SHA client acceptance, next M16 gap remains pixel proof of the original OBJ shard groups `s014/s015/s016/s017/s018/s019/s024/s026` across six support faces and seven variants, compared with BETA26 `CrystalModel#getQuads`.
+
 
 **Первый прогон исправления:** Wisp client #46226618256 дошёл до offline contract, но упал в synthetic video test на новом шестом поле observed tuple (`too many values to unpack`). Геометрические проверки до него прошли: FXBolt 37 assertions, atlas 24 assertions. Исправлено: verifier теперь явно разбирает wall-clock поле и сохраняет обратную совместимость старых verifier-only fixtures, где wall-clock поле необязательно. Повторный запуск ожидает следующего коммита.
 
