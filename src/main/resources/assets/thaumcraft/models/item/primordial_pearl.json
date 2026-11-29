@@ -1,6 +1,26 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "minecraft:item/ender_pearl"
-  }
+    "layer0": "thaumcraft:item/primordial_pearl"
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "thaumcraft:type": 0
+      },
+      "model": "thaumcraft:item/primordial_pearl_0"
+    },
+    {
+      "predicate": {
+        "thaumcraft:type": 1
+      },
+      "model": "thaumcraft:item/primordial_pearl_1"
+    },
+    {
+      "predicate": {
+        "thaumcraft:type": 2
+      },
+      "model": "thaumcraft:item/primordial_pearl_2"
+    }
+  ]
 }
