@@ -65,6 +65,11 @@ public final class CrucibleBubbleClientEffects {
         double y = pos.getY() + 0.05D
                 + LegacyCrucibleSurface.height(tile.waterMb(), aspects.visSize());
 
+        // BETA26 TileCrucible.delay = world.rand.nextInt(10) occurs here.
+        // The field is otherwise unused, but the draw must remain to keep
+        // FXDispatcher.crucibleBubble lifetime/scale RNG in the same sequence.
+        LegacyCrucibleBubbleRules.consumeLegacyDelayRoll(random::nextInt);
+
         // The original FXGeneric particle receives the chosen aspect's RGB.
         // The provider consumes these three doubles as color and resets motion.
         level.addParticle(CrucibleBubbleParticleRegistration.TYPE, x, y, z,
