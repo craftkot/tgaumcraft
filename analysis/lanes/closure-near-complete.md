@@ -2464,3 +2464,17 @@ This refinement supersedes the earlier temporary 10% mean-threshold note; no pro
 - Изменены четыре файла: `src/main/java/dev/ehtid/thaumcraft/port/core/LegacyFluxRiftSpawnCadence.java` (new), `src/neoforge/java/dev/ehtid/thaumcraft/world/FluxRiftSpawnEvents.java`, `src/neoforge/java/dev/ehtid/thaumcraft/entity/FluxRiftSpawnCadenceGameTests.java` (new), этот журнал.
 - На момент записи тесты нового SHA ещё не запускались; никаких PASS для нового кода не заявляется. Следующий шаг — проверить точные run SHA: aura/crystal native GameTests (включая новый cadence test), Full Port CI и dedicated server.
 - Fixed rubric remains **59/100** (M16 **4/6**, M08 **5/9**). No point awarded: one timing mismatch is corrected, but M08 acceptance still requires full rift/world gameplay evidence.
+
+
+## 2026-11-29 — восстановлен раздельный RNG поток события Wisp из Flux Rift
+
+- Fresh main HEAD: `a4280834adc5a20b6951098af937d30ca4aeca56`; branch parent: `fee1609bbcf092f517b50ae95cae59831bdf0773`; PR [#4](https://github.com/craftkot/tgaumcraft/pull/4) остаётся OPEN / DRAFT / UNMERGED.
+- Сверка с pinned BETA26 `954022bb777b7546281fb36df8522f0ba6b43f81`, `EntityFluxRift.executeRiftEvent` case 0: три Gaussian offsets берутся из entity `rand`, а шанс 1/5 на Flux-aspect — из независимого `world.rand.nextInt(5)`.
+- В порте все четыре значения ошибочно брались из entity `random`. Это сохраняло номинальные 20%, но меняло последовательность RNG и корреляцию типа Wisp с координатами; после события также сдвигался entity RNG stream.
+- Исправлено: `rollWispSpawn` получает отдельные `RandomSource entityRandom` и `worldRandom`; production передаёт `random` и `level().getRandom()`. Позиция продолжает использовать ровно три entity Gaussian draws; forced `vitium` использует ровно один world `nextInt(5)`. Остальная проверка spawn, создание Wisp и +5 stability не изменены.
+- Добавлен native NeoForge GameTest `FluxRiftWispEventGameTests`: динамически выбирает детерминированные seed, где entity roll после трёх Gaussian draws не равен 0, а world roll равен 0; проверяет координаты, выбранный Flux type и точное количество обращений к обоим RNG.
+- Изменены: `src/neoforge/java/dev/ehtid/thaumcraft/entity/FluxRiftEntity.java`, новый `src/neoforge/java/dev/ehtid/thaumcraft/entity/FluxRiftWispEventGameTests.java`, этот журнал.
+- Внешние PR #1, #2, #3, #5–#11, #57–#62 проверены по спискам файлов: пересечений с двумя Java-путями нет. PR #4 — собственный lane PR. Общие registries, Gradle, CI YAML, локализации и чужие ветки не затрагивались.
+- Новый код ещё не имеет CI результата на момент записи. Требуется exact-SHA Aura/Crystal native GameTests и Full Port CI (NeoForge build + dedicated server); Wisp real-client smoke является независимым и не заменяет проверку Rift event.
+- Фиксированный аудит остаётся **59/100**, M08 **5/9**, M16 **4/6**. Это исправление одного RNG mismatch, не завершение M08.
+

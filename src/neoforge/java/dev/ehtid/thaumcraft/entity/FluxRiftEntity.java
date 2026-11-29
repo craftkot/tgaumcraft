@@ -51,8 +51,8 @@ import java.util.List;
  * This slice ports the synced seed/size/stability/collapse state, source-seeded
  * polycone geometry, per-tick segment block destruction/entity damage/item removal,
  * timed stability decay, and the BETA26 collapse countdown/aura/explosion phase.
- * Flux-driven growth, weighted event selection, pearl and void-seed rewards, collapse
- * effects, and the BETA26 Infectious Vis Exhaust event are implemented. Wisp, taint-seed,
+ * Flux-driven growth, weighted event selection, Wisp events, pearl and void-seed rewards,
+ * collapse effects, and the BETA26 Infectious Vis Exhaust event are implemented. Taint-seed
  * and focus events remain separate follow-up work.
  * This entity is not full parity.
  */
@@ -331,18 +331,32 @@ public final class FluxRiftEntity extends Entity {
     }
 
     /**
-     * BETA26 EntityFluxRift event 0: a Wisp appears at a Gaussian offset
-     * (sigma 5) and has a one-in-five chance to be forced to Flux/vitium.
-     * Stability cost +5 is paid only when the entity passes its spawn gate
-     * and the server accepts it.
+     * BETA26 EntityFluxRift event 0: the Rift entity RNG supplies the three
+     * Gaussian position offsets, while the world RNG independently supplies
+     * the one-in-five forced Flux/vitium aspect roll. Stability cost +5 is
+     * paid only when the entity passes its spawn gate and the server accepts it.
      */
     private boolean spawnWispEvent() {
-        double x = getX() + random.nextGaussian() * 5.0D;
-        double y = getY() + random.nextGaussian() * 5.0D;
-        double z = getZ() + random.nextGaussian() * 5.0D;
-        boolean fluxType = random.nextInt(5) == 0;
-        return spawnWispAt(x, y, z, fluxType, null);
+        WispSpawnRoll roll = rollWispSpawn(getX(), getY(), getZ(), random, level().getRandom());
+        return spawnWispAt(roll.x(), roll.y(), roll.z(), roll.fluxType(), null);
     }
+
+    static WispSpawnRoll rollWispSpawn(
+            double originX,
+            double originY,
+            double originZ,
+            RandomSource entityRandom,
+            RandomSource worldRandom
+    ) {
+        return new WispSpawnRoll(
+                originX + entityRandom.nextGaussian() * 5.0D,
+                originY + entityRandom.nextGaussian() * 5.0D,
+                originZ + entityRandom.nextGaussian() * 5.0D,
+                worldRandom.nextInt(5) == 0
+        );
+    }
+
+    record WispSpawnRoll(double x, double y, double z, boolean fluxType) {}
 
     boolean spawnWispAt(
             double x,
