@@ -830,4 +830,43 @@ public final class CrystalSpreadGameTests {
         helper.succeed();
     }
 
+
+    @SuppressWarnings("deprecation")
+    @PrefixGameTestTemplate(false)
+    @GameTest(
+            template = "crystal_spread_empty",
+            templateNamespace = ThaumcraftPort.MOD_ID,
+            timeoutTicks = 40
+    )
+    public static void redNetherBricksRemainCrystalSupports(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        CrystalClusterBlock crystal = ThaumcraftBlocks.CRYSTAL_AER.get();
+        BlockState crystalState = crystal.defaultBlockState()
+                .setValue(CrystalClusterBlock.SIZE, 0)
+                .setValue(CrystalClusterBlock.GENERATION, 3);
+        BlockState support = Blocks.RED_NETHER_BRICKS.defaultBlockState();
+        BlockPos crystalPos = helper.absolutePos(new BlockPos(8, TEST_Y, 8));
+
+        int faceChecks = 0;
+        for (Direction direction : Direction.values()) {
+            assertCrystalSupport(level, crystalPos, crystalState, support,
+                    direction, "red nether bricks");
+            faceChecks++;
+        }
+
+        BlockPos supportPos = crystalPos.below();
+        level.setBlock(supportPos, support, 3);
+        if (!crystalState.canSurvive(level, crystalPos)) {
+            throw new AssertionError("BETA26 red nether brick ROCK support was rejected");
+        }
+        if (!level.setBlock(crystalPos, crystalState, 3)
+                || !level.getBlockState(crystalPos).equals(crystalState)) {
+            throw new AssertionError("Crystal could not be placed on red nether bricks");
+        }
+
+        System.out.println("TC_GAMETEST_CRYSTAL_RED_NETHER_BRICKS_SUPPORT=PASS"
+                + " faces=" + faceChecks + " survival=YES placement=YES");
+        helper.succeed();
+    }
+
 }
