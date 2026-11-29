@@ -811,8 +811,8 @@ PY
   }
 
   wisp_extract_attack_input_frame() {
-    local event_ns="${WISP_ATTACK_INPUT_MONOTONIC_NS:-}" first_ns="${WISP_ZAP_VIDEO_FIRST_FRAME_NS:-}"
-    local offset_ns offset_s output="client-smoke/screenshots/78-wisp-aim-check.png"
+    local event_ns="${WISP_ATTACK_INPUT_MONOTONIC_NS:-}" first_ns offset_ns offset_s output="client-smoke/screenshots/78-wisp-aim-check.png"
+    first_ns="$(sed -n 's/^WISP_ZAP_VIDEO_FIRST_FRAME_MONOTONIC_NS=//p' client-smoke-status.txt | tail -1)"
     if ! [[ "$event_ns" =~ ^[0-9]+$ && "$first_ns" =~ ^[0-9]+$ ]] || [ "$event_ns" -lt "$first_ns" ]; then
       echo "WISP_ATTACK_INPUT_VIDEO_TIMESTAMP_INVALID=YES eventNs=$event_ns firstFrameNs=$first_ns" | tee -a client-smoke-status.txt
       return 1

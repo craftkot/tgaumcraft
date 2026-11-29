@@ -135,6 +135,7 @@ REQUIRED_STATUS = (
     "WISP_ZAP_FRAME_OBSERVED=YES",
     "WISP_ZAP_VIDEO_STARTED=YES",
     "WISP_ZAP_VIDEO_CLOCK_END_OFFSET_NS=",
+    "WISP_ZAP_VIDEO_FIRST_FRAME_MONOTONIC_NS=",
     "WISP_ZAP_VIDEO_STOPPED=YES",
     "WISP_ZAP_FRAME_CAPTURE=YES",
     "WISP_ZAP_VIDEO_FRAME_INDEX=YES",
@@ -700,6 +701,11 @@ def extract_video_frames(status_file: Path, video_file: Path, screenshot_dir: Pa
                 f"expected={frame_period_ns:.0f}ns"
             )
         wall_clock_offset_ns, requested_rate = started
+        first_frame_monotonic_ns = frame_times_ns[0] - wall_clock_offset_ns
+        if first_frame_monotonic_ns <= 0:
+            raise RuntimeError(
+                "first captured video frame does not map to a positive monotonic timestamp"
+            )
         if requested_rate != 60:
             raise RuntimeError(f"unexpected requested capture rate: {requested_rate}")
 
@@ -827,6 +833,7 @@ def extract_video_frames(status_file: Path, video_file: Path, screenshot_dir: Pa
             if frame_indices != sorted(frame_indices) or len(set(frame_indices)) != 3:
                 raise RuntimeError(f"selected video frame indices are not distinct/increasing: {frame_indices}")
             capture_markers: list[str] = [
+                f"WISP_ZAP_VIDEO_FIRST_FRAME_MONOTONIC_NS={first_frame_monotonic_ns}",
                 "WISP_ZAP_BASELINE_CAPTURE=THIRD_PERSON_BACK_SIDE_ON_BEFORE_PAYLOAD",
                 f"WISP_ZAP_BASELINE_FRAME_FROM_VIDEO=YES source={payload.group(1)} "
                 f"frameIndex={baseline_index} wallClockNs={baseline_wall_clock_ns}",
@@ -1116,13 +1123,23 @@ def verify(log_text: str, status_text: str, screenshot_dir: Path) -> list[str]:
             errors.append("status hit distance does not match the real attack InputEvent")
         if video_offset_status is None or float(video_offset_status.group(1)) < 0.0:
             errors.append("video-derived attack frame has no valid non-negative offset")
-        video_started, video_started_error = _video_clock_fields(status_text)
-        if video_started_error is not None:
-            errors.append(video_started_error)
-        if input_ns_status is not None and video_offset_status is not None and video_started is not None:
+        video_clock, video_clock_error = _video_clock_fields(status_text)
+        if video_clock_error is not None:
+            errors.append(video_clock_error)
+        first_frame_ns_status = _first(
+            r"(?m)^WISP_ZAP_VIDEO_FIRST_FRAME_MONOTONIC_NS=(\d+)$", status_text
+        )
+        if first_frame_ns_status is None:
+            errors.append("missing monotonic timestamp for the first captured video frame")
+        if (
+            input_ns_status is not None
+            and video_offset_status is not None
+            and video_clock is not None
+            and first_frame_ns_status is not None
+        ):
             expected_offset = (
-                int(input_ns_status.group(1)) - video_started[0]
-            ) / 1_000_000_000.0 - 1.0 / video_started[1]
+                int(input_ns_status.group(1)) - int(first_frame_ns_status.group(1))
+            ) / 1_000_000_000.0 - 1.0 / video_clock[1]
             if abs(float(video_offset_status.group(1)) - expected_offset) > 0.001:
                 errors.append(
                     "attack-input screenshot offset does not identify the final video frame before the real click: "

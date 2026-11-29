@@ -1430,8 +1430,8 @@ def _test_video_frame_extraction(generated: str) -> None:
         assert abs(absolute_pts[1] - 1000.016667) < 1e-6, absolute_pts[:2]
         status_file = root / "status.txt"
         status_file.write_text("\n".join((
-            "WISP_ZAP_VIDEO_STARTED=YES wallClockOffsetNs=999000000000 progressFrameCount=9 frameRate=60",
-            "WISP_ZAP_VIDEO_CLOCK_END_OFFSET_NS=999000000000",
+            "WISP_ZAP_VIDEO_STARTED=YES wallClockOffsetNs=999200000000 progressFrameCount=9 frameRate=60",
+            "WISP_ZAP_VIDEO_CLOCK_END_OFFSET_NS=999200000000",
             "WISP_CAMERA_SIDE_VIEW=YES id=17 monotonicNs=1050000000",
             "WISP_CAMERA_SIDE_VIEW_RENDERED=YES id=17 beamYaw=0.0 beamPitch=0.0 yaw=85.0 pitch=0.0 cameraType=THIRD_PERSON_BACK cameraDistance=4.0 monotonicNs=1100000000",
             "WISP_ZAP_PAYLOAD_RECEIVED=YES source=17 target=1 createdAt=100 monotonicNs=1250000000",
@@ -1464,6 +1464,7 @@ def _test_video_frame_extraction(generated: str) -> None:
             "the selected third-person Wisp baseline must survive temporary-directory cleanup"
         )
         extracted = status_file.read_text(encoding="utf-8")
+        assert "WISP_ZAP_VIDEO_FIRST_FRAME_MONOTONIC_NS=800000000" in extracted, extracted
         baseline_match = re.search(
             r"(?m)^WISP_ZAP_BASELINE_FRAME_FROM_VIDEO=YES source=17 frameIndex=(\d+) wallClockNs=(\d+)$",
             extracted,
@@ -1551,13 +1552,14 @@ def _test_video_frame_extraction(generated: str) -> None:
         client_screenshots.mkdir(parents=True)
         shutil.copyfile(video, client_dir / "wisp-zap-video.mp4")
         client_status = root / "client-smoke-status.txt"
-        client_status.write_text("", encoding="utf-8")
+        client_status.write_text(
+            "WISP_ZAP_VIDEO_FIRST_FRAME_MONOTONIC_NS=1000000000\n", encoding="utf-8"
+        )
         attack_capture_body = _bash_function_body(generated, "wisp_extract_attack_input_frame")
         attack_capture_function = "  wisp_extract_attack_input_frame() {\n" + attack_capture_body + "\n  }\n"
         attack_harness = (
             "set -euo pipefail\n"
             "WISP_ATTACK_INPUT_MONOTONIC_NS=2000000000\n"
-            "WISP_ZAP_VIDEO_FIRST_FRAME_NS=1000000000\n"
             + attack_capture_function
             + "wisp_extract_attack_input_frame\n"
         )
@@ -1575,7 +1577,6 @@ def _test_video_frame_extraction(generated: str) -> None:
         invalid_harness = (
             "set -euo pipefail\n"
             "WISP_ATTACK_INPUT_MONOTONIC_NS=900000000\n"
-            "WISP_ZAP_VIDEO_FIRST_FRAME_NS=1000000000\n"
             + attack_capture_function
             + "if wisp_extract_attack_input_frame; then exit 9; else test $? -eq 1; fi\n"
         )
@@ -2036,6 +2037,7 @@ def _test_video_capture_uses_wallclock_pts() -> None:
     assert "-use_wallclock_as_timestamps 1 -copyts" in generated
     assert "wallClockOffsetNs=" in generated
     assert "WISP_ZAP_VIDEO_CLOCK_END_OFFSET_NS=" in generated
+    assert "WISP_ZAP_VIDEO_FIRST_FRAME_MONOTONIC_NS" in generated
     assert "time.time_ns()" in generated and "time.monotonic_ns()" in generated
     assert "progressFrameCount=" in generated
     assert "frame=(\\d+)" in generated and "progress=(?:continue|end)" in generated
@@ -2617,8 +2619,9 @@ def main() -> int:
         "WISP_ZAP_AIM=PREAIMED_SPAWN",
         "WISP_ZAP_TEST_TIME=MIDNIGHT",
         "WISP_ZAP_BASELINE_CAPTURE=BEFORE_WISP_SPAWN",
-        "WISP_ZAP_VIDEO_STARTED=YES wallClockOffsetNs=999000000000 progressFrameCount=9 frameRate=60",
-        "WISP_ZAP_VIDEO_CLOCK_END_OFFSET_NS=999000000000",
+        "WISP_ZAP_VIDEO_STARTED=YES wallClockOffsetNs=999200000000 progressFrameCount=9 frameRate=60",
+        "WISP_ZAP_VIDEO_CLOCK_END_OFFSET_NS=999200000000",
+        "WISP_ZAP_VIDEO_FIRST_FRAME_MONOTONIC_NS=800000000",
         f"WISP_RENDER_PREATTACK_TRACKING=YES id=17 tick=20 line={pre_attack_track_line}",
         "WISP_RENDER_FRAME_COMPLETE=YES id=17 tick=21",
         "WISP_RENDER_FIRST_FRAME_ID=17",
