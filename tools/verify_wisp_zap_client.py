@@ -703,7 +703,6 @@ def extract_video_frames(status_file: Path, video_file: Path, screenshot_dir: Pa
         if requested_rate != 60:
             raise RuntimeError(f"unexpected requested capture rate: {requested_rate}")
 
-        side_view_wall_ns = int(side_view.group(2)) + wall_clock_offset_ns
         side_view_rendered_wall_ns = int(side_view_rendered.group(7)) + wall_clock_offset_ns
         payload_wall_ns = int(payload.group(4)) + wall_clock_offset_ns
         observed_wall_ns = [int(frame[4]) + wall_clock_offset_ns for frame in observed]
@@ -719,7 +718,7 @@ def extract_video_frames(status_file: Path, video_file: Path, screenshot_dir: Pa
         baseline_first = max(0, bisect.bisect_right(frame_times_ns, side_view_rendered_wall_ns))
         baseline_last = min(
             frame_count - 1,
-            bisect.bisect_left(frame_times_ns, payload_wall_ns) - 1,
+            bisect.bisect_left(frame_times_ns, payload_wall_ns) - 2,
         )
         if baseline_first > baseline_last:
             raise RuntimeError(
