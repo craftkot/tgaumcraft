@@ -467,8 +467,12 @@ PY
     # BETA26 Wisp flight is implemented in this entity's custom server tick;
     # vanilla NoAI does not stop it. Freeze this exact Wisp only in smoke mode.
     staging_log_lines="$(wc -l < client-smoke/client.log)"
-    wisp_fast_command '/tag @e[type=thaumcraft:wisp,name=tc_wisp_zap_smoke,limit=1] add tc_wisp_zap_smoke_staging' 0.5 2
-    wisp_wait_for_fresh_log_marker "$staging_log_lines" 'TC_SMOKE_WISP_STAGING_FROZEN=YES'
+    # The normal fixture is born staged through summon NBT. Keep a fallback for
+    # manual runs, but never let a flight tick occur between spawn and staging.
+    if ! grep -Fq 'TC_SMOKE_WISP_STAGING_FROZEN=YES' client-smoke/client.log; then
+      wisp_fast_command '/tag @e[type=thaumcraft:wisp,name=tc_wisp_zap_smoke,limit=1] add tc_wisp_zap_smoke_staging' 0.5 2
+      wisp_wait_for_fresh_log_marker "$staging_log_lines" 'TC_SMOKE_WISP_STAGING_FROZEN=YES'
+    fi
     echo 'WISP_CAMERA_STAGING_FREEZE=YES' | tee -a client-smoke-status.txt
 
     # Build the support pad only after the server confirms the Wisp is stationary.
@@ -1137,7 +1141,7 @@ PY
   # Put the player on one known floor block and ask the server to prove that
   # exact block is obsidian before spawning or aiming at the Wisp.
   fixture_teleport_log_lines="$(wc -l < client-smoke/client.log)"
-  wisp_fast_command '/tp @p 12.5 149 10.5 0 -31.2'
+  wisp_fast_command '/tp @p 12.5 149 10.5 0 0'
   wisp_wait_for_teleport "$fixture_teleport_log_lines"
   wisp_send_chat '/execute if block 12 148 10 minecraft:obsidian run say TC_SMOKE_WISP_SUPPORT_BLOCK=YES' 'TC_SMOKE_WISP_SUPPORT_BLOCK=YES'
   wisp_send_chat '/execute if entity @p[gamemode=creative] run say TC_SMOKE_WISP_PLAYER_CREATIVE=YES' 'TC_SMOKE_WISP_PLAYER_CREATIVE=YES'
@@ -1158,9 +1162,11 @@ PY
   # the trigger for the real click; no external screenshot is taken beforehand.
   wisp_start_zap_video_capture
   aim_log_lines="$(wc -l < client-smoke/client.log)"
-  wisp_fast_command "/summon thaumcraft:wisp 12.5 151.0 11.5 {Type:\"aer\",Tags:[\"tc_wisp_zap_smoke\"],CustomName:'{\"text\":\"tc_wisp_zap_smoke\"}',CustomNameVisible:0b}"
-  # BETA26 FXBolt joins the source and target entity base positions. Keep the Wisp
-  # airborne so a depth-tested bolt is not buried in the platform surface.
+  wisp_fast_command "/summon thaumcraft:wisp 12.5 149.0 14.5 {Type:\"aer\",Tags:[\"tc_wisp_zap_smoke\",\"tc_wisp_zap_smoke_staging\"],CustomName:'{\"text\":\"tc_wisp_zap_smoke\"}',CustomNameVisible:0b}"
+  # BETA26 FXBolt joins source and target entity base positions. Spawn at the
+  # player's verified platform height and include the smoke-only staging tag in
+  # summon NBT so the first server tick cannot lift the Wisp before the hit.
+  # The +2 Z player support lands at block Z=16, outside the original 6..14 floor.
   wisp_send_chat '/execute if entity @e[type=thaumcraft:wisp,name=tc_wisp_zap_smoke,limit=1] run say TC_SMOKE_WISP_NAMED_SOURCE=YES' 'TC_SMOKE_WISP_NAMED_SOURCE=YES'
   wisp_send_chat '/execute as @e[type=thaumcraft:wisp,name=tc_wisp_zap_smoke,limit=1] at @s if block ~ ~ ~ minecraft:air run say TC_SMOKE_WISP_SOURCE_BASE_CLEAR=YES' 'TC_SMOKE_WISP_SOURCE_BASE_CLEAR=YES'
   echo 'WISP_ZAP_AIM=PREAIMED_SPAWN' | tee -a client-smoke-status.txt

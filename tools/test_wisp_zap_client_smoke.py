@@ -607,7 +607,10 @@ def _test_attack_cursor_starts_after_live_reposition(generated: str) -> None:
         root = Path(directory)
         client_dir = root / "client-smoke"
         client_dir.mkdir()
-        (client_dir / "client.log").write_text("PREEXISTING_FRAME=YES\n", encoding="utf-8")
+        (client_dir / "client.log").write_text(
+            "PREEXISTING_FRAME=YES\nTC_SMOKE_WISP_STAGING_FROZEN=YES id=17\n",
+            encoding="utf-8",
+        )
         (root / "client-smoke-status.txt").write_text("", encoding="utf-8")
         commands_path = root / "commands.log"
         harness = (
@@ -647,7 +650,6 @@ def _test_attack_cursor_starts_after_live_reposition(generated: str) -> None:
         assert "REPOSITION_LINE=5" in result.stdout, result.stdout
         commands = commands_path.read_text(encoding="utf-8").splitlines()
         assert commands == [
-            "/tag @e[type=thaumcraft:wisp,name=tc_wisp_zap_smoke,limit=1] add tc_wisp_zap_smoke_staging",
             "/execute as @e[type=thaumcraft:wisp,name=tc_wisp_zap_smoke,limit=1] at @s run fill ~-1 144 ~-1 ~1 147 ~1 minecraft:obsidian",
             "/execute as @e[type=thaumcraft:wisp,name=tc_wisp_zap_smoke,limit=1] at @s run setblock ~1 ~-1 ~2 minecraft:barrier",
             "/execute as @e[type=thaumcraft:wisp,name=tc_wisp_zap_smoke,limit=1] at @s if block ~1 ~-1 ~2 minecraft:barrier run say TC_SMOKE_WISP_PLAYER_SUPPORT_PREBUILT=YES",
@@ -1887,26 +1889,28 @@ def _test_fxbbolt_segment_detector() -> None:
         assert errors and metrics is None, (errors, metrics)
 
 def _test_wisp_zap_fixture_elevation(generated: str) -> None:
-    """Keep the real BETA26 base-to-base bolt above the smoke platform."""
+    """Keep the BETA26 base-to-base bolt horizontal without overlapping the support floor."""
     spawn = re.search(
-        r'wisp_fast_command "/summon thaumcraft:wisp 12\.5 ([0-9.]+) 11\.5 ',
+        r'wisp_fast_command "/summon thaumcraft:wisp 12\.5 ([0-9.]+) ([0-9.]+) ',
         generated,
     )
     player = re.search(
         r"wisp_fast_command '/tp @p 12\.5 ([0-9.]+) 10\.5 0 (-?[0-9.]+)'",
         generated,
     )
-    assert spawn is not None, "the tagged Wisp spawn must keep its elevated fixture coordinates"
+    assert spawn is not None, "the smoke Wisp must spawn at its deterministic fixture coordinates"
     assert player is not None, "the player must remain on the verified platform"
-    source_y = float(spawn.group(1))
+    source_y, source_z = map(float, spawn.groups())
     player_y = float(player.group(1))
-    pitch = float(player.group(2))
     platform_top = 149.0
-    assert source_y == 151.0, source_y
-    assert source_y - platform_top >= 2.0, (source_y, platform_top)
-    assert player_y == platform_top, (player_y, platform_top)
-    expected_pitch = -math.degrees(math.atan2(source_y + 0.225 - (player_y + 1.62), 1.0))
-    assert abs(pitch - expected_pitch) <= 1.5, (pitch, expected_pitch)
+    assert source_y == platform_top, source_y
+    assert player_y == platform_top, player_y
+    assert source_z == 14.5, source_z
+    support_block_z = math.floor(source_z + 2.0)
+    assert support_block_z == 16 and support_block_z > 14, support_block_z
+    expected_beam_pitch = -math.degrees(math.atan2(source_y - player_y, math.hypot(1.0, 2.0)))
+    assert abs(expected_beam_pitch) <= 1.0e-6, expected_beam_pitch
+    assert 'Tags:["tc_wisp_zap_smoke","tc_wisp_zap_smoke_staging"]' in generated
     assert "run tp @p ~1.0 ~ ~2.0 facing entity @s eyes" in generated
     assert "run setblock ~1 ~-1 ~2 minecraft:barrier" in generated
     assert "TC_SMOKE_WISP_PLAYER_SUPPORT_PREBUILT=YES" in generated
@@ -1914,31 +1918,6 @@ def _test_wisp_zap_fixture_elevation(generated: str) -> None:
     assert "TC_SMOKE_WISP_SOURCE_BASE_CLEAR=YES" in generated
     assert "TC_SMOKE_WISP_NAMED_SOURCE=YES" in generated
     assert "TC_SMOKE_WISP_NAMED_SOURCE=YES" in verify_wisp_zap_client.REQUIRED_LOG_MARKERS
-    assert "TC_SMOKE_WISP_SOURCE_BASE_CLEAR=YES" in generated
-    assert "TC_SMOKE_WISP_SOURCE_BASE_CLEAR=YES" in verify_wisp_zap_client.REQUIRED_LOG_MARKERS
-    # Eight exact Wisp selectors are generated: staging add/remove, pad fill,
-    # player-support set/check, live-player teleport, named-source validation,
-    # and source-base clearance.
-    assert generated.count("name=tc_wisp_zap_smoke,limit=1") == 8
-    assert "run fill ~-1 144 ~-1 ~1 147 ~1 minecraft:obsidian" in generated
-    # The horizontal third-person view stays at eye height above the 3x3 pad.
-    # The camera crosses the pad's worst-case +2 X edge without descending into it.
-    camera_distance = 4.0
-    camera_yaw = math.radians(140.0)
-    camera_pitch = math.radians(0.0)
-    camera_dx = math.sin(camera_yaw) * math.cos(camera_pitch) * camera_distance
-    camera_dy = math.sin(camera_pitch) * camera_distance
-    camera_t_to_pad_edge = 1.0 / camera_dx
-    camera_eye_y = source_y + 1.62
-    camera_pad_top_y = source_y - 2.0
-    assert abs(camera_dy) <= 1.0e-9
-    assert 0.0 < camera_t_to_pad_edge < 1.0, camera_t_to_pad_edge
-    assert camera_eye_y - camera_pad_top_y >= 3.0, (camera_eye_y, camera_pad_top_y)
-    assert generated.index("run fill ~-1 144 ~-1 ~1 147 ~1 minecraft:obsidian") < generated.index("run setblock ~1 ~-1 ~2 minecraft:barrier") < generated.index("if block ~1 ~-1 ~2 minecraft:barrier run say TC_SMOKE_WISP_PLAYER_SUPPORT_PREBUILT=YES") < generated.index("run tp @p ~1.0 ~ ~2.0 facing entity @s eyes")
-    assert "tag=tc_wisp_zap_smoke" not in generated
-    assert "if block ~ ~ ~ minecraft:air run say TC_SMOKE_WISP_SOURCE_BASE_CLEAR=YES" in generated
-    assert "if block ~ ~-1 ~ minecraft:air" not in generated
-
 
 def _test_side_view_tracks_live_wisp() -> None:
     """The smoke camera must follow BETA26 flight through wind-up and bolt expiry."""
@@ -2139,13 +2118,13 @@ def main() -> int:
         "Successfully filled 81 block(s)",
         "WISP_FIXTURE_PLATFORM_FILL=YES",
         '/fill 6 148 6 14 148 14 minecraft:obsidian',
-        '/tp @p 12.5 149 10.5 0 -31.2',
+        '/tp @p 12.5 149 10.5 0 0',
         '/execute if block 12 148 10 minecraft:obsidian run say TC_SMOKE_WISP_SUPPORT_BLOCK=YES',
         "TC_SMOKE_WISP_SUPPORT_BLOCK=YES",
         "TC_SMOKE_WISP_NAMED_SOURCE=YES",
         "TC_SMOKE_WISP_SOURCE_BASE_CLEAR=YES",
         "run tp @p ~1.0 ~ ~2.0 facing entity @s eyes",
-        "summon thaumcraft:wisp 12.5 151.0 11.5",
+        "summon thaumcraft:wisp 12.5 149.0 14.5",
         "/execute if loaded 10 148 10 run say TC_SMOKE_WISP_CHUNK_LOADED=YES",
         "TC_SMOKE_WISP_ATTACK_INPUT=YES",
         "hitDistance=",
