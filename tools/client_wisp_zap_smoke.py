@@ -312,16 +312,17 @@ PY
     WISP_ZAP_FRAME_LINE_NUMBER="$marker_line"
     WISP_ZAP_FRAME_CREATED_AT="$(sed -n 's/.* createdAt=\([0-9][0-9]*\) .*/\1/p' <<<"$candidate")"
     WISP_ZAP_FRAME_AGE_TICK="$expected_age"
-    WISP_ZAP_FRAME_OBSERVED_AT_NS="$(sed -n 's/.* monotonicNs=\([0-9][0-9]*\)$/\1/p' <<<"$candidate")"
-    if ! [[ "$WISP_ZAP_FRAME_OBSERVED_AT_NS" =~ ^[0-9]+$ ]]; then
-      echo "WISP_ZAP_FRAME_MONOTONIC_TIMESTAMP_INVALID=YES source=$wisp_id ageTick=$expected_age" | tee -a client-smoke-status.txt
+    WISP_ZAP_FRAME_OBSERVED_AT_NS="$(sed -n 's/.* monotonicNs=\([0-9][0-9]*\) wallClockNs=[0-9][0-9]*$/\1/p' <<<"$candidate")"
+    WISP_ZAP_FRAME_OBSERVED_AT_WALL_NS="$(sed -n 's/.* wallClockNs=\([0-9][0-9]*\)$/\1/p' <<<"$candidate")"
+    if ! [[ "$WISP_ZAP_FRAME_OBSERVED_AT_NS" =~ ^[0-9]+$ && "$WISP_ZAP_FRAME_OBSERVED_AT_WALL_NS" =~ ^[0-9]+$ ]]; then
+      echo "WISP_ZAP_FRAME_TIMESTAMP_INVALID=YES source=$wisp_id ageTick=$expected_age monotonicNs=$WISP_ZAP_FRAME_OBSERVED_AT_NS wallClockNs=$WISP_ZAP_FRAME_OBSERVED_AT_WALL_NS" | tee -a client-smoke-status.txt
       return 1
     fi
     return 0
   }
   wisp_capture_zap_frames() {
-    local after_lines="$1" wisp_id="$2" cursor="$1" created_at="" target_id payload_line rendered_line
-    local expected_age wisp_tick observed_at_ns expired_observed_ns
+    local after_lines="$1" wisp_id="$2" cursor="$1" created_at="" target_id payload_line rendered_line expiry_line
+    local expected_age wisp_tick observed_at_ns observed_at_wall_ns expired_observed_ns expired_wall_clock_ns payload_monotonic_ns payload_wall_clock_ns
     wisp_wait_for_zap_frame "$cursor" "$wisp_id" "" 1
     created_at="$WISP_ZAP_FRAME_CREATED_AT"
     payload_line="$(grep -F "TC_SMOKE_WISP_ZAP_PAYLOAD_RECEIVED=YES source=$wisp_id " client-smoke/client.log \
@@ -331,12 +332,13 @@ PY
       return 1
     fi
     target_id="$(sed -n 's/.* target=\([0-9][0-9]*\) .*/\1/p' <<<"$payload_line")"
-    payload_monotonic_ns="$(sed -n 's/.* monotonicNs=\([0-9][0-9]*\)$/\1/p' <<<"$payload_line")"
-    if ! [[ "$target_id" =~ ^[0-9]+$ && "$payload_monotonic_ns" =~ ^[0-9]+$ ]]; then
-      echo "WISP_ZAP_CAPTURE_PAYLOAD_FIELDS_INVALID=target:$target_id monotonicNs:$payload_monotonic_ns" | tee -a client-smoke-status.txt
+    payload_monotonic_ns="$(sed -n 's/.* monotonicNs=\([0-9][0-9]*\) wallClockNs=[0-9][0-9]*$/\1/p' <<<"$payload_line")"
+    payload_wall_clock_ns="$(sed -n 's/.* wallClockNs=\([0-9][0-9]*\)$/\1/p' <<<"$payload_line")"
+    if ! [[ "$target_id" =~ ^[0-9]+$ && "$payload_monotonic_ns" =~ ^[0-9]+$ && "$payload_wall_clock_ns" =~ ^[0-9]+$ ]]; then
+      echo "WISP_ZAP_CAPTURE_PAYLOAD_FIELDS_INVALID=target:$target_id monotonicNs:$payload_monotonic_ns wallClockNs:$payload_wall_clock_ns" | tee -a client-smoke-status.txt
       return 1
     fi
-    echo "WISP_ZAP_PAYLOAD_RECEIVED=YES source=$wisp_id target=$target_id createdAt=$created_at monotonicNs=$payload_monotonic_ns" | tee -a client-smoke-status.txt
+    echo "WISP_ZAP_PAYLOAD_RECEIVED=YES source=$wisp_id target=$target_id createdAt=$created_at monotonicNs=$payload_monotonic_ns wallClockNs=$payload_wall_clock_ns" | tee -a client-smoke-status.txt
     wisp_wait_for_marker "TC_SMOKE_WISP_ZAP_SENT=YES source=$wisp_id target=$target_id"
     rendered_line="$(grep -F "TC_SMOKE_WISP_ZAP_RENDERED=YES source=$wisp_id target=$target_id " client-smoke/client.log \
       | grep -F "createdAt=$created_at " | tail -1 || true)"
@@ -358,16 +360,24 @@ PY
       # The source Wisp may leave the camera frustum while the beam remains visible;
       # waiting for a separate AFTER_LEVEL entity-frame marker rejects valid BETA26 FX.
       observed_at_ns="$WISP_ZAP_FRAME_OBSERVED_AT_NS"
-      echo "WISP_ZAP_FRAME_OBSERVED=YES source=$wisp_id createdAt=$created_at ageTick=$expected_age wispTick=$wisp_tick observedAtMonotonicNs=$observed_at_ns" | tee -a client-smoke-status.txt
+      observed_at_wall_ns="$WISP_ZAP_FRAME_OBSERVED_AT_WALL_NS"
+      echo "WISP_ZAP_FRAME_OBSERVED=YES source=$wisp_id createdAt=$created_at ageTick=$expected_age wispTick=$wisp_tick observedAtMonotonicNs=$observed_at_ns observedAtWallClockNs=$observed_at_wall_ns" | tee -a client-smoke-status.txt
       cursor="$WISP_ZAP_FRAME_LINE_NUMBER"
     done
     wisp_wait_for_marker "TC_SMOKE_WISP_ZAP_EXPIRED=YES source=$wisp_id target=$target_id createdAt=$created_at"
-    expired_observed_ns="$(python -c 'import time; print(time.monotonic_ns())')"
-    if ! [[ "$expired_observed_ns" =~ ^[0-9]+$ ]]; then
-      echo "WISP_ZAP_EXPIRED_TIMESTAMP_INVALID=$expired_observed_ns" | tee -a client-smoke-status.txt
+    expiry_line="$(grep -F "TC_SMOKE_WISP_ZAP_EXPIRED=YES source=$wisp_id target=$target_id " client-smoke/client.log \
+      | grep -F "createdAt=$created_at " | tail -1 || true)"
+    if [ -z "$expiry_line" ]; then
+      echo "WISP_ZAP_EXPIRED_EVENT_MISSING=YES source=$wisp_id target=$target_id createdAt=$created_at" | tee -a client-smoke-status.txt
       return 1
     fi
-    echo "WISP_ZAP_EFFECT_EXPIRED=YES source=$wisp_id target=$target_id createdAt=$created_at monotonicNs=$expired_observed_ns" | tee -a client-smoke-status.txt
+    expired_observed_ns="$(sed -n 's/.* monotonicNs=\([0-9][0-9]*\) wallClockNs=[0-9][0-9]*$/\1/p' <<<"$expiry_line")"
+    expired_wall_clock_ns="$(sed -n 's/.* wallClockNs=\([0-9][0-9]*\)$/\1/p' <<<"$expiry_line")"
+    if ! [[ "$expired_observed_ns" =~ ^[0-9]+$ && "$expired_wall_clock_ns" =~ ^[0-9]+$ ]]; then
+      echo "WISP_ZAP_EXPIRED_TIMESTAMP_INVALID=YES monotonicNs=$expired_observed_ns wallClockNs=$expired_wall_clock_ns" | tee -a client-smoke-status.txt
+      return 1
+    fi
+    echo "WISP_ZAP_EFFECT_EXPIRED=YES source=$wisp_id target=$target_id createdAt=$created_at monotonicNs=$expired_observed_ns wallClockNs=$expired_wall_clock_ns" | tee -a client-smoke-status.txt
     wisp_stop_zap_video_capture
     wisp_capture 83-wisp-zap-after-expiry
     python tools/verify_wisp_zap_client.py --extract-video-frames-only \
@@ -660,15 +670,16 @@ PY
 
   wisp_capture_attack_input_frame() {
     local attack_input_line="$1" wisp_id="$2" position_mode="$3"
-    local input_game_time input_player_tick input_hit_distance input_monotonic_ns input_line_matches input_line_count input_line_number
+    local input_game_time input_player_tick input_hit_distance input_monotonic_ns input_wall_clock_ns input_line_matches input_line_count input_line_number
     local frame_matches frame_count frame_line frame_line_number camera_matches camera_count camera_line camera_line_number
     local client_attack_line client_attack_line_number client_attack_matches client_attack_count client_attack_tick client_attack_game_time
     local camera_tick game_time player_tick player_x player_y player_z wisp_x wisp_y wisp_z aim_dot distance
     local frame_re camera_re click_cursor
     input_hit_distance="$(sed -n 's/.* hitDistance=\([-0-9.]*\).*/\1/p' <<< "$attack_input_line")"
-    input_monotonic_ns="$(sed -n 's/.* monotonicNs=\([0-9][0-9]*\)$/\1/p' <<< "$attack_input_line")"
-    if ! [[ "$input_hit_distance" =~ ^[0-9]+([.][0-9]+)?$ && "$input_monotonic_ns" =~ ^[0-9]+$ ]]; then
-      echo "WISP_ATTACK_INPUT_FRAME_TELEMETRY_INVALID=YES hitDistance=$input_hit_distance monotonicNs=$input_monotonic_ns" | tee -a client-smoke-status.txt
+    input_monotonic_ns="$(sed -n 's/.* monotonicNs=\([0-9][0-9]*\) wallClockNs=[0-9][0-9]*$/\1/p' <<< "$attack_input_line")"
+    input_wall_clock_ns="$(sed -n 's/.* wallClockNs=\([0-9][0-9]*\)$/\1/p' <<< "$attack_input_line")"
+    if ! [[ "$input_hit_distance" =~ ^[0-9]+([.][0-9]+)?$ && "$input_monotonic_ns" =~ ^[0-9]+$ && "$input_wall_clock_ns" =~ ^[0-9]+$ ]]; then
+      echo "WISP_ATTACK_INPUT_FRAME_TELEMETRY_INVALID=YES hitDistance=$input_hit_distance monotonicNs=$input_monotonic_ns wallClockNs=$input_wall_clock_ns" | tee -a client-smoke-status.txt
       return 1
     fi
     if ! grep -Fq "targetWisp=true targetId=$wisp_id targetType=thaumcraft:wisp hitType=ENTITY" <<< "$attack_input_line"; then
@@ -815,23 +826,25 @@ PY
     WISP_ATTACK_CAMERA_AIM_DOT="$aim_dot"
     WISP_ATTACK_CAMERA_LINE="$camera_line"
     WISP_ATTACK_INPUT_MONOTONIC_NS="$input_monotonic_ns"
+    WISP_ATTACK_INPUT_WALL_CLOCK_NS="$input_wall_clock_ns"
     WISP_ATTACK_INPUT_HIT_DISTANCE="$input_hit_distance"
     echo "WISP_ATTACK_INPUT_FRAME_CORRELATION=PASS source=InputEvent+AttackEntityEvent id=$wisp_id tick=$camera_tick gameTime=$input_game_time playerTick=$input_player_tick" | tee -a client-smoke-status.txt
     echo "WISP_ATTACK_INPUT_FRAME_MONOTONIC_NS=$input_monotonic_ns" | tee -a client-smoke-status.txt
+    echo "WISP_ATTACK_INPUT_FRAME_WALL_CLOCK_NS=$input_wall_clock_ns" | tee -a client-smoke-status.txt
     echo "WISP_ATTACK_INPUT_FRAME_HIT_DISTANCE=$input_hit_distance" | tee -a client-smoke-status.txt
     return 0
   }
 
   wisp_extract_attack_input_frame() {
-    local event_ns="${WISP_ATTACK_INPUT_MONOTONIC_NS:-}" first_ns offset_ns offset_s output="client-smoke/screenshots/78-wisp-aim-check.png"
-    first_ns="$(sed -n 's/^WISP_ZAP_VIDEO_FIRST_FRAME_MONOTONIC_NS=//p' client-smoke-status.txt | tail -1)"
-    if ! [[ "$event_ns" =~ ^[0-9]+$ && "$first_ns" =~ ^[0-9]+$ ]] || [ "$event_ns" -lt "$first_ns" ]; then
-      echo "WISP_ATTACK_INPUT_VIDEO_TIMESTAMP_INVALID=YES eventNs=$event_ns firstFrameNs=$first_ns" | tee -a client-smoke-status.txt
+    local event_wall_ns="${WISP_ATTACK_INPUT_WALL_CLOCK_NS:-}" first_wall_ns offset_ns offset_s output="client-smoke/screenshots/78-wisp-aim-check.png"
+    first_wall_ns="$(sed -n 's/^WISP_ZAP_VIDEO_FIRST_FRAME_WALL_CLOCK_NS=//p' client-smoke-status.txt | tail -1)"
+    if ! [[ "$event_wall_ns" =~ ^[0-9]+$ && "$first_wall_ns" =~ ^[0-9]+$ ]] || [ "$event_wall_ns" -lt "$first_wall_ns" ]; then
+      echo "WISP_ATTACK_INPUT_VIDEO_TIMESTAMP_INVALID=YES eventWallNs=$event_wall_ns firstFrameWallNs=$first_wall_ns" | tee -a client-smoke-status.txt
       return 1
     fi
     # Extract the last recorded frame before the InputEvent. This does not
     # delay the live hit-to-click path because the video recorder is continuous.
-    offset_ns=$((event_ns - first_ns - 16666667))
+    offset_ns=$((event_wall_ns - first_wall_ns - 16666667))
     if [ "$offset_ns" -lt 0 ]; then offset_ns=0; fi
     offset_s="$(awk -v ns="$offset_ns" 'BEGIN { printf "%.6f", ns / 1000000000 }')"
     if [ ! -s client-smoke/wisp-zap-video.mp4 ]; then
@@ -1219,12 +1232,13 @@ PY
   side_view_rendered_pitch="$(sed -n 's/.* pitch=\([-0-9.]*\) .*/\1/p' <<<"$side_view_rendered_line")"
   side_view_rendered_camera_type="$(sed -n 's/.* cameraType=\([A-Z_]*\) .*/\1/p' <<<"$side_view_rendered_line")"
   side_view_rendered_camera_distance="$(sed -n 's/.* cameraDistance=\([-0-9.]*\) .*/\1/p' <<<"$side_view_rendered_line")"
-  side_view_rendered_monotonic_ns="$(sed -n 's/.* monotonicNs=\([0-9][0-9]*\)$/\1/p' <<<"$side_view_rendered_line")"
-  if ! [[ "$side_view_rendered_id" =~ ^[0-9]+$ && "$side_view_rendered_beam_yaw" =~ ^-?[0-9]+([.][0-9]+)?$ && "$side_view_rendered_beam_pitch" =~ ^-?[0-9]+([.][0-9]+)?$ && "$side_view_rendered_yaw" =~ ^-?[0-9]+([.][0-9]+)?$ && "$side_view_rendered_pitch" =~ ^-?[0-9]+([.][0-9]+)?$ && "$side_view_rendered_camera_distance" =~ ^[0-9]+([.][0-9]+)?$ && "$side_view_rendered_monotonic_ns" =~ ^[0-9]+$ ]] || [ "$side_view_rendered_id" != "$wisp_id" ] || [ "$side_view_rendered_camera_type" != "THIRD_PERSON_BACK" ]; then
+  side_view_rendered_monotonic_ns="$(sed -n 's/.* monotonicNs=\([0-9][0-9]*\) wallClockNs=[0-9][0-9]*$/\1/p' <<<"$side_view_rendered_line")"
+  side_view_rendered_wall_clock_ns="$(sed -n 's/.* wallClockNs=\([0-9][0-9]*\)$/\1/p' <<<"$side_view_rendered_line")"
+  if ! [[ "$side_view_rendered_id" =~ ^[0-9]+$ && "$side_view_rendered_beam_yaw" =~ ^-?[0-9]+([.][0-9]+)?$ && "$side_view_rendered_beam_pitch" =~ ^-?[0-9]+([.][0-9]+)?$ && "$side_view_rendered_yaw" =~ ^-?[0-9]+([.][0-9]+)?$ && "$side_view_rendered_pitch" =~ ^-?[0-9]+([.][0-9]+)?$ && "$side_view_rendered_camera_distance" =~ ^[0-9]+([.][0-9]+)?$ && "$side_view_rendered_monotonic_ns" =~ ^[0-9]+$ && "$side_view_rendered_wall_clock_ns" =~ ^[0-9]+$ ]] || [ "$side_view_rendered_id" != "$wisp_id" ] || [ "$side_view_rendered_camera_type" != "THIRD_PERSON_BACK" ]; then
     echo "WISP_CAMERA_SIDE_VIEW_RENDERED_FIELDS_INVALID=id:$side_view_rendered_id expected:$wisp_id cameraType:$side_view_rendered_camera_type cameraDistance:$side_view_rendered_camera_distance monotonicNs:$side_view_rendered_monotonic_ns" | tee -a client-smoke-status.txt
     exit 1
   fi
-  echo "WISP_CAMERA_SIDE_VIEW_RENDERED=YES id=$side_view_rendered_id beamYaw=$side_view_rendered_beam_yaw beamPitch=$side_view_rendered_beam_pitch yaw=$side_view_rendered_yaw pitch=$side_view_rendered_pitch cameraType=$side_view_rendered_camera_type cameraDistance=$side_view_rendered_camera_distance monotonicNs=$side_view_rendered_monotonic_ns" | tee -a client-smoke-status.txt
+  echo "WISP_CAMERA_SIDE_VIEW_RENDERED=YES id=$side_view_rendered_id beamYaw=$side_view_rendered_beam_yaw beamPitch=$side_view_rendered_beam_pitch yaw=$side_view_rendered_yaw pitch=$side_view_rendered_pitch cameraType=$side_view_rendered_camera_type cameraDistance=$side_view_rendered_camera_distance monotonicNs=$side_view_rendered_monotonic_ns wallClockNs=$side_view_rendered_wall_clock_ns" | tee -a client-smoke-status.txt
   wisp_wait_for_marker 'TC_SMOKE_WISP_HURT=YES accepted=true'
   echo 'WISP_ATTACK_HURT_ACCEPTED=YES' | tee -a client-smoke-status.txt
   wisp_wait_for_marker 'TC_SMOKE_WISP_TARGET_SET=YES'
