@@ -57,6 +57,8 @@ verify_write_phase() {
     require_marker "$file" 'TC_GAMETEST_CRYSTAL_SPREAD_CASE=water result=REJECTED vis=100.0' || return 1
     require_marker "$file" 'TC_GAMETEST_CRYSTAL_SPREAD_CASE=lava result=REJECTED vis=100.0' || return 1
     require_marker "$file" 'TC_GAMETEST_CRYSTAL_SPREAD_ACCEPTED=YES' || return 1
+    require_marker "$file" 'TC_GAMETEST_CRUCIBLE_BUBBLE_SOUND=PASS source=BLOCKS volume=0.2 pitch=1.0..1.4 clips=4' || return 1
+    require_marker "$file" 'TC_GAMETEST_CRUCIBLE_BUBBLE_SOUND_COLD_REJECT=PASS no_sound=YES item_preserved=YES' || return 1
     require_marker "$file" 'TC_GAMETEST_CRYSTAL_WORLDGEN_BORDER_SUPPORT=PASS no_force_load=YES deferred=1 resumed=1 crystal_placed=YES' || return 1
     require_marker "$file" 'TC_GAMETEST_WORKBENCH_HELD_ITEM_OPEN=PASS item_preserved=YES' || return 1
     require_marker "$file" 'TC_GAMETEST_SALIS_PACKET_RECIPIENT=PASS connections=2 broadcast=2 actor_only=YES' || return 1
@@ -145,6 +147,7 @@ verify_write_phase() {
 verify_read_phase() {
     local file="$1"
     require_marker "$file" 'TC_GAMETEST_CRYSTAL_SPREAD_SKIPPED_PHASE=read' || return 1
+    require_marker "$file" 'TC_GAMETEST_CRUCIBLE_BUBBLE_SOUND_SKIPPED_PHASE=read' || return 1
     require_marker "$file" 'TC_GAMETEST_MIRROR_FACE_BOUNDS=PASS facings=6 thickness=2/16 collision=YES' || return 1
     require_marker "$file" 'TC_GAMETEST_WORKBENCH_HELD_ITEM_OPEN=PASS item_preserved=YES' || return 1
     require_marker "$file" 'TC_GAMETEST_CRYSTAL_LEGACY_ROCK_VARIANTS=PASS count=27 faces=164' || return 1
