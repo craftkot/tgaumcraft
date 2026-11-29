@@ -469,9 +469,17 @@ PY
     staging_log_lines="$(wc -l < client-smoke/client.log)"
     # The normal fixture is born staged through summon NBT. Keep a fallback for
     # manual runs, but never let a flight tick occur between spawn and staging.
-    if ! grep -Fq 'TC_SMOKE_WISP_STAGING_FROZEN=YES' client-smoke/client.log; then
+    if ! grep -Eq 'TC_SMOKE_WISP_STAGING_FROZEN=YES id=[0-9]+' client-smoke/client.log; then
       wisp_fast_command '/tag @e[type=thaumcraft:wisp,name=tc_wisp_zap_smoke,limit=1] add tc_wisp_zap_smoke_staging' 0.5 2
       wisp_wait_for_fresh_log_marker "$staging_log_lines" 'TC_SMOKE_WISP_STAGING_FROZEN=YES'
+    else
+      local staging_marker_line
+      staging_marker_line="$(grep -n -E 'TC_SMOKE_WISP_STAGING_FROZEN=YES id=[0-9]+' client-smoke/client.log | tail -1 | cut -d: -f1 || true)"
+      if ! [[ "$staging_marker_line" =~ ^[0-9]+$ ]]; then
+        echo "WISP_STAGING_MARKER_LINE_INVALID=$staging_marker_line" | tee -a client-smoke-status.txt
+        exit 1
+      fi
+      echo "WISP_SERVER_OR_CLIENT_MARKER_CONFIRMED=TC_SMOKE_WISP_STAGING_FROZEN=YES line=$staging_marker_line" | tee -a client-smoke-status.txt
     fi
     echo 'WISP_CAMERA_STAGING_FREEZE=YES' | tee -a client-smoke-status.txt
 
