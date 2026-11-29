@@ -1,3 +1,23 @@
+## 2026-11-29 — Wisp smoke: исправлена межпроцессная временная шкала
+
+**Исходная точка:** main `a4280834adc5a20b6951098af937d30ca4aeca56`; рабочая ветка `feature/closure-near-complete`, HEAD до итерации `46a20e8c0471238d999b145bcdae5b1d7b79a207`; PR [#4](https://github.com/craftkot/tgaumcraft/pull/4), OPEN/DRAFT/UNMERGED.
+
+**Фактический отказ предыдущего клиента:** [Wisp real client #46224300585](https://github.com/craftkot/tgaumcraft/actions/runs/46224300585), artifact `15295596384`. Verifier получил age-3 окно `[1330,1343)` (13 кадров) и остановился до пиксельной приёмки. Видеокадры артефакта показывают, что луч виден только в ранней части этого окна; поздние кадры уже не подтверждают FXBolt. Это не доказательство дефекта производственного renderer.
+
+**Корневая причина:** тест прибавлял Python `wallClockOffsetNs` к Java `System.nanoTime()`. Это разные временные домены. Контракт Java прямо говорит, что `nanoTime()` имеет произвольное начало и значения сопоставимы только внутри одного экземпляра JVM: [Oracle Java SE System.nanoTime](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/System.html#nanoTime()). Поэтому преобразование Java monotonic timestamp через Python offset было некорректным. Дополнительно Python фиксировал expiry после ожидания строки, а не в момент фактического удаления FX.
+
+**Исправление:** smoke-маркеры Java теперь несут оба времени: `System.nanoTime()` для порядка событий внутри JVM и `Instant.now()` для сопоставления с FFmpeg wall-clock PTS. Expiry timestamp берётся непосредственно из Java `TC_SMOKE_WISP_ZAP_EXPIRED`, а не из времени, когда Python заметил лог. Verifier больше не смешивает Java monotonic clock с Python monotonic clock. Pre-click кадр также извлекается по wall-clock, а не по несопоставимым monotonic origins.
+
+**Регрессии:** synthetic video намеренно использует Java monotonic origin `7,000,000,000,000 ns`, несовместимый с Python offset, при wall-clock PTS 1000 s; ожидаемые окна остаются `[24,30)`, `[30,36)`, `[36,39)`. Pre-click тест намеренно делает Java monotonic input меньше first-frame monotonic, но wall-clock input позже первого кадра; корректный код должен пройти. Обратная комбинация должна отклоняться.
+
+**Изменённые файлы:** `WispAttackSmokeProbe.java`, `WispZapClientEffects.java`, `tools/client_wisp_zap_smoke.py`, `tools/verify_wisp_zap_client.py`, `tools/test_wisp_zap_client_smoke.py`, этот журнал.
+
+**CI предыдущего SHA:** Full Port CI #46224300532 PASS; Wisp geometry #46224300481 PASS; Aura/Crystal GameTests #46224300475 PASS; Wisp real client #46224300585 FAIL только на чрезмерно широком временном окне. Новые проверки для исправления ожидают запуска после коммита.
+
+**Приёмка и оценка:** M16/Wisp не закрыта; пиксельный fade и expiry ещё не подтверждены новым запуском. Фиксированная шкала остаётся 59/100, без начисления баллов за исправление тестовой инфраструктуры.
+
+---
+
 # Lane: closure-near-complete
 
 - Рабочая ветка: `feature/closure-near-complete`
