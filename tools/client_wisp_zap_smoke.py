@@ -735,7 +735,8 @@ PY
     ' client-smoke/client.log 2>/dev/null || true)"
     mapfile -t frame_selection_lines <<< "$frame_selection"
     frame_candidate_count="${frame_selection_lines[0]:-0}"
-    frame_line="${frame_selection_lines[1]:-}"    frame_re='TC_SMOKE_WISP_FRAME_COMPLETE=YES id=([0-9]+) tick=([0-9]+) gameTime=([0-9]+) playerTick=([0-9]+)'
+    frame_line="${frame_selection_lines[1]:-}"
+    frame_re='TC_SMOKE_WISP_FRAME_COMPLETE=YES id=([0-9]+) tick=([0-9]+) gameTime=([0-9]+) playerTick=([0-9]+)'
     if [[ "$frame_line" =~ $frame_re ]]; then
       camera_tick="$(sed -E 's/.* tick=([0-9]+) gameTime=.*/\1/' <<< "$frame_line")"
       game_time="$(sed -E 's/.* gameTime=([0-9]+) playerTick=.*/\1/' <<< "$frame_line")"
