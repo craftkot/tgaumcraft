@@ -1116,7 +1116,7 @@ def verify(log_text: str, status_text: str, screenshot_dir: Path) -> list[str]:
             errors.append("status hit distance does not match the real attack InputEvent")
         if video_offset_status is None or float(video_offset_status.group(1)) < 0.0:
             errors.append("video-derived attack frame has no valid non-negative offset")
-        video_started, video_started_error = _video_start_fields(status_text)
+        video_started, video_started_error = _video_clock_fields(status_text)
         if video_started_error is not None:
             errors.append(video_started_error)
         if input_ns_status is not None and video_offset_status is not None and video_started is not None:
