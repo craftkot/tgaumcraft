@@ -1430,8 +1430,8 @@ def _test_video_frame_extraction(generated: str) -> None:
         assert abs(absolute_pts[1] - 1000.016667) < 1e-6, absolute_pts[:2]
         status_file = root / "status.txt"
         status_file.write_text("\n".join((
-            "WISP_ZAP_VIDEO_STARTED=YES wallClockOffsetNs=999200000000 progressFrameCount=9 frameRate=60",
-            "WISP_ZAP_VIDEO_CLOCK_END_OFFSET_NS=999200000000",
+            "WISP_ZAP_VIDEO_STARTED=YES wallClockOffsetNs=999000000000 progressFrameCount=9 frameRate=60",
+            "WISP_ZAP_VIDEO_CLOCK_END_OFFSET_NS=999000000000",
             "WISP_CAMERA_SIDE_VIEW=YES id=17 monotonicNs=1050000000",
             "WISP_CAMERA_SIDE_VIEW_RENDERED=YES id=17 beamYaw=0.0 beamPitch=0.0 yaw=85.0 pitch=0.0 cameraType=THIRD_PERSON_BACK cameraDistance=4.0 monotonicNs=1100000000",
             "WISP_ZAP_PAYLOAD_RECEIVED=YES source=17 target=1 createdAt=100 monotonicNs=1250000000",
@@ -1464,7 +1464,7 @@ def _test_video_frame_extraction(generated: str) -> None:
             "the selected third-person Wisp baseline must survive temporary-directory cleanup"
         )
         extracted = status_file.read_text(encoding="utf-8")
-        assert "WISP_ZAP_VIDEO_FIRST_FRAME_MONOTONIC_NS=800000000" in extracted, extracted
+        assert "WISP_ZAP_VIDEO_FIRST_FRAME_MONOTONIC_NS=1000000000" in extracted, extracted
         baseline_match = re.search(
             r"(?m)^WISP_ZAP_BASELINE_FRAME_FROM_VIDEO=YES source=17 frameIndex=(\d+) wallClockNs=(\d+)$",
             extracted,
