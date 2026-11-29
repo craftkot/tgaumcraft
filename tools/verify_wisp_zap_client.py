@@ -865,12 +865,11 @@ def extract_video_frames(status_file: Path, video_file: Path, screenshot_dir: Pa
                         f"start={event_wall_ns} end={event_end_wall_ns} "
                         f"video={frame_times_ns[0]}..{frame_times_ns[-1]}"
                     )
-                base_index = _nearest_video_frame_index(frame_times_ns, event_wall_ns)
-                # The marker is timestamped inside AFTER_ENTITIES after the FXBolt
-                # batch is flushed. X11 packet PTS are wall-clock timestamps, so
-                # choose the last captured frame at/before that exact callback
-                # time. Adjacent windows end at the next age marker and cannot
-                # borrow a frame from the following age.
+                # The AFTER_ENTITIES marker is emitted after the draw is submitted, but
+                # X11 capture can keep presenting the previous swapchain image for one or
+                # two refreshes. Keep each non-overlapping wall-clock age window and prefer
+                # its last pixel-confirmed frame; the next age marker closes the window, so
+                # a later age cannot be borrowed.
                 first_index = max(0, bisect.bisect_right(frame_times_ns, event_wall_ns) - 1)
                 end_index_exclusive = min(
                     frame_count,
@@ -890,9 +889,10 @@ def extract_video_frames(status_file: Path, video_file: Path, screenshot_dir: Pa
                     )
                 candidates = range(candidate_start, end_index_exclusive)
                 window_bounds.append((int(age_tick), candidate_start, end_index_exclusive))
-                # Select the pixel-confirmed frame nearest the observed render-age timestamp.
-                # Ranking geometry first can pick a later, longer frame at the tail of this
-                # interval and label age 2 pixels as age 1.
+                # Prefer the last pixel-confirmed frame in this age window. The first
+                # captured frames can still contain the prior swapchain image even though
+                # their packet PTS is after the callback marker.
+                last_index = end_index_exclusive - 1
                 ranked: list[tuple[int, float, float, int, int, Path]] = []
                 for index in candidates:
                     candidate = temporary / f"age-{age_tick}-{index}.png"
@@ -907,7 +907,7 @@ def extract_video_frames(status_file: Path, video_file: Path, screenshot_dir: Pa
                     bolt = max(bolt_candidates, key=lambda item: (item["length"], item["pixels"]))
                     difference = _crop_pixel_difference(candidate, after_expiry, temporary)
                     ranked.append((
-                        abs(index - base_index), bolt["length"], bolt["pixels"],
+                        abs(index - last_index), bolt["length"], bolt["pixels"],
                         difference, index, candidate
                     ))
                 if not ranked:

@@ -1396,18 +1396,30 @@ def _test_video_frame_extraction(generated: str) -> None:
                 # A pre-marker beam must not be assigned to age 1.
                 alpha = 1.0
                 line = (0, 300, 480, 600)
-            elif 24 <= index <= 29:
-                # The callback timestamp follows the draw, so frame 24 belongs
-                # to age 1 even though its sample time precedes the log timestamp.
+            elif 24 <= index <= 25:
+                # The first capture frames can still show the previous swapchain image.
                 alpha = 1.0
                 line = (0, 300, 380 if index == 25 else 480, 600)
-            elif 30 <= index <= 35:
+            elif 26 <= index <= 29:
+                # Settled BETA26 age 1 uses the 2/3 alpha.
+                alpha = 2.0 / 3.0
+                line = (0, 300, 480, 600)
+            elif 30 <= index <= 31:
+                # The swapchain can lag the age-2 callback by a refresh or two.
                 alpha = 2.0 / 3.0
                 line = (0, 300, 380 if index == 31 else 480, 600)
-            elif 36 <= index <= 38:
+            elif 32 <= index <= 35:
+                # Settled BETA26 age 2 uses the 1/3 alpha.
                 alpha = 1.0 / 3.0
-                # Keep the age-3 beam visible until the expiry boundary.
+                line = (0, 300, 480, 600)
+            elif 36 <= index <= 37:
+                # The first age-3 capture can still show the prior age.
+                alpha = 1.0 / 3.0
                 line = (0, 300, 380 if index == 37 else 480, 600)
+            elif index == 38:
+                # BETA26's age-3 alpha reaches the 0.1 floor before expiry.
+                alpha = 0.1
+                line = (0, 300, 480, 600)
             write_bolt_png(
                 frame_dir / f"frame-{index:03d}.png",
                 line=line,
@@ -1497,9 +1509,9 @@ def _test_video_frame_extraction(generated: str) -> None:
                 extracted,
             )
         }
-        assert frame_indices == {1: 24, 2: 30, 3: 36}, (
-            "the extractor must choose the frame rendered by each AFTER_ENTITIES callback; "
-            "the next capture frame may already belong to the following age/expiry boundary",
+        assert frame_indices == {1: 29, 2: 35, 3: 38}, (
+            "the extractor must choose the last pixel-confirmed frame in each non-overlapping "
+            "age window, after leading stale swapchain frames have settled",
             frame_indices,
         )
         windows = {
