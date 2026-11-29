@@ -1,5 +1,8 @@
 package dev.ehtid.thaumcraft.port.core.visual;
 
+import java.util.Objects;
+import java.util.function.IntUnaryOperator;
+
 /**
  * BETA26 FXDispatcher.crucibleBubble and TileCrucible.drawEffects rules.
  * The bubble is sampled once per six client ticks while water and at least
@@ -20,6 +23,20 @@ public final class LegacyCrucibleBubbleRules {
     }
 
     /** FXDispatcher.crucibleBubble uses 15 + world.rand.nextInt(10). */
+    /**
+     * TileCrucible.drawEffects stores an otherwise-unused delay with
+     * world.rand.nextInt(10) before FXDispatcher.crucibleBubble creates
+     * the particle. The value is not used for rendering, but the draw is
+     * observable because it advances the shared client RNG stream.
+     */
+    public static int consumeLegacyDelayRoll(IntUnaryOperator nextInt) {
+        Objects.requireNonNull(nextInt, "nextInt");
+        int roll = nextInt.applyAsInt(10);
+        if (roll < 0 || roll >= 10)
+            throw new IllegalArgumentException("legacy delay roll must be in [0, 10)");
+        return roll;
+    }
+
     public static int lifetime(int randomRoll) {
         if (randomRoll < 0 || randomRoll >= 10)
             throw new IllegalArgumentException("randomRoll must be in [0, 10)");
