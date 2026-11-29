@@ -2,6 +2,8 @@ package dev.ehtid.thaumcraft.port.core;
 
 import dev.ehtid.thaumcraft.port.core.visual.LegacyCrucibleBubbleRules;
 
+import java.util.Random;
+
 /** Standalone Java 21 regression for BETA26 FXDispatcher.crucibleBubble. */
 public final class LegacyCrucibleBubbleRulesTest {
     private static int assertions;
@@ -34,7 +36,42 @@ public final class LegacyCrucibleBubbleRulesTest {
         throw new AssertionError(scenario + ": expected IllegalArgumentException");
     }
 
+    private static void verifyLegacyRandomStream() {
+        long seed = 0x544341554D424C45L;
+        Random original = new Random(seed);
+        Random port = new Random(seed);
+
+        // BETA26 TileCrucible.drawEffects consumes the chance, aspect,
+        // x-cell and z-cell rolls before assigning its unused delay.
+        int[] precedingBounds = {6, 3, 22, 22};
+        for (int i = 0; i < precedingBounds.length; i++) {
+            int expected = original.nextInt(precedingBounds[i]);
+            int actual = port.nextInt(precedingBounds[i]);
+            expect(actual, expected, "pre-delay RNG draw " + i);
+        }
+
+        int expectedDelay = original.nextInt(10);
+        int actualDelay = LegacyCrucibleBubbleRules.consumeLegacyDelayRoll(port::nextInt);
+        expect(actualDelay, expectedDelay, "unused BETA26 delay value");
+        expect(port.nextInt(10), original.nextInt(10),
+                "FXDispatcher bubble lifetime draw remains aligned");
+        close(port.nextFloat(), original.nextFloat(), 0.0D,
+                "FXDispatcher bubble scale draw remains aligned");
+
+        int[] seenBound = {-1};
+        LegacyCrucibleBubbleRules.consumeLegacyDelayRoll(bound -> {
+            seenBound[0] = bound;
+            return 0;
+        });
+        expect(seenBound[0], 10, "legacy delay requests nextInt(10)");
+        expectThrows(() -> LegacyCrucibleBubbleRules.consumeLegacyDelayRoll(bound -> -1),
+                "negative legacy delay roll");
+        expectThrows(() -> LegacyCrucibleBubbleRules.consumeLegacyDelayRoll(bound -> bound),
+                "legacy delay roll upper bound");
+    }
+
     public static void main(String[] args) {
+        verifyLegacyRandomStream();
         for (int roll = 0; roll < 6; roll++) {
             expect(LegacyCrucibleBubbleRules.shouldSpawn(roll, 1), roll == 0,
                     "one-in-six aspect bubble roll " + roll);
