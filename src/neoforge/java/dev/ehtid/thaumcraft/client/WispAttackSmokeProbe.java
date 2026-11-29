@@ -50,6 +50,11 @@ public final class WispAttackSmokeProbe {
 
     private WispAttackSmokeProbe() {}
 
+    private static long currentWallClockNs() {
+        java.time.Instant now = java.time.Instant.now();
+        return now.getEpochSecond() * 1_000_000_000L + now.getNano();
+    }
+
     static Vec3 cameraAimPoint(WispEntity wisp) {
         var bounds = wisp.getBoundingBox();
         double y = bounds.minY + (bounds.maxY - bounds.minY) * 0.25D;
@@ -81,6 +86,7 @@ public final class WispAttackSmokeProbe {
                 ? -1.0D
                 : minecraft.player.getEyePosition().distanceTo(hit.getLocation());
         long monotonicNs = System.nanoTime();
+        long wallClockNs = currentWallClockNs();
 
         System.out.println("TC_SMOKE_WISP_ATTACK_INPUT=YES targetWisp=" + targetWisp
                 + " targetId=" + (target == null ? -1 : target.getId())
@@ -91,7 +97,8 @@ public final class WispAttackSmokeProbe {
                 + " gameTime=" + gameTime
                 + " blockPos=" + blockPos
                 + " tick=" + (minecraft.player == null ? -1 : minecraft.player.tickCount)
-                + " monotonicNs=" + monotonicNs);
+                + " monotonicNs=" + monotonicNs
+                + " wallClockNs=" + wallClockNs);
     }
 
     @SubscribeEvent
@@ -261,6 +268,8 @@ public final class WispAttackSmokeProbe {
         }
 
         sideViewFrameLogged = true;
+        long monotonicNs = System.nanoTime();
+        long wallClockNs = currentWallClockNs();
         System.out.println("TC_SMOKE_WISP_SIDE_VIEW_RENDERED=YES id=" + trackedWispId
                 + " beamYaw=" + beamYawForSideView
                 + " beamPitch=" + beamPitchForSideView
@@ -268,6 +277,7 @@ public final class WispAttackSmokeProbe {
                 + " pitch=" + pitch
                 + " cameraType=" + minecraft.options.getCameraType().name()
                 + " cameraDistance=" + cameraDistance
-                + " monotonicNs=" + System.nanoTime());
+                + " monotonicNs=" + monotonicNs
+                + " wallClockNs=" + wallClockNs);
     }
 }
