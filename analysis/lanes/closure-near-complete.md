@@ -2478,3 +2478,15 @@ This refinement supersedes the earlier temporary 10% mean-threshold note; no pro
 - Новый код ещё не имеет CI результата на момент записи. Требуется exact-SHA Aura/Crystal native GameTests и Full Port CI (NeoForge build + dedicated server); Wisp real-client smoke является независимым и не заменяет проверку Rift event.
 - Фиксированный аудит остаётся **59/100**, M08 **5/9**, M16 **4/6**. Это исправление одного RNG mismatch, не завершение M08.
 
+
+
+## 2026-11-29 — exact-SHA validation for Flux Rift Wisp RNG parity
+
+- Code commit: [`56ca0cc5eb662d908df2999be53dff58aecd6a28`](https://github.com/craftkot/tgaumcraft/commit/56ca0cc5eb662d908df2999be53dff58aecd6a28).
+- Native Aura/Crystal GameTests [run #46245387814, attempt 2](https://github.com/craftkot/tgaumcraft/actions/runs/46245387814) **PASS**. The first attempt failed after the new `TC_GAMETEST_FLUX_RIFT_WISP_WORLD_RANDOM=PASS` marker in the pre-existing `AuraGenerationGameTests.awaitFluxRiftRegistration` remote blocker fixture (`entityTicks=0`, chunk loaded); the same job was rerun without code changes and passed. Attempt 2 confirms Wisp world-RNG regression, rift spawn/debit, blocker guard, cadence, aura and crystal GameTests. This initial failure is retained as a flaky fixture observation, not silently discarded.
+- Full Port CI [run #46245387981](https://github.com/craftkot/tgaumcraft/actions/runs/46245387981) **PASS**: Core parity 10,054 assertions; NeoForge build `BUILD SUCCESSFUL`; dedicated server reached `Done (10.905s)`. Combined CircleCI status is SUCCESS.
+- Wisp geometry [#46245387761](https://github.com/craftkot/tgaumcraft/actions/runs/46245387761) **PASS**.
+- Real Wisp client [#46245387779](https://github.com/craftkot/tgaumcraft/actions/runs/46245387779) **PASS**: same-ID source/target payload, real client left-click, FXBolt pixel components on ages 1/2/3, and zero components after expiry. Evidence artifact [15303459462](https://github.com/craftkot/tgaumcraft/actions/runs/46245387779/artifacts/15303459462).
+- Additional M16 real-client checks passed on this same SHA: label art/tint [#46245387774](https://github.com/craftkot/tgaumcraft/actions/runs/46245387774), Thaumometer scan sound [#46245387845](https://github.com/craftkot/tgaumcraft/actions/runs/46245387845), tube particle texture [#46245387868](https://github.com/craftkot/tgaumcraft/actions/runs/46245387868), crystal placement sound [#46245387812](https://github.com/craftkot/tgaumcraft/actions/runs/46245387812). Crystal outline block picking [#46245387935](https://github.com/craftkot/tgaumcraft/actions/runs/46245387935) and Rift ambient sound [#46245387807](https://github.com/craftkot/tgaumcraft/actions/runs/46245387807) were still running at this journal update and are not counted.
+- No production code was changed after the validated code SHA. This is a documentation-only follow-up; fixed rubric remains **59/100**, M08 **5/9**, M16 **4/6**. Neither category is closed.
+
