@@ -1,3 +1,16 @@
+## 2026-11-29 — M08: BETA26 dynamic Shulker Box crystal support
+
+- Fresh main HEAD: `a4280834adc5a20b6951098af937d30ca4aeca56`; branch before this iteration: `4bf170bd29fc27606af851f815231b83097d74e3`; PR [#4](https://github.com/craftkot/tgaumcraft/pull/4) remains OPEN / DRAFT / UNMERGED.
+- Re-read main `AGENTS.md`, `ROADMAP_RU.md`, `analysis/PARALLEL_WORKFLOW_RU.md`, and `analysis/PROGRESS_AUDIT_2026_10_16.md`. The fixed audit remains 59/100; M08 remains 5/9. No score change.
+- BETA26 source proof: original `BlockShulkerBox` constructs with `Material.ROCK`. Its `getBlockFaceShape` is stateful: CLOSED returns SOLID on all faces; OPENING/CLOSING return UNDEFINED; OPENED returns SOLID only on the two faces parallel to the `FACING` axis. The pinned BETA26 `BlockCrystal.drawAt` accepts exactly `Material.ROCK && isSideSolid`. References: [1.12 BlockShulkerBox.java](https://github.com/YouM02/mcp-1.12.2/blob/master/src/minecraft/net/minecraft/block/BlockShulkerBox.java), [BETA26 BlockCrystal.java](https://github.com/TheDarkTower314/Thaumcraft-6-Source-Code/blob/954022bb777b7546281fb36df8522f0ba6b43f81/src/main/java/thaumcraft/common/blocks/world/ore/BlockCrystal.java).
+- Modern 1.21.1 exposes `ShulkerBoxBlock.getBlockSupportShape` and `BlockState.isFaceSturdy`; the native GameTest exercises that runtime path rather than hard-coding the answer. Mapping references: [ShulkerBoxBlock 1.21.1](https://mappings.dev/1.21.1/net/minecraft/world/level/block/ShulkerBoxBlock.html), [BlockStateBase 1.21.1](https://mappings.dev/1.21.1/net/minecraft/world/level/block/state/BlockBehaviour%24BlockStateBase.html).
+- Added all 16 vanilla shulker block IDs to `crystal_supports`. Added a native NeoForge GameTest covering all 16 colors × six facing directions × four animation states, checking both modern face sturdiness and the production `CrystalClusterBlock.hasCrystalSupport` predicate. One representative case additionally places a real crystal while CLOSED, confirms loss of support while OPENED, exercises the production crystal tick/removal path, then confirms support and placement return after CLOSED.
+- Before writing, checked all 28 other open PRs (#1–#3, #5–#20, #22, #48, #56–#62) for overlap with the tag, `CrystalSpreadGameTests.java`, and this lane journal; no overlap found. No other branch, registry, Gradle, workflow, or global localization file changed.
+- Test and resource commits: `7a1bcaf3bb39eaa8e9491f1cfbaa7083e4c40003` and `ba811b2a46514340bba4deae502740bef94fdfca`. Exact-SHA Aura/Crystal GameTests, Full Port CI, and dedicated-server results are pending; do not count the new scenario until the native marker passes on the final SHA.
+- Next: inspect the exact final-SHA GameTest log for `TC_GAMETEST_CRYSTAL_SHULKER_BETA26_SUPPORT=PASS`; if it fails, diagnose whether the mismatch is in modern support-shape behavior, animation-state transitions, or the test fixture before changing production logic.
+
+---
+
 ## 2026-11-29 — M08: end portal frame underside support
 
 - Fresh main HEAD: `a4280834adc5a20b6951098af937d30ca4aeca56`. Re-read main `AGENTS.md`, `ROADMAP_RU.md`, `analysis/PARALLEL_WORKFLOW_RU.md`, and the fixed audit before selecting this independent M08 gap. PR #4 remains OPEN / DRAFT / UNMERGED; no merge or force-push.
