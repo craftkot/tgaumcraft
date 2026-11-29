@@ -460,13 +460,17 @@ PY
 
     # Stand beside, not underneath, the 3x3 support pad. Its +2 Z offset keeps
     # the player's one-block support outside the pad's opaque X/Z footprint.
+    # BETA26 PacketFXWispZap creates FXBolt between entity base positions, and
+    # FXBolt keeps depth testing enabled. An opaque support block at the target's
+    # feet can hide the near-ground bolt, so use an invisible full-collision
+    # barrier for this smoke-only support block.
     # Prebuild support before teleport: the chat round-trip is long enough for
     # an unsupported Creative player to fall below the fixed-height pad.
     player_support_log_lines="$(wc -l < client-smoke/client.log)"
-    wisp_fast_command '/execute as @e[type=thaumcraft:wisp,name=tc_wisp_zap_smoke,limit=1] at @s run setblock ~1 ~-1 ~2 minecraft:obsidian' 0.5 2
-    wisp_fast_command '/execute as @e[type=thaumcraft:wisp,name=tc_wisp_zap_smoke,limit=1] at @s if block ~1 ~-1 ~2 minecraft:obsidian run say TC_SMOKE_WISP_PLAYER_SUPPORT_PREBUILT=YES' 0.5 2
+    wisp_fast_command '/execute as @e[type=thaumcraft:wisp,name=tc_wisp_zap_smoke,limit=1] at @s run setblock ~1 ~-1 ~2 minecraft:barrier' 0.5 2
+    wisp_fast_command '/execute as @e[type=thaumcraft:wisp,name=tc_wisp_zap_smoke,limit=1] at @s if block ~1 ~-1 ~2 minecraft:barrier run say TC_SMOKE_WISP_PLAYER_SUPPORT_PREBUILT=YES' 0.5 2
     wisp_wait_for_fresh_log_marker "$player_support_log_lines" 'TC_SMOKE_WISP_PLAYER_SUPPORT_PREBUILT=YES'
-    echo 'WISP_CAMERA_PLAYER_SUPPORT_PREBUILT=YES relativeTo=LIVE_WISP_XZ_AND_Y offset=+1,-1,+2 block=minecraft:obsidian' | tee -a client-smoke-status.txt
+    echo 'WISP_CAMERA_PLAYER_SUPPORT_PREBUILT=YES relativeTo=LIVE_WISP_XZ_AND_Y offset=+1,-1,+2 block=minecraft:barrier' | tee -a client-smoke-status.txt
 
     # The same-ID hit and <=3.01 hitDistance still prove actual melee reach.
     wisp_fast_command '/execute as @e[type=thaumcraft:wisp,name=tc_wisp_zap_smoke,limit=1] at @s run tp @p ~1.0 ~ ~2.0 facing entity @s eyes' 0.5 2
@@ -483,9 +487,9 @@ PY
         fi
 
         live_support_log_lines="$(wc -l < client-smoke/client.log)"
-        wisp_fast_command '/execute at @p if block ~ ~-1 ~ minecraft:obsidian run say TC_SMOKE_WISP_LIVE_SUPPORT_BLOCK=YES' 0.5 2
+        wisp_fast_command '/execute at @p if block ~ ~-1 ~ minecraft:barrier run say TC_SMOKE_WISP_LIVE_SUPPORT_BLOCK=YES' 0.5 2
         wisp_wait_for_fresh_log_marker "$live_support_log_lines" 'TC_SMOKE_WISP_LIVE_SUPPORT_BLOCK=YES'
-        echo 'WISP_CAMERA_LIVE_SUPPORT=YES checked=player_block_below block=minecraft:obsidian' | tee -a client-smoke-status.txt
+        echo 'WISP_CAMERA_LIVE_SUPPORT=YES checked=player_block_below block=minecraft:barrier' | tee -a client-smoke-status.txt
         echo "WISP_CAMERA_REPOSITION=LIVE_WISP_MELEE_POSITION $WISP_ATTACK_REPOSITION_LINE" | tee -a client-smoke-status.txt
         echo 'WISP_CAMERA_REANCHORED=LIVE_WISP_MELEE_POSITION' | tee -a client-smoke-status.txt
 
@@ -502,9 +506,9 @@ PY
         wisp_wait_for_fresh_log_marker "$sightline_block_log_lines" 'TC_SMOKE_WISP_SIGHTLINE_BLOCK_CLEAR=YES'
         echo 'WISP_CAMERA_SIGHTLINE_BLOCK_CLEAR=YES block=11,148,9' | tee -a client-smoke-status.txt
         support_height_log_lines="$(wc -l < client-smoke/client.log)"
-        wisp_fast_command '/execute at @p if block ~ ~-1 ~ minecraft:obsidian if block ~ ~-2 ~ minecraft:air run say TC_SMOKE_WISP_LIVE_SUPPORT_HEIGHT=YES' 0.5 2
+        wisp_fast_command '/execute at @p if block ~ ~-1 ~ minecraft:barrier if block ~ ~-2 ~ minecraft:air run say TC_SMOKE_WISP_LIVE_SUPPORT_HEIGHT=YES' 0.5 2
         wisp_wait_for_fresh_log_marker "$support_height_log_lines" 'TC_SMOKE_WISP_LIVE_SUPPORT_HEIGHT=YES'
-        echo 'WISP_CAMERA_LIVE_SUPPORT_HEIGHT=YES blockBelow=obsidian blockTwoBelow=air' | tee -a client-smoke-status.txt
+        echo 'WISP_CAMERA_LIVE_SUPPORT_HEIGHT=YES blockBelow=barrier blockTwoBelow=air' | tee -a client-smoke-status.txt
         return 0
       fi
       sleep 0.025

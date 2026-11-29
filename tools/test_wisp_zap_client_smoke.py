@@ -553,11 +553,11 @@ def _test_attack_cursor_starts_after_live_reposition(generated: str) -> None:
     assert 148 not in range(support_min_y, support_max_y + 1), "camera pad must not overlap the original Y=148 floor"
     sightline_clear_command = "/fill 6 148 6 14 148 14 minecraft:air"
     sightline_block_clear_command = "/execute if block 11 148 9 minecraft:air run say TC_SMOKE_WISP_SIGHTLINE_BLOCK_CLEAR=YES"
-    support_height_command = "/execute at @p if block ~ ~-1 ~ minecraft:obsidian if block ~ ~-2 ~ minecraft:air run say TC_SMOKE_WISP_LIVE_SUPPORT_HEIGHT=YES"
-    player_support_setblock_command = "run setblock ~1 ~-1 ~2 minecraft:obsidian"
-    player_support_check_command = "if block ~1 ~-1 ~2 minecraft:obsidian run say TC_SMOKE_WISP_PLAYER_SUPPORT_PREBUILT=YES"
+    support_height_command = "/execute at @p if block ~ ~-1 ~ minecraft:barrier if block ~ ~-2 ~ minecraft:air run say TC_SMOKE_WISP_LIVE_SUPPORT_HEIGHT=YES"
+    player_support_setblock_command = "run setblock ~1 ~-1 ~2 minecraft:barrier"
+    player_support_check_command = "if block ~1 ~-1 ~2 minecraft:barrier run say TC_SMOKE_WISP_PLAYER_SUPPORT_PREBUILT=YES"
     teleport_command = "run tp @p ~1.0 ~ ~2.0 facing entity @s eyes"
-    support_check_command = "if block ~ ~-1 ~ minecraft:obsidian run say TC_SMOKE_WISP_LIVE_SUPPORT_BLOCK=YES"
+    support_check_command = "if block ~ ~-1 ~ minecraft:barrier run say TC_SMOKE_WISP_LIVE_SUPPORT_BLOCK=YES"
     assert staging_tag_add in reposition_body
     assert "TC_SMOKE_WISP_STAGING_FROZEN=YES" in reposition_body
     assert fill_command in reposition_body and sightline_clear_command in reposition_body and teleport_command in reposition_body
@@ -570,15 +570,18 @@ def _test_attack_cursor_starts_after_live_reposition(generated: str) -> None:
     assert "run setblock ~ ~-1 ~ minecraft:obsidian" not in reposition_body
     assert 'wisp_wait_for_fresh_log_marker "$player_support_log_lines" \'TC_SMOKE_WISP_PLAYER_SUPPORT_PREBUILT=YES\'' in reposition_body
     assert reposition_body.count("run fill") == 1
+    assert player_support_setblock_command == "run setblock ~1 ~-1 ~2 minecraft:barrier"
+    assert "run setblock ~1 ~-1 ~2 minecraft:obsidian" not in reposition_body
+    assert "BETA26 PacketFXWispZap creates FXBolt between entity base positions" in reposition_body
     assert "WISP_CAMERA_SUPPORT_PLATFORM_READY" not in reposition_body
     assert "WISP_CAMERA_SUPPORT_PREBUILT=YES relativeTo=LIVE_WISP_XZ fixedY=144..147 block=minecraft:obsidian radius=1" in reposition_body
     assert "WISP_CAMERA_SUPPORT_PLATFORM=YES checked=live_wisp_fill blocks=36" in reposition_body
-    assert "WISP_CAMERA_PLAYER_SUPPORT_PREBUILT=YES relativeTo=LIVE_WISP_XZ_AND_Y offset=+1,-1,+2 block=minecraft:obsidian" in reposition_body
+    assert "WISP_CAMERA_PLAYER_SUPPORT_PREBUILT=YES relativeTo=LIVE_WISP_XZ_AND_Y offset=+1,-1,+2 block=minecraft:barrier" in reposition_body
     assert "WISP_SERVER_OR_CLIENT_MARKER_CONFIRMED=Successfully filled 81 block(s)" not in reposition_body
     assert "wisp_wait_for_fresh_fill_result" in reposition_body
     assert "WISP_SIGHTLINE_FILL_RESULT=YES changed=$WISP_SIGHTLINE_CLEAR_CHANGED min=81 max=81" in reposition_body
     assert "WISP_CAMERA_SIGHTLINE_CLEAR=YES originalFloor=6,148,6..14,148,14 changed=$WISP_SIGHTLINE_CLEAR_CHANGED min=81 max=81" in reposition_body
-    assert "WISP_CAMERA_LIVE_SUPPORT=YES checked=player_block_below block=minecraft:obsidian" in reposition_body
+    assert "WISP_CAMERA_LIVE_SUPPORT=YES checked=player_block_below block=minecraft:barrier" in reposition_body
     assert "WISP_CAMERA_STAGING_FREEZE=YES" in reposition_body
     assert "0.1 1" not in reposition_body
     assert reposition_body.count("0.5 2") == 9
@@ -614,12 +617,12 @@ def _test_attack_cursor_starts_after_live_reposition(generated: str) -> None:
             "  case \"$1\" in\n"
             "    *\"add tc_wisp_zap_smoke_staging\"*) printf 'TC_SMOKE_WISP_STAGING_FROZEN=YES id=17\\n' >> client-smoke/client.log ;;\n"
             "    *\"run fill ~-1 144 ~-1 ~1 147 ~1 minecraft:obsidian\"*) printf 'Successfully filled 36 block(s)\\n' >> client-smoke/client.log ;;\n"
-            "    *\"if block ~1 ~-1 ~2 minecraft:obsidian run say TC_SMOKE_WISP_PLAYER_SUPPORT_PREBUILT=YES\"*) printf 'TC_SMOKE_WISP_PLAYER_SUPPORT_PREBUILT=YES\\n' >> client-smoke/client.log ;;\n"
+            "    *\"if block ~1 ~-1 ~2 minecraft:barrier run say TC_SMOKE_WISP_PLAYER_SUPPORT_PREBUILT=YES\"*) printf 'TC_SMOKE_WISP_PLAYER_SUPPORT_PREBUILT=YES\\n' >> client-smoke/client.log ;;\n"
             "    *\"/fill 6 148 6 14 148 14 minecraft:air\"*) printf 'Successfully filled 81 block(s)\\n' >> client-smoke/client.log ;;\n"
             "    *\"/execute if block 11 148 9 minecraft:air run say TC_SMOKE_WISP_SIGHTLINE_BLOCK_CLEAR=YES\"*) printf 'TC_SMOKE_WISP_SIGHTLINE_BLOCK_CLEAR=YES\\n' >> client-smoke/client.log ;;\n"
-            "    *\"/execute at @p if block ~ ~-1 ~ minecraft:obsidian if block ~ ~-2 ~ minecraft:air run say TC_SMOKE_WISP_LIVE_SUPPORT_HEIGHT=YES\"*) printf 'TC_SMOKE_WISP_LIVE_SUPPORT_HEIGHT=YES\\n' >> client-smoke/client.log ;;\n"
+            "    *\"/execute at @p if block ~ ~-1 ~ minecraft:barrier if block ~ ~-2 ~ minecraft:air run say TC_SMOKE_WISP_LIVE_SUPPORT_HEIGHT=YES\"*) printf 'TC_SMOKE_WISP_LIVE_SUPPORT_HEIGHT=YES\\n' >> client-smoke/client.log ;;\n"
             "    *\"run tp @p ~1.0 ~ ~2.0 facing entity @s eyes\"*) printf 'Teleported Dev to 13.886421, 153.206460, 12.687089\\n' >> client-smoke/client.log ;;\n"
-            "    *\"if block ~ ~-1 ~ minecraft:obsidian run say TC_SMOKE_WISP_LIVE_SUPPORT_BLOCK=YES\"*) printf 'TC_SMOKE_WISP_LIVE_SUPPORT_BLOCK=YES\\n' >> client-smoke/client.log ;;\n"
+            "    *\"if block ~ ~-1 ~ minecraft:barrier run say TC_SMOKE_WISP_LIVE_SUPPORT_BLOCK=YES\"*) printf 'TC_SMOKE_WISP_LIVE_SUPPORT_BLOCK=YES\\n' >> client-smoke/client.log ;;\n"
             "    *\"remove tc_wisp_zap_smoke_staging\"*) printf 'TC_SMOKE_WISP_STAGING_RELEASED=YES id=17\\n' >> client-smoke/client.log ;;\n"
             "  esac\n"
             "}\n"
@@ -646,25 +649,25 @@ def _test_attack_cursor_starts_after_live_reposition(generated: str) -> None:
         assert commands == [
             "/tag @e[type=thaumcraft:wisp,name=tc_wisp_zap_smoke,limit=1] add tc_wisp_zap_smoke_staging",
             "/execute as @e[type=thaumcraft:wisp,name=tc_wisp_zap_smoke,limit=1] at @s run fill ~-1 144 ~-1 ~1 147 ~1 minecraft:obsidian",
-            "/execute as @e[type=thaumcraft:wisp,name=tc_wisp_zap_smoke,limit=1] at @s run setblock ~1 ~-1 ~2 minecraft:obsidian",
-            "/execute as @e[type=thaumcraft:wisp,name=tc_wisp_zap_smoke,limit=1] at @s if block ~1 ~-1 ~2 minecraft:obsidian run say TC_SMOKE_WISP_PLAYER_SUPPORT_PREBUILT=YES",
+            "/execute as @e[type=thaumcraft:wisp,name=tc_wisp_zap_smoke,limit=1] at @s run setblock ~1 ~-1 ~2 minecraft:barrier",
+            "/execute as @e[type=thaumcraft:wisp,name=tc_wisp_zap_smoke,limit=1] at @s if block ~1 ~-1 ~2 minecraft:barrier run say TC_SMOKE_WISP_PLAYER_SUPPORT_PREBUILT=YES",
             "/execute as @e[type=thaumcraft:wisp,name=tc_wisp_zap_smoke,limit=1] at @s run tp @p ~1.0 ~ ~2.0 facing entity @s eyes",
-            "/execute at @p if block ~ ~-1 ~ minecraft:obsidian run say TC_SMOKE_WISP_LIVE_SUPPORT_BLOCK=YES",
+            "/execute at @p if block ~ ~-1 ~ minecraft:barrier run say TC_SMOKE_WISP_LIVE_SUPPORT_BLOCK=YES",
             "/fill 6 148 6 14 148 14 minecraft:air",
             "/execute if block 11 148 9 minecraft:air run say TC_SMOKE_WISP_SIGHTLINE_BLOCK_CLEAR=YES",
-            "/execute at @p if block ~ ~-1 ~ minecraft:obsidian if block ~ ~-2 ~ minecraft:air run say TC_SMOKE_WISP_LIVE_SUPPORT_HEIGHT=YES",
+            "/execute at @p if block ~ ~-1 ~ minecraft:barrier if block ~ ~-2 ~ minecraft:air run say TC_SMOKE_WISP_LIVE_SUPPORT_HEIGHT=YES",
             "/tag @e[type=thaumcraft:wisp,name=tc_wisp_zap_smoke,limit=1] remove tc_wisp_zap_smoke_staging",
         ], commands
         status = (root / "client-smoke-status.txt").read_text(encoding="utf-8")
         assert "WISP_CAMERA_SUPPORT_PREBUILT=YES relativeTo=LIVE_WISP_XZ fixedY=144..147 block=minecraft:obsidian radius=1" in status, status
         assert "WISP_CAMERA_SUPPORT_PLATFORM=YES checked=live_wisp_fill blocks=36" in status, status
-        assert "WISP_CAMERA_PLAYER_SUPPORT_PREBUILT=YES relativeTo=LIVE_WISP_XZ_AND_Y offset=+1,-1,+2 block=minecraft:obsidian" in status, status
+        assert "WISP_CAMERA_PLAYER_SUPPORT_PREBUILT=YES relativeTo=LIVE_WISP_XZ_AND_Y offset=+1,-1,+2 block=minecraft:barrier" in status, status
         assert "WISP_SERVER_OR_CLIENT_MARKER_CONFIRMED=Successfully filled 81 block(s) line=7" in status, status
         assert "WISP_SIGHTLINE_FILL_RESULT=YES changed=81 min=81 max=81" in status, status
         assert "WISP_CAMERA_SIGHTLINE_CLEAR=YES originalFloor=6,148,6..14,148,14 changed=81 min=81 max=81" in status, status
         assert "WISP_CAMERA_SIGHTLINE_BLOCK_CLEAR=YES block=11,148,9" in status, status
-        assert "WISP_CAMERA_LIVE_SUPPORT_HEIGHT=YES blockBelow=obsidian blockTwoBelow=air" in status, status
-        assert "WISP_CAMERA_LIVE_SUPPORT=YES checked=player_block_below block=minecraft:obsidian" in status, status
+        assert "WISP_CAMERA_LIVE_SUPPORT_HEIGHT=YES blockBelow=barrier blockTwoBelow=air" in status, status
+        assert "WISP_CAMERA_LIVE_SUPPORT=YES checked=player_block_below block=minecraft:barrier" in status, status
         assert status.count("WISP_CAMERA_STAGING_FREEZE=YES") == 1, status
         assert status.count("WISP_CAMERA_SUPPORT_PREBUILT=YES") == 1, status
         assert status.count("WISP_CAMERA_SUPPORT_PLATFORM=YES") == 1, status
@@ -781,12 +784,12 @@ wisp_fast_command() {
   case "$1" in
     *"add tc_wisp_zap_smoke_staging"*) printf 'TC_SMOKE_WISP_STAGING_FROZEN=YES id=17\n' >> client-smoke/client.log ;;
     *"run fill ~-1 144 ~-1 ~1 147 ~1 minecraft:obsidian"*) printf 'Successfully filled 36 block(s)\n' >> client-smoke/client.log ;;
-    *"if block ~1 ~-1 ~2 minecraft:obsidian run say TC_SMOKE_WISP_PLAYER_SUPPORT_PREBUILT=YES"*) printf 'TC_SMOKE_WISP_PLAYER_SUPPORT_PREBUILT=YES\n' >> client-smoke/client.log ;;
+    *"if block ~1 ~-1 ~2 minecraft:barrier run say TC_SMOKE_WISP_PLAYER_SUPPORT_PREBUILT=YES"*) printf 'TC_SMOKE_WISP_PLAYER_SUPPORT_PREBUILT=YES\n' >> client-smoke/client.log ;;
     *"run tp @p ~1.0 ~ ~2.0 facing entity @s eyes"*) printf 'Teleported Dev to 13.886421, 153.206460, 12.687089\n' >> client-smoke/client.log ;;
-    *"if block ~ ~-1 ~ minecraft:obsidian run say TC_SMOKE_WISP_LIVE_SUPPORT_BLOCK=YES"*) printf 'TC_SMOKE_WISP_LIVE_SUPPORT_BLOCK=YES\n' >> client-smoke/client.log ;;
+    *"if block ~ ~-1 ~ minecraft:barrier run say TC_SMOKE_WISP_LIVE_SUPPORT_BLOCK=YES"*) printf 'TC_SMOKE_WISP_LIVE_SUPPORT_BLOCK=YES\n' >> client-smoke/client.log ;;
     *"/fill 6 148 6 14 148 14 minecraft:air"*) printf 'Successfully filled 81 block(s)\n' >> client-smoke/client.log ;;
     *"/execute if block 11 148 9 minecraft:air run say TC_SMOKE_WISP_SIGHTLINE_BLOCK_CLEAR=YES"*) printf 'TC_SMOKE_WISP_SIGHTLINE_BLOCK_CLEAR=YES\n' >> client-smoke/client.log ;;
-    *"/execute at @p if block ~ ~-1 ~ minecraft:obsidian if block ~ ~-2 ~ minecraft:air run say TC_SMOKE_WISP_LIVE_SUPPORT_HEIGHT=YES"*) printf 'TC_SMOKE_WISP_LIVE_SUPPORT_HEIGHT=YES\n' >> client-smoke/client.log ;;
+    *"/execute at @p if block ~ ~-1 ~ minecraft:barrier if block ~ ~-2 ~ minecraft:air run say TC_SMOKE_WISP_LIVE_SUPPORT_HEIGHT=YES"*) printf 'TC_SMOKE_WISP_LIVE_SUPPORT_HEIGHT=YES\n' >> client-smoke/client.log ;;
   esac
 }
 ''' + fresh_marker_function + fresh_fill_result_function + reposition_function + r'''
@@ -820,9 +823,9 @@ wisp_fast_command() {
   case "$1" in
     *"add tc_wisp_zap_smoke_staging"*) printf 'TC_SMOKE_WISP_STAGING_FROZEN=YES id=17\n' >> client-smoke/client.log ;;
     *"run fill ~-1 144 ~-1 ~1 147 ~1 minecraft:obsidian"*) printf 'Successfully filled 36 block(s)\n' >> client-smoke/client.log ;;
-    *"if block ~1 ~-1 ~2 minecraft:obsidian run say TC_SMOKE_WISP_PLAYER_SUPPORT_PREBUILT=YES"*) printf 'TC_SMOKE_WISP_PLAYER_SUPPORT_PREBUILT=YES\n' >> client-smoke/client.log ;;
+    *"if block ~1 ~-1 ~2 minecraft:barrier run say TC_SMOKE_WISP_PLAYER_SUPPORT_PREBUILT=YES"*) printf 'TC_SMOKE_WISP_PLAYER_SUPPORT_PREBUILT=YES\n' >> client-smoke/client.log ;;
     *"run tp @p ~1.0 ~ ~2.0 facing entity @s eyes"*) printf 'Teleported Dev to 13.886421, 153.206460, 12.687089\n' >> client-smoke/client.log ;;
-    *"if block ~ ~-1 ~ minecraft:obsidian run say TC_SMOKE_WISP_LIVE_SUPPORT_BLOCK=YES"*) printf 'TC_SMOKE_WISP_LIVE_SUPPORT_BLOCK=YES\n' >> client-smoke/client.log ;;
+    *"if block ~ ~-1 ~ minecraft:barrier run say TC_SMOKE_WISP_LIVE_SUPPORT_BLOCK=YES"*) printf 'TC_SMOKE_WISP_LIVE_SUPPORT_BLOCK=YES\n' >> client-smoke/client.log ;;
     *"/fill 6 148 6 14 148 14 minecraft:air"*) printf 'Successfully filled 80 block(s)\n' >> client-smoke/client.log ;;
   esac
 }
@@ -861,7 +864,7 @@ wisp_move_player_to_live_wisp 1
             "    *\"run fill ~-1 144 ~-1 ~1 147 ~1 minecraft:obsidian\"*) printf 'Successfully filled 36 block(s)\\n' >> client-smoke/client.log ;;\n"
             "    *\"/fill 6 148 6 14 148 14 minecraft:air\"*) printf 'Successfully filled 81 block(s)\\n' >> client-smoke/client.log ;;\n"
             "    *\"/execute if block 11 148 9 minecraft:air run say TC_SMOKE_WISP_SIGHTLINE_BLOCK_CLEAR=YES\"*) printf 'TC_SMOKE_WISP_SIGHTLINE_BLOCK_CLEAR=YES\\n' >> client-smoke/client.log ;;\n"
-            "    *\"/execute at @p if block ~ ~-1 ~ minecraft:obsidian if block ~ ~-2 ~ minecraft:air run say TC_SMOKE_WISP_LIVE_SUPPORT_HEIGHT=YES\"*) printf 'TC_SMOKE_WISP_LIVE_SUPPORT_HEIGHT=YES\\n' >> client-smoke/client.log ;;\n"
+            "    *\"/execute at @p if block ~ ~-1 ~ minecraft:barrier if block ~ ~-2 ~ minecraft:air run say TC_SMOKE_WISP_LIVE_SUPPORT_HEIGHT=YES\"*) printf 'TC_SMOKE_WISP_LIVE_SUPPORT_HEIGHT=YES\\n' >> client-smoke/client.log ;;\n"
             "    *\"run tp @p ~1.0 ~ ~2.0 facing entity @s eyes\"*) printf 'Teleported Dev to 13.886421, 153.206460, 12.687089\\n' >> client-smoke/client.log ;;\n"
             "  esac\n"
             "}\n"
@@ -883,8 +886,8 @@ wisp_move_player_to_live_wisp 1
         expected_commands = [
             "/tag @e[type=thaumcraft:wisp,name=tc_wisp_zap_smoke,limit=1] add tc_wisp_zap_smoke_staging",
             "/execute as @e[type=thaumcraft:wisp,name=tc_wisp_zap_smoke,limit=1] at @s run fill ~-1 144 ~-1 ~1 147 ~1 minecraft:obsidian",
-            "/execute as @e[type=thaumcraft:wisp,name=tc_wisp_zap_smoke,limit=1] at @s run setblock ~1 ~-1 ~2 minecraft:obsidian",
-            "/execute as @e[type=thaumcraft:wisp,name=tc_wisp_zap_smoke,limit=1] at @s if block ~1 ~-1 ~2 minecraft:obsidian run say TC_SMOKE_WISP_PLAYER_SUPPORT_PREBUILT=YES",
+            "/execute as @e[type=thaumcraft:wisp,name=tc_wisp_zap_smoke,limit=1] at @s run setblock ~1 ~-1 ~2 minecraft:barrier",
+            "/execute as @e[type=thaumcraft:wisp,name=tc_wisp_zap_smoke,limit=1] at @s if block ~1 ~-1 ~2 minecraft:barrier run say TC_SMOKE_WISP_PLAYER_SUPPORT_PREBUILT=YES",
         ]
         assert commands == expected_commands, commands
         assert not any("tp @p" in command for command in commands), commands
@@ -909,9 +912,9 @@ wisp_move_player_to_live_wisp 1
             "  case \"$1\" in\n"
             "    *\"add tc_wisp_zap_smoke_staging\"*) printf 'TC_SMOKE_WISP_STAGING_FROZEN=YES id=17\\n' >> client-smoke/client.log ;;\n"
             "    *\"run fill ~-1 144 ~-1 ~1 147 ~1 minecraft:obsidian\"*) printf 'Successfully filled 36 block(s)\\n' >> client-smoke/client.log ;;\n"
-            "    *\"if block ~1 ~-1 ~2 minecraft:obsidian run say TC_SMOKE_WISP_PLAYER_SUPPORT_PREBUILT=YES\"*) printf 'TC_SMOKE_WISP_PLAYER_SUPPORT_PREBUILT=YES\\n' >> client-smoke/client.log ;;\n"
+            "    *\"if block ~1 ~-1 ~2 minecraft:barrier run say TC_SMOKE_WISP_PLAYER_SUPPORT_PREBUILT=YES\"*) printf 'TC_SMOKE_WISP_PLAYER_SUPPORT_PREBUILT=YES\\n' >> client-smoke/client.log ;;\n"
             "    *\"run tp @p ~1.0 ~ ~2.0 facing entity @s eyes\"*) printf 'Teleported Dev to 13.886421, 153.206460, 12.687089\\n' >> client-smoke/client.log ;;\n"
-            "    *\"if block ~ ~-1 ~ minecraft:obsidian run say TC_SMOKE_WISP_LIVE_SUPPORT_BLOCK=YES\"*) printf 'TC_SMOKE_WISP_LIVE_SUPPORT_BLOCK=YES\\n' >> client-smoke/client.log ;;\n"
+            "    *\"if block ~ ~-1 ~ minecraft:barrier run say TC_SMOKE_WISP_LIVE_SUPPORT_BLOCK=YES\"*) printf 'TC_SMOKE_WISP_LIVE_SUPPORT_BLOCK=YES\\n' >> client-smoke/client.log ;;\n"
             "    *\"/fill 6 148 6 14 148 14 minecraft:air\"*) printf 'Successfully filled 81 block(s)\\n' >> client-smoke/client.log ;;\n"
             "    *\"/execute if block 11 148 9 minecraft:air run say TC_SMOKE_WISP_SIGHTLINE_BLOCK_CLEAR=YES\"*) printf 'TC_SMOKE_WISP_SIGHTLINE_BLOCK_CLEAR=YES\\n' >> client-smoke/client.log ;;\n"
             "  esac\n"
@@ -937,7 +940,7 @@ wisp_move_player_to_live_wisp 1
         assert "WISP_CAMERA_SIGHTLINE_BLOCK_CLEAR=YES" in status, status
         assert "WISP_FRESH_MARKER_TIMEOUT=TC_SMOKE_WISP_LIVE_SUPPORT_HEIGHT=YES" in status, status
         assert "WISP_CAMERA_LIVE_SUPPORT_HEIGHT=YES" not in status, status
-        assert commands[-1] == "/execute at @p if block ~ ~-1 ~ minecraft:obsidian if block ~ ~-2 ~ minecraft:air run say TC_SMOKE_WISP_LIVE_SUPPORT_HEIGHT=YES", commands
+        assert commands[-1] == "/execute at @p if block ~ ~-1 ~ minecraft:barrier if block ~ ~-2 ~ minecraft:air run say TC_SMOKE_WISP_LIVE_SUPPORT_HEIGHT=YES", commands
         assert not any("remove tc_wisp_zap_smoke_staging" in command for command in commands), commands
 
     fresh_marker_body = _bash_function_body(generated, "wisp_wait_for_fresh_log_marker")
@@ -1876,7 +1879,7 @@ def _test_wisp_zap_fixture_elevation(generated: str) -> None:
     expected_pitch = -math.degrees(math.atan2(source_y + 0.225 - (player_y + 1.62), 1.0))
     assert abs(pitch - expected_pitch) <= 1.5, (pitch, expected_pitch)
     assert "run tp @p ~1.0 ~ ~2.0 facing entity @s eyes" in generated
-    assert "run setblock ~1 ~-1 ~2 minecraft:obsidian" in generated
+    assert "run setblock ~1 ~-1 ~2 minecraft:barrier" in generated
     assert "TC_SMOKE_WISP_PLAYER_SUPPORT_PREBUILT=YES" in generated
     assert "TC_SMOKE_WISP_PLAYER_SUPPORT_PREBUILT=YES" in verify_wisp_zap_client.REQUIRED_LOG_MARKERS
     assert "TC_SMOKE_WISP_SOURCE_BASE_CLEAR=YES" in generated
@@ -1902,7 +1905,7 @@ def _test_wisp_zap_fixture_elevation(generated: str) -> None:
     assert abs(camera_dy) <= 1.0e-9
     assert 0.0 < camera_t_to_pad_edge < 1.0, camera_t_to_pad_edge
     assert camera_eye_y - camera_pad_top_y >= 3.0, (camera_eye_y, camera_pad_top_y)
-    assert generated.index("run fill ~-1 144 ~-1 ~1 147 ~1 minecraft:obsidian") < generated.index("run setblock ~1 ~-1 ~2 minecraft:obsidian") < generated.index("if block ~1 ~-1 ~2 minecraft:obsidian run say TC_SMOKE_WISP_PLAYER_SUPPORT_PREBUILT=YES") < generated.index("run tp @p ~1.0 ~ ~2.0 facing entity @s eyes")
+    assert generated.index("run fill ~-1 144 ~-1 ~1 147 ~1 minecraft:obsidian") < generated.index("run setblock ~1 ~-1 ~2 minecraft:barrier") < generated.index("if block ~1 ~-1 ~2 minecraft:barrier run say TC_SMOKE_WISP_PLAYER_SUPPORT_PREBUILT=YES") < generated.index("run tp @p ~1.0 ~ ~2.0 facing entity @s eyes")
     assert "tag=tc_wisp_zap_smoke" not in generated
     assert "if block ~ ~ ~ minecraft:air run say TC_SMOKE_WISP_SOURCE_BASE_CLEAR=YES" in generated
     assert "if block ~ ~-1 ~ minecraft:air" not in generated
@@ -2439,9 +2442,9 @@ def main() -> int:
     move_body = _bash_function_body(generated, "wisp_move_player_to_live_wisp")
     assert "run tp @p ~1.0 ~ ~2.0 facing entity @s eyes" in move_body
     assert "run fill ~-1 144 ~-1 ~1 147 ~1 minecraft:obsidian" in move_body
-    assert "run setblock ~1 ~-1 ~2 minecraft:obsidian" in move_body
+    assert "run setblock ~1 ~-1 ~2 minecraft:barrier" in move_body
     assert "TC_SMOKE_WISP_PLAYER_SUPPORT_PREBUILT=YES" in move_body
-    assert move_body.index("run fill ~-1 144 ~-1 ~1 147 ~1 minecraft:obsidian") < move_body.index("run setblock ~1 ~-1 ~2 minecraft:obsidian") < move_body.index("TC_SMOKE_WISP_PLAYER_SUPPORT_PREBUILT=YES") < move_body.index("run tp @p ~1.0 ~ ~2.0 facing entity @s eyes")
+    assert move_body.index("run fill ~-1 144 ~-1 ~1 147 ~1 minecraft:obsidian") < move_body.index("run setblock ~1 ~-1 ~2 minecraft:barrier") < move_body.index("TC_SMOKE_WISP_PLAYER_SUPPORT_PREBUILT=YES") < move_body.index("run tp @p ~1.0 ~ ~2.0 facing entity @s eyes")
     assert "run tp @p ~1.0 149 ~ facing entity @s eyes" not in move_body
     assert "run tp @p ~1.0 ~-1.0 ~ facing entity @s eyes" not in move_body
     assert "Teleported Dev to " in move_body
@@ -2488,12 +2491,12 @@ def main() -> int:
     assert "WISP_CAMERA_TELEMETRY=PASS" in verify_wisp_zap_client.REQUIRED_STATUS
     assert "WISP_CAMERA_SUPPORT_PREBUILT=YES relativeTo=LIVE_WISP_XZ fixedY=144..147 block=minecraft:obsidian radius=1" in verify_wisp_zap_client.REQUIRED_STATUS
     assert "WISP_CAMERA_SUPPORT_PLATFORM=YES checked=live_wisp_fill blocks=36" in verify_wisp_zap_client.REQUIRED_STATUS
-    assert "WISP_CAMERA_PLAYER_SUPPORT_PREBUILT=YES relativeTo=LIVE_WISP_XZ_AND_Y offset=+1,-1,+2 block=minecraft:obsidian" in verify_wisp_zap_client.REQUIRED_STATUS
+    assert "WISP_CAMERA_PLAYER_SUPPORT_PREBUILT=YES relativeTo=LIVE_WISP_XZ_AND_Y offset=+1,-1,+2 block=minecraft:barrier" in verify_wisp_zap_client.REQUIRED_STATUS
     assert "WISP_SIGHTLINE_FILL_RESULT=YES" in verify_wisp_zap_client.REQUIRED_STATUS
     assert "WISP_CAMERA_SIGHTLINE_CLEAR=YES originalFloor=6,148,6..14,148,14" in verify_wisp_zap_client.REQUIRED_STATUS
-    assert "WISP_CAMERA_LIVE_SUPPORT=YES checked=player_block_below block=minecraft:obsidian" in verify_wisp_zap_client.REQUIRED_STATUS
+    assert "WISP_CAMERA_LIVE_SUPPORT=YES checked=player_block_below block=minecraft:barrier" in verify_wisp_zap_client.REQUIRED_STATUS
     assert "WISP_CAMERA_SIGHTLINE_BLOCK_CLEAR=YES block=11,148,9" in verify_wisp_zap_client.REQUIRED_STATUS
-    assert "WISP_CAMERA_LIVE_SUPPORT_HEIGHT=YES blockBelow=obsidian blockTwoBelow=air" in verify_wisp_zap_client.REQUIRED_STATUS
+    assert "WISP_CAMERA_LIVE_SUPPORT_HEIGHT=YES blockBelow=barrier blockTwoBelow=air" in verify_wisp_zap_client.REQUIRED_STATUS
     assert "WISP_CAMERA_STAGING_FREEZE=YES" in verify_wisp_zap_client.REQUIRED_STATUS
     assert "WISP_CAMERA_SIGHTLINE_CLEAR=YES originalFloor=6,148,6..14,148,14" in verify_wisp_zap_client.REQUIRED_STATUS
     assert "WISP_CAMERA_STAGING_RELEASE=YES" in verify_wisp_zap_client.REQUIRED_STATUS
@@ -2600,13 +2603,13 @@ def main() -> int:
         "WISP_CAMERA_STAGING_FREEZE=YES",
         "WISP_CAMERA_SUPPORT_PREBUILT=YES relativeTo=LIVE_WISP_XZ fixedY=144..147 block=minecraft:obsidian radius=1",
         "WISP_CAMERA_SUPPORT_PLATFORM=YES checked=live_wisp_fill blocks=36",
-        "WISP_CAMERA_PLAYER_SUPPORT_PREBUILT=YES relativeTo=LIVE_WISP_XZ_AND_Y offset=+1,-1,+2 block=minecraft:obsidian",
-        "WISP_CAMERA_LIVE_SUPPORT=YES checked=player_block_below block=minecraft:obsidian",
+        "WISP_CAMERA_PLAYER_SUPPORT_PREBUILT=YES relativeTo=LIVE_WISP_XZ_AND_Y offset=+1,-1,+2 block=minecraft:barrier",
+        "WISP_CAMERA_LIVE_SUPPORT=YES checked=player_block_below block=minecraft:barrier",
         "WISP_SERVER_OR_CLIENT_MARKER_CONFIRMED=Successfully filled 81 block(s) line=999",
         "WISP_SIGHTLINE_FILL_RESULT=YES changed=81 min=81 max=81",
         "WISP_CAMERA_SIGHTLINE_CLEAR=YES originalFloor=6,148,6..14,148,14 changed=81 min=81 max=81",
         "WISP_CAMERA_SIGHTLINE_BLOCK_CLEAR=YES block=11,148,9",
-        "WISP_CAMERA_LIVE_SUPPORT_HEIGHT=YES blockBelow=obsidian blockTwoBelow=air",
+        "WISP_CAMERA_LIVE_SUPPORT_HEIGHT=YES blockBelow=barrier blockTwoBelow=air",
         "WISP_SERVER_OR_CLIENT_MARKER_CONFIRMED=Set own game mode to Survival Mode line=950",
         "TC_SMOKE_WISP_PLAYER_SURVIVAL=YES",
         "WISP_ATTACK_CLICK_DISPATCHED=YES id=17",
@@ -2820,7 +2823,7 @@ def main() -> int:
             for error in missing_base_clear_errors
         ), missing_base_clear_errors
 
-        player_support_prebuilt_marker = "WISP_CAMERA_PLAYER_SUPPORT_PREBUILT=YES relativeTo=LIVE_WISP_XZ_AND_Y offset=+1,-1,+2 block=minecraft:obsidian"
+        player_support_prebuilt_marker = "WISP_CAMERA_PLAYER_SUPPORT_PREBUILT=YES relativeTo=LIVE_WISP_XZ_AND_Y offset=+1,-1,+2 block=minecraft:barrier"
         missing_player_support_status = status.replace(player_support_prebuilt_marker + "\n", "", 1)
         missing_player_support_errors = verify_wisp_zap_client.verify(log, missing_player_support_status, root)
         assert any(
@@ -2836,13 +2839,13 @@ def main() -> int:
         ), late_player_support_errors
 
         missing_live_support_status = status.replace(
-            "WISP_CAMERA_LIVE_SUPPORT=YES checked=player_block_below block=minecraft:obsidian\n", "", 1
+            "WISP_CAMERA_LIVE_SUPPORT=YES checked=player_block_below block=minecraft:barrier\n", "", 1
         )
         missing_live_support_errors = verify_wisp_zap_client.verify(
             log, missing_live_support_status, root
         )
         assert any(
-            "missing real-client status marker: WISP_CAMERA_LIVE_SUPPORT=YES checked=player_block_below block=minecraft:obsidian"
+            "missing real-client status marker: WISP_CAMERA_LIVE_SUPPORT=YES checked=player_block_below block=minecraft:barrier"
             in error for error in missing_live_support_errors
         ), missing_live_support_errors
 
@@ -2854,11 +2857,11 @@ def main() -> int:
             in error for error in missing_sightline_errors
         ), missing_sightline_errors
 
-        live_support_marker = "WISP_CAMERA_LIVE_SUPPORT=YES checked=player_block_below block=minecraft:obsidian"
+        live_support_marker = "WISP_CAMERA_LIVE_SUPPORT=YES checked=player_block_below block=minecraft:barrier"
         sightline_confirmation_marker = "WISP_SERVER_OR_CLIENT_MARKER_CONFIRMED=Successfully filled 81 block(s) line=999"
         sightline_result_marker = "WISP_SIGHTLINE_FILL_RESULT=YES changed=81 min=81 max=81"
         sightline_block_marker = "WISP_CAMERA_SIGHTLINE_BLOCK_CLEAR=YES block=11,148,9"
-        support_height_marker = "WISP_CAMERA_LIVE_SUPPORT_HEIGHT=YES blockBelow=obsidian blockTwoBelow=air"
+        support_height_marker = "WISP_CAMERA_LIVE_SUPPORT_HEIGHT=YES blockBelow=barrier blockTwoBelow=air"
         normal_sightline_order = "\n".join((
             player_support_prebuilt_marker,
             live_support_marker,
@@ -2898,8 +2901,8 @@ def main() -> int:
         assert any("sightline clear must replace all 81 blocks and match the server response" in error for error in partial_clear_errors), partial_clear_errors
 
         late_live_support_status = status.replace(
-            "WISP_CAMERA_LIVE_SUPPORT=YES checked=player_block_below block=minecraft:obsidian\n", "", 1
-        ) + "WISP_CAMERA_LIVE_SUPPORT=YES checked=player_block_below block=minecraft:obsidian\n"
+            "WISP_CAMERA_LIVE_SUPPORT=YES checked=player_block_below block=minecraft:barrier\n", "", 1
+        ) + "WISP_CAMERA_LIVE_SUPPORT=YES checked=player_block_below block=minecraft:barrier\n"
         late_live_support_errors = verify_wisp_zap_client.verify(
             log, late_live_support_status, root
         )

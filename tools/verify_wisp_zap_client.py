@@ -81,12 +81,12 @@ REQUIRED_STATUS = (
     "WISP_FIXTURE_TELEPORT=YES",
     "WISP_CAMERA_SUPPORT_PREBUILT=YES relativeTo=LIVE_WISP_XZ fixedY=144..147 block=minecraft:obsidian radius=1",
     "WISP_CAMERA_SUPPORT_PLATFORM=YES checked=live_wisp_fill blocks=36",
-    "WISP_CAMERA_PLAYER_SUPPORT_PREBUILT=YES relativeTo=LIVE_WISP_XZ_AND_Y offset=+1,-1,+2 block=minecraft:obsidian",
+    "WISP_CAMERA_PLAYER_SUPPORT_PREBUILT=YES relativeTo=LIVE_WISP_XZ_AND_Y offset=+1,-1,+2 block=minecraft:barrier",
     "WISP_SIGHTLINE_FILL_RESULT=YES",
     "WISP_CAMERA_SIGHTLINE_CLEAR=YES originalFloor=6,148,6..14,148,14",
     "WISP_CAMERA_SIGHTLINE_BLOCK_CLEAR=YES block=11,148,9",
-    "WISP_CAMERA_LIVE_SUPPORT_HEIGHT=YES blockBelow=obsidian blockTwoBelow=air",
-    "WISP_CAMERA_LIVE_SUPPORT=YES checked=player_block_below block=minecraft:obsidian",
+    "WISP_CAMERA_LIVE_SUPPORT_HEIGHT=YES blockBelow=barrier blockTwoBelow=air",
+    "WISP_CAMERA_LIVE_SUPPORT=YES checked=player_block_below block=minecraft:barrier",
     "WISP_CAMERA_STAGING_FREEZE=YES",
     "WISP_CAMERA_STAGING_RELEASE=YES",
     "WISP_SERVER_OR_CLIENT_MARKER_CONFIRMED=Set own game mode to Survival Mode line=",
@@ -1347,7 +1347,7 @@ def verify(log_text: str, status_text: str, screenshot_dir: Path) -> list[str]:
     ))
     sightline_clear_positions = [match.start() for match in sightline_clear_matches]
     sightline_block_clear_positions = [m.start() for m in re.finditer("WISP_CAMERA_SIGHTLINE_BLOCK_CLEAR=YES block=11,148,9", status_text)]
-    support_height_positions = [m.start() for m in re.finditer("WISP_CAMERA_LIVE_SUPPORT_HEIGHT=YES blockBelow=obsidian blockTwoBelow=air", status_text)]
+    support_height_positions = [m.start() for m in re.finditer("WISP_CAMERA_LIVE_SUPPORT_HEIGHT=YES blockBelow=barrier blockTwoBelow=air", status_text)]
     live_support_positions = [m.start() for m in re.finditer("WISP_CAMERA_LIVE_SUPPORT=YES", status_text)]
     staging_release_positions = [m.start() for m in re.finditer("WISP_CAMERA_STAGING_RELEASE=YES", status_text)]
     survival_confirmation_positions = [
