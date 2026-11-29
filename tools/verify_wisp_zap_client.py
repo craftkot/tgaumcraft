@@ -769,8 +769,10 @@ def extract_video_frames(status_file: Path, video_file: Path, screenshot_dir: Pa
             previous_index = -1
             window_bounds: list[tuple[int, int, int]] = []
             event_ends = observed_wall_ns[1:] + [expired_wall_ns]
-            for event_index, (source_id, created_at, age_tick, wisp_tick, observed_at) in enumerate(observed):
-                event_wall_ns = observed_wall_ns[event_index]
+            for event_index, (source_id, created_at, age_tick, wisp_tick, observed_at, observed_at_wall) in enumerate(observed):
+                event_wall_ns = int(observed_at_wall)
+                if event_wall_ns != observed_wall_ns[event_index]:
+                    raise RuntimeError(f"age={age_tick} wall-clock marker disagrees with parsed event timestamp")
                 event_end_wall_ns = event_ends[event_index]
                 if (
                     event_wall_ns < frame_times_ns[0]
@@ -1183,7 +1185,7 @@ def verify(log_text: str, status_text: str, screenshot_dir: Path) -> list[str]:
         status_text,
     )
     observed_frames = re.findall(
-        r"(?m)^WISP_ZAP_FRAME_OBSERVED=YES source=(\d+) createdAt=(\d+) ageTick=(\d+) wispTick=(\d+) observedAtMonotonicNs=(\d+)$",
+        r"(?m)^WISP_ZAP_FRAME_OBSERVED=YES source=(\d+) createdAt=(\d+) ageTick=(\d+) wispTick=(\d+) observedAtMonotonicNs=(\d+)(?: observedAtWallClockNs=(\d+))?$",
         status_text,
     )
     video_indices = re.findall(
