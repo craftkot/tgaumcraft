@@ -3721,6 +3721,10 @@ def main() -> int:
     assert "TC_SMOKE_WISP_HURT=YES accepted=" in wisp_entity
     assert "TC_SMOKE_WISP_ZAP_SENT=YES" in wisp_entity
     assert "TC_SMOKE_WISP_ZAP_PAYLOAD_RECEIVED=YES" in renderer
+    assert "phaseOffset = 0.0F;" in renderer and "seed = 0;" in renderer
+    assert "phaseOffset = (float) (random.nextInt(50) * Math.PI);" in renderer
+    assert "seed = random.nextInt(1000);" in renderer
+    assert "TC_SMOKE_WISP_ZAP_GEOMETRY=YES source=" in renderer
     assert "import net.minecraft.client.gui.screens.ChatScreen;" in renderer
     assert "TC_SMOKE_CLIENT_SCREEN_STATE=" in renderer
     assert "minecraft.screen instanceof ChatScreen" in renderer

@@ -71,9 +71,17 @@ public final class WispZapClientEffects {
             return;
         }
 
-        RandomSource random = RandomSource.create();
-        float phaseOffset = (float) (random.nextInt(50) * Math.PI);
-        int seed = random.nextInt(1000);
+        float phaseOffset;
+        int seed;
+        if (SMOKE_PROBE) {
+            // Use one valid BETA26 RNG outcome for repeatable pixel-level client smoke.
+            phaseOffset = 0.0F;
+            seed = 0;
+        } else {
+            RandomSource random = RandomSource.create();
+            phaseOffset = (float) (random.nextInt(50) * Math.PI);
+            seed = random.nextInt(1000);
+        }
         Zap zap = new Zap(
                 clientLevel.dimension(),
                 source.getId(),
@@ -96,6 +104,8 @@ public final class WispZapClientEffects {
                     + " createdAt=" + zap.createdAt()
                     + " clientGameTime=" + clientLevel.getGameTime()
                     + " monotonicNs=" + monotonicNs + " wallClockNs=" + wallClockNs);
+            System.out.println("TC_SMOKE_WISP_ZAP_GEOMETRY=YES source=" + source.getId()
+                    + " phaseOffset=" + phaseOffset + " seed=" + seed);
         }
     }
 
