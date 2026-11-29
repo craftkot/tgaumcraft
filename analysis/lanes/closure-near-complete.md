@@ -1,3 +1,19 @@
+## 2026-11-29 — M08: red nether brick full-cube support
+
+**Fresh state:** `main` HEAD `a4280834adc5a20b6951098af937d30ca4aeca56`; branch parent `52bd4a082b89cf3fd6a0ae6832d0534f3668307b`; PR [#4](https://github.com/craftkot/tgaumcraft/pull/4) remains OPEN / DRAFT / UNMERGED.
+
+**BETA26 parity:** the pinned [`BlockCrystal.java`](https://github.com/TheDarkTower314/Thaumcraft-6-Source-Code/blob/954022bb777b7546281fb36df8522f0ba6b43f81/src/main/java/thaumcraft/common/blocks/world/ore/BlockCrystal.java) uses the legacy `Material.ROCK` plus side-solid predicate. In 1.12.2 the block registry identity `red_nether_brick` maps to `BlockNetherBrick` (block id 215); the modern flattened identifier is `minecraft:red_nether_bricks`. The current tag accepted ordinary nether bricks but omitted the red variant, so the port rejected a full-cube ROCK-equivalent support.
+
+**Change:** added `minecraft:red_nether_bricks` to `crystal_supports`. Added a separate native NeoForge GameTest that checks all six sturdy faces through the existing support assertion helper, then verifies `canSurvive` and an actual world placement. Kept the existing 27-entry fixture and its exact runner marker unchanged; no CI workflow, runner, registry, Gradle, or production Java code was modified.
+
+**Path coordination:** checked the target paths against the active M04 (#8), M06 (#1), M07 (#5), M10 (#3/#7), M12 (#9), and research-plan (#62) PRs; no path overlap was found.
+
+**Code/test commit:** [`d29323cce7862fb084aeccb6e439b111442958b7`](https://github.com/craftkot/tgaumcraft/commit/d29323cce7862fb084aeccb6e439b111442958b7). The previous exact-SHA baseline `52bd4a0` had Aura/Crystal GameTests [#46295159378](https://github.com/craftkot/tgaumcraft/actions/runs/46295159378) and Full Port CI [#46295159309](https://github.com/craftkot/tgaumcraft/actions/runs/46295159309) SUCCESS. Those results do not validate this new commit; exact-SHA checks are pending.
+
+**Acceptance:** no audit points awarded. Fixed index remains **59/100**, M08 remains **5/9** until the new native GameTest and full build pass. Next: inspect the exact-SHA GameTest and Full Port CI, then continue the support-tag audit only for additional BETA26 ROCK + side-solid blocks proven by source and state behavior.
+
+---
+
 ## 2026-11-29 — M08: восстановлена BETA26 ROCK-опора на purpur stairs
 
 **Fresh state:** main HEAD `a4280834adc5a20b6951098af937d30ca4aeca56`; рабочая ветка `feature/closure-near-complete`; исходный HEAD `ae9791ae8faaf1986d182160280e1dcd379c3331`; PR [#4](https://github.com/craftkot/tgaumcraft/pull/4) OPEN / DRAFT / UNMERGED.
