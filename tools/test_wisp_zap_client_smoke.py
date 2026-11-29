@@ -474,9 +474,19 @@ def _test_attack_input_frame_correlation(generated: str) -> None:
     assert "WISP_ATTACK_INPUT_FRAME_MONOTONIC_NS=" not in status, status
     assert "WISP_ATTACK_INPUT_FRAME_HIT_DISTANCE=" not in status, status
 
-    duplicate_lines = base_lines[:-1] + [frame_line(7, 553, 518, "MISS"), attack_input]
-    rc, output, status = run_case(duplicate_lines)
-    assert rc != 0 and "WISP_ATTACK_INPUT_FRAME_MATCH_COUNT=2" in status, (output, status)
+    # Multiple AFTER_LEVEL render callbacks can share one game/player tick.
+    # The input must bind to the latest completed matching frame, not fail on
+    # a normal high-FPS render cadence.
+    multiple_render_frames = base_lines[:-1] + [
+        camera_line(8), frame_line(8, 553, 518, "MISS"), attack_input
+    ]
+    latest_attack = client_attack.replace("tick=7", "tick=8")
+    rc, output, status = run_case(
+        multiple_render_frames, client_attack_line=latest_attack
+    )
+    assert rc == 0, (output, status)
+    assert "CAPTURED_TICK=8 GAME_TIME=553 PLAYER_TICK=518" in output, output
+    assert "WISP_ATTACK_INPUT_FRAME_CANDIDATES=2 selectedTick=8 gameTime=553 playerTick=518" in status, status
 
     stale_only_lines = base_lines[:4] + [attack_input]
     rc, output, status = run_case(stale_only_lines)
