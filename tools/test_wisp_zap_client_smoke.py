@@ -1666,6 +1666,7 @@ def write_bolt_png(
     alpha: float = 1.0,
     source_center: tuple[int, int] | None = (512, 400),
     source_radius: int = 16,
+    source_ellipse_radii: tuple[int, int] | None = None,
 ) -> None:
     """Write a real-size synthetic viewport with a Wisp orb and optional bolt."""
     width, height = 1280, 800
@@ -1680,9 +1681,11 @@ def write_bolt_png(
 
     if source_center is not None:
         source_x, source_y = source_center
-        for y in range(source_y - source_radius, source_y + source_radius + 1):
-            for x in range(source_x - source_radius, source_x + source_radius + 1):
-                if (x - source_x) ** 2 + (y - source_y) ** 2 <= source_radius ** 2:
+        radius_x, radius_y = source_ellipse_radii or (source_radius, source_radius)
+        for y in range(source_y - radius_y, source_y + radius_y + 1):
+            for x in range(source_x - radius_x, source_x + radius_x + 1):
+                normalized = ((x - source_x) / radius_x) ** 2 + ((y - source_y) / radius_y) ** 2
+                if normalized <= 1.0:
                     put(x, y, orb)
 
     if line is not None:
@@ -1747,6 +1750,7 @@ def _test_fxbbolt_segment_detector() -> None:
         side_baseline = root / "side-baseline.png"
         side_age = root / "side-age.png"
         no_orb_baseline = root / "no-orb-baseline.png"
+        elongated_glow_only = root / "elongated-glow-only.png"
         age_two = root / "age-two.png"
         age_three = root / "age-three.png"
         blue = root / "blue-line.png"
@@ -1769,6 +1773,24 @@ def _test_fxbbolt_segment_detector() -> None:
         write_bolt_png(side_baseline, line=None, source_center=(700, 400))
         write_bolt_png(side_age, line=(700, 432, 512, 572), alpha=0.1, source_center=(700, 400))
         write_bolt_png(no_orb_baseline, line=None, source_center=None)
+        # A pulsing source billboard can leave a 61x19px delta component with
+        # enough PCA elongation to pass the old 40px cutoff despite no bolt.
+        write_bolt_png(
+            elongated_glow_only, line=None, source_center=(220, 560),
+            source_ellipse_radii=(30, 9),
+        )
+        elongated_glow_errors, elongated_glow_metrics = verify_wisp_zap_client.verify_bolt_segment(
+            elongated_glow_only, True, no_orb_baseline
+        )
+        assert elongated_glow_errors and elongated_glow_metrics is None, (
+            elongated_glow_errors, elongated_glow_metrics
+        )
+        expired_glow_errors, expired_glow_metrics = verify_wisp_zap_client.verify_bolt_segment(
+            elongated_glow_only, False, no_orb_baseline
+        )
+        assert not expired_glow_errors and expired_glow_metrics is None, (
+            expired_glow_errors, expired_glow_metrics
+        )
 
         # The real capture has a moving/pulsing Wisp billboard joined to the
         # FXBolt at its source endpoint. A same-camera baseline therefore leaves
@@ -1850,7 +1872,7 @@ def _test_fxbbolt_segment_detector() -> None:
                 age_frame, True, baseline
             )
             assert not errors, (age_frame.name, errors)
-            assert metrics is not None and metrics["length"] >= 40 and metrics["elongation"] >= 8
+            assert metrics is not None and metrics["length"] >= verify_wisp_zap_client.MIN_BOLT_PROJECTED_LENGTH and metrics["elongation"] >= 8
             assert abs(metrics["angle_degrees"]) <= 78, metrics
 
 
@@ -2631,7 +2653,7 @@ def main() -> int:
         "TC_SMOKE_WISP_FRAME_COMPLETE=YES id=17 tick=25 gameTime=522 playerTick=509 hitType=ENTITY targetId=17 targetType=thaumcraft:wisp blockPos=none",
         "TC_SMOKE_WISP_ZAP_FRAME=YES source=17 target=1 createdAt=520 gameTime=523 wispTick=26 ageTick=3 age=3.25 points=9 cameraType=THIRD_PERSON_BACK stage=AFTER_PARTICLES texture=thaumcraft:textures/misc/essentia.png blend=SRC_ALPHA_ONE depthWrite=OFF monotonicNs=1600000000",
         "TC_SMOKE_WISP_FRAME_COMPLETE=YES id=17 tick=26 gameTime=523 playerTick=510 hitType=ENTITY targetId=17 targetType=thaumcraft:wisp blockPos=none",
-        "TC_SMOKE_WISP_ZAP_EXPIRED=YES source=17 target=1 createdAt=520 gameTime=524 ageTicks=4",
+        "TC_SMOKE_WISP_ZAP_EXPIRED=YES source=17 target=1 createdAt=520 gameTime=524 ageTicks=4 monotonicNs=1650000000 wallClockNs=1000650000000",
     ))
     # Derive line cursors from the synthetic log so adding diagnostic markers
     # cannot silently make the otherwise-valid fixture stale.
@@ -2705,7 +2727,7 @@ def main() -> int:
         "WISP_ZAP_FRAME_OBSERVED=YES source=17 createdAt=520 ageTick=1 wispTick=24 observedAtMonotonicNs=1400000000",
         "WISP_ZAP_FRAME_OBSERVED=YES source=17 createdAt=520 ageTick=2 wispTick=25 observedAtMonotonicNs=1500000000",
         "WISP_ZAP_FRAME_OBSERVED=YES source=17 createdAt=520 ageTick=3 wispTick=26 observedAtMonotonicNs=1600000000",
-        "WISP_ZAP_EFFECT_EXPIRED=YES source=17 target=1 createdAt=520 monotonicNs=1650000000",
+        "WISP_ZAP_EFFECT_EXPIRED=YES source=17 target=1 createdAt=520 monotonicNs=1650000000 wallClockNs=1000650000000",
         "WISP_ZAP_VIDEO_STOPPED=YES",
         "WISP_ZAP_BASELINE_CAPTURE=THIRD_PERSON_BACK_SIDE_ON_BEFORE_PAYLOAD",
         "WISP_ZAP_BASELINE_FRAME_FROM_VIDEO=YES source=17 frameIndex=19 wallClockNs=1000316666667",
@@ -2802,8 +2824,8 @@ def main() -> int:
         baseline_path.write_bytes(valid_baseline)
 
         wrong_expiry_target_status = status.replace(
-            "WISP_ZAP_EFFECT_EXPIRED=YES source=17 target=1 createdAt=520 monotonicNs=1650000000",
-            "WISP_ZAP_EFFECT_EXPIRED=YES source=17 target=999 createdAt=520 monotonicNs=1650000000",
+            "WISP_ZAP_EFFECT_EXPIRED=YES source=17 target=1 createdAt=520 monotonicNs=1650000000 wallClockNs=1000650000000",
+            "WISP_ZAP_EFFECT_EXPIRED=YES source=17 target=999 createdAt=520 monotonicNs=1650000000 wallClockNs=1000650000000",
             1,
         )
         wrong_expiry_target_errors = verify_wisp_zap_client.verify(log, wrong_expiry_target_status, root)
@@ -2812,7 +2834,7 @@ def main() -> int:
         )
 
         missing_expiry_monotonic_status = status.replace(
-            "WISP_ZAP_EFFECT_EXPIRED=YES source=17 target=1 createdAt=520 monotonicNs=1650000000",
+            "WISP_ZAP_EFFECT_EXPIRED=YES source=17 target=1 createdAt=520 monotonicNs=1650000000 wallClockNs=1000650000000",
             "WISP_ZAP_EFFECT_EXPIRED=YES source=17 target=1 createdAt=520",
             1,
         )
@@ -2823,6 +2845,18 @@ def main() -> int:
             "no matching three-tick expiry evidence" in error
             for error in missing_expiry_monotonic_errors
         ), missing_expiry_monotonic_errors
+        mismatched_expiry_clock_status = status.replace(
+            "WISP_ZAP_EFFECT_EXPIRED=YES source=17 target=1 createdAt=520 monotonicNs=1650000000 wallClockNs=1000650000000",
+            "WISP_ZAP_EFFECT_EXPIRED=YES source=17 target=1 createdAt=520 monotonicNs=1650000000 wallClockNs=1000650000001",
+            1,
+        )
+        mismatched_expiry_clock_errors = verify_wisp_zap_client.verify(
+            log, mismatched_expiry_clock_status, root
+        )
+        assert any(
+            "client expiry timestamps do not match the Java expiry marker" in error
+            for error in mismatched_expiry_clock_errors
+        ), mismatched_expiry_clock_errors
 
         missing_capture_status = status.replace(
             "WISP_ZAP_BASELINE_CAPTURE=THIRD_PERSON_BACK_SIDE_ON_BEFORE_PAYLOAD\n", "", 1
@@ -3089,16 +3123,16 @@ def main() -> int:
         # A client may skip the first expiry tick while stalled. Cleanup may be
         # observed later, but no FXBolt frame may render at age >= 4.
         late_cleanup_log = log.replace(
-            "TC_SMOKE_WISP_ZAP_EXPIRED=YES source=17 target=1 createdAt=520 gameTime=524 ageTicks=4",
-            "TC_SMOKE_WISP_ZAP_EXPIRED=YES source=17 target=1 createdAt=520 gameTime=525 ageTicks=5",
+            "TC_SMOKE_WISP_ZAP_EXPIRED=YES source=17 target=1 createdAt=520 gameTime=524 ageTicks=4 monotonicNs=1650000000 wallClockNs=1000650000000",
+            "TC_SMOKE_WISP_ZAP_EXPIRED=YES source=17 target=1 createdAt=520 gameTime=525 ageTicks=5 monotonicNs=1650000000 wallClockNs=1000650000000",
             1,
         )
         late_cleanup_errors = verify_wisp_zap_client.verify(late_cleanup_log, status, root)
         assert late_cleanup_errors == [], late_cleanup_errors
 
         early_cleanup_log = log.replace(
-            "TC_SMOKE_WISP_ZAP_EXPIRED=YES source=17 target=1 createdAt=520 gameTime=524 ageTicks=4",
-            "TC_SMOKE_WISP_ZAP_EXPIRED=YES source=17 target=1 createdAt=520 gameTime=523 ageTicks=3",
+            "TC_SMOKE_WISP_ZAP_EXPIRED=YES source=17 target=1 createdAt=520 gameTime=524 ageTicks=4 monotonicNs=1650000000 wallClockNs=1000650000000",
+            "TC_SMOKE_WISP_ZAP_EXPIRED=YES source=17 target=1 createdAt=520 gameTime=523 ageTicks=3 monotonicNs=1650000000 wallClockNs=1000650000000",
             1,
         )
         early_cleanup_errors = verify_wisp_zap_client.verify(early_cleanup_log, status, root)
@@ -3158,6 +3192,61 @@ def main() -> int:
             "pre-aimed attack sample must be later than the first completed Wisp frame" in error
             for error in same_frame_errors
         ), same_frame_errors
+
+        # The first completed callback proves the spawned Wisp is visible and
+        # centered; it is not the melee click. The later same-ID InputEvent frame
+        # independently retains the <=3.01-block vanilla hit-point requirement.
+        first_spawn_sample_match = re.search(
+            r"(?m)^WISP_RENDER_FIRST_FRAME_CAMERA_SAMPLE=(TC_SMOKE_WISP_CAMERA=.*)$",
+            status,
+        )
+        first_spawn_telemetry_match = re.search(
+            r"(?m)^WISP_CAMERA_TELEMETRY=PASS id=17 tick=21 .*$",
+            status,
+        )
+        assert first_spawn_sample_match is not None and first_spawn_telemetry_match is not None
+        first_spawn_sample = first_spawn_sample_match.group(1)
+        first_spawn_sample_four = (
+            first_spawn_sample.replace("wispZ=11.5", "wispZ=14.5", 1)
+            .replace("wispEyeZ=11.5", "wispEyeZ=14.5", 1)
+            .replace("wispHitboxCenterZ=11.5", "wispHitboxCenterZ=14.5", 1)
+        )
+        first_spawn_log_four = log.replace(first_spawn_sample, first_spawn_sample_four, 1)
+        first_spawn_status_four = status.replace(first_spawn_sample, first_spawn_sample_four, 1)
+        first_spawn_telemetry_four = (
+            first_spawn_telemetry_match.group(0)
+            .replace("wispZ=11.5", "wispZ=14.5", 1)
+            .replace("distance=1.0440", "distance=4.0000", 1)
+        )
+        first_spawn_status_four = first_spawn_status_four.replace(
+            first_spawn_telemetry_match.group(0), first_spawn_telemetry_four, 1
+        )
+        assert verify_wisp_zap_client.verify(first_spawn_log_four, first_spawn_status_four, root) == [], (
+            "the initial spawn-visibility frame may be four blocks away when the actual InputEvent frame is in melee reach",
+            verify_wisp_zap_client.verify(first_spawn_log_four, first_spawn_status_four, root),
+        )
+
+        first_spawn_sample_seven = (
+            first_spawn_sample_four.replace("wispZ=14.5", "wispZ=17.5", 1)
+            .replace("wispEyeZ=14.5", "wispEyeZ=17.5", 1)
+            .replace("wispHitboxCenterZ=14.5", "wispHitboxCenterZ=17.5", 1)
+        )
+        first_spawn_log_seven = log.replace(first_spawn_sample, first_spawn_sample_seven, 1)
+        first_spawn_status_seven = status.replace(first_spawn_sample, first_spawn_sample_seven, 1)
+        first_spawn_telemetry_seven = (
+            first_spawn_telemetry_match.group(0)
+            .replace("wispZ=11.5", "wispZ=17.5", 1)
+            .replace("distance=1.0440", "distance=7.0000", 1)
+        )
+        first_spawn_status_seven = first_spawn_status_seven.replace(
+            first_spawn_telemetry_match.group(0), first_spawn_telemetry_seven, 1
+        )
+        too_far_spawn_errors = verify_wisp_zap_client.verify(
+            first_spawn_log_seven, first_spawn_status_seven, root
+        )
+        assert any("six-block staging-camera range" in error for error in too_far_spawn_errors), (
+            too_far_spawn_errors
+        )
         for age, frame_index, difference in ((1, 6, 18), (2, 12, 15), (3, 18, 12)):
             frame_marker = (
                 f"WISP_ZAP_VIDEO_FRAME_INDEX=YES source=17 createdAt=520 "

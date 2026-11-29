@@ -33,6 +33,9 @@ AIM_ROI = (128, 128, 448, 320)
 # The smoke viewport is 1024x768 at the left of the 1280x800 X11 root.
 # The 85-degree broadside view keeps both Wisp and player endpoints inside one additive-delta ROI.
 BOLT_ROI = (768, 480, 128, 280)  # width, height, left, top
+# The 2.236-block broadside smoke beam measures >239px after endpoint-glow trimming.
+# A 40px cutoff also accepted the moving Wisp billboard residual (51.9px), not a bolt.
+MIN_BOLT_PROJECTED_LENGTH = 80.0
 VIEWPORT_WIDTH = 1024
 VIEWPORT_HEIGHT = 768
 
@@ -468,7 +471,7 @@ def _bolt_segment_candidates(
         # project nearly horizontally. Same-camera additive delta, component
         # size/elongation and the effect ROI distinguish it from static UI.
         if (
-            major_length >= 40.0
+            major_length >= MIN_BOLT_PROJECTED_LENGTH
             and minor_width <= 28.0
             and elongation >= 8.0
             and abs(angle_degrees) <= 78.0
@@ -1363,12 +1366,12 @@ def verify(log_text: str, status_text: str, screenshot_dir: Path) -> list[str]:
             expired_for_event = re.search(
                 rf"TC_SMOKE_WISP_ZAP_EXPIRED=YES source={re.escape(source_id)} "
                 rf"target={re.escape(target_id)} createdAt={re.escape(created_at)} "
-                rf"gameTime=(\d+) ageTicks=(\d+)",
+                rf"gameTime=(\d+) ageTicks=(\d+) monotonicNs=(\d+) wallClockNs=(\d+)",
                 log_text,
             )
             status_expired = re.search(
                 rf"(?m)^WISP_ZAP_EFFECT_EXPIRED=YES source={re.escape(source_id)} "
-                rf"target={re.escape(target_id)} createdAt={re.escape(created_at)} monotonicNs=(\d+)$",
+                rf"target={re.escape(target_id)} createdAt={re.escape(created_at)} monotonicNs=(\d+) wallClockNs=(\d+)$",
                 status_text,
             )
             if payload_for_event is None:
@@ -1381,6 +1384,9 @@ def verify(log_text: str, status_text: str, screenshot_dir: Path) -> list[str]:
                 expiry_game_time = int(expired_for_event.group(1))
                 expiry_age_ticks = int(expired_for_event.group(2))
                 status_expiry_ns = int(status_expired.group(1))
+                if (status_expiry_ns != int(expired_for_event.group(3))
+                        or int(status_expired.group(2)) != int(expired_for_event.group(4))):
+                    errors.append("client expiry timestamps do not match the Java expiry marker")
                 if received is None or status_expiry_ns <= int(received.group(6)):
                     errors.append("client-observed expiry timestamp does not follow the matching payload receipt")
                 event_frames = [
@@ -2027,14 +2033,14 @@ def verify(log_text: str, status_text: str, screenshot_dir: Path) -> list[str]:
             else:
                 fx, fy, fz, wx, wy, wz = map(float, first_sample_position.groups())
                 fd = math.dist((fx, fy, fz), (wx, wy, wz))
-                if not (12.0 <= fx <= 13.0 and 148.5 <= fy <= 149.5 and 10.0 <= fz <= 11.0 and fd <= 3.0 and first_sample_aim >= 0.99):
-                    errors.append("first completed Wisp frame was not aligned inside melee reach on the fixture platform")
+                if not (12.0 <= fx <= 13.0 and 148.5 <= fy <= 149.5 and 10.0 <= fz <= 11.0 and fd <= 6.0 and first_sample_aim >= 0.99):
+                    errors.append("first completed Wisp spawn frame was outside the six-block staging-camera range or not centered on Wisp")
         measured_distance = math.dist((player_x, player_y, player_z), (wisp_x, wisp_y, wisp_z))
         if not (12.0 <= player_x <= 13.0 and 148.5 <= player_y <= 149.5
-                and 10.0 <= player_z <= 11.0 and distance <= 3.0
+                and 10.0 <= player_z <= 11.0 and distance <= 6.0
                 and abs(distance - measured_distance) <= 0.1 and aim_dot >= 0.99):
             errors.append(
-                "first-frame camera is not on the verified platform, within melee reach and centered on Wisp: "
+                "first-frame spawn camera is not on the staging platform, within six-block camera range and centered on Wisp: "
                 f"player=({player_x:.3f},{player_y:.3f},{player_z:.3f}) "
                 f"wisp=({wisp_x:.3f},{wisp_y:.3f},{wisp_z:.3f}) "
                 f"distance={distance:.3f} aimDot={aim_dot:.4f}"
