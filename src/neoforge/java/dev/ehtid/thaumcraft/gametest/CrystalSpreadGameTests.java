@@ -869,4 +869,50 @@ public final class CrystalSpreadGameTests {
         helper.succeed();
     }
 
+
+    @SuppressWarnings("deprecation")
+    @PrefixGameTestTemplate(false)
+    @GameTest(
+            template = "crystal_spread_empty",
+            templateNamespace = ThaumcraftPort.MOD_ID,
+            timeoutTicks = 40
+    )
+    public static void endPortalFrameSupportsCrystalsOnlyFromItsUnderside(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        CrystalClusterBlock crystal = ThaumcraftBlocks.CRYSTAL_AER.get();
+        BlockState crystalState = crystal.defaultBlockState()
+                .setValue(CrystalClusterBlock.SIZE, 0)
+                .setValue(CrystalClusterBlock.GENERATION, 3);
+        BlockState support = Blocks.END_PORTAL_FRAME.defaultBlockState();
+        BlockPos crystalPos = helper.absolutePos(new BlockPos(8, TEST_Y, 8));
+
+        // In BETA26 the end-portal frame is Material.ROCK, but only its DOWN
+        // face is BlockFaceShape.SOLID. A crystal below it must attach; the
+        // other five orientations must remain unsupported.
+        assertCrystalSupport(level, crystalPos, crystalState, support,
+                Direction.UP, "end portal frame underside");
+
+        int rejectedFaces = 0;
+        for (Direction direction : Direction.values()) {
+            if (direction == Direction.UP) {
+                continue;
+            }
+            BlockPos supportPos = crystalPos.relative(direction);
+            level.setBlock(supportPos, support, 3);
+            boolean sturdy = support.isFaceSturdy(level, supportPos, direction.getOpposite());
+            boolean accepted = CrystalClusterBlock.hasCrystalSupport(level, crystalPos, direction);
+            level.removeBlock(supportPos, false);
+            if (sturdy || accepted) {
+                throw new AssertionError("End portal frame must expose only its underside: direction="
+                        + direction + " sturdy=" + sturdy + " accepted=" + accepted);
+            }
+            rejectedFaces++;
+        }
+
+        System.out.println("TC_GAMETEST_CRYSTAL_END_PORTAL_FRAME_UNDERSIDE_SUPPORT=PASS"
+                + " solidFace=DOWN attachedDirection=UP rejectedFaces=" + rejectedFaces);
+        helper.succeed();
+    }
+
+
 }
