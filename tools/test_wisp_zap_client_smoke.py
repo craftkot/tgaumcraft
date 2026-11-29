@@ -1406,14 +1406,15 @@ def _test_video_frame_extraction(generated: str) -> None:
                 "ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y",
                 "-framerate", "60", "-i", str(frame_dir / "frame-%03d.png"),
                 "-frames:v", "60", "-an", "-c:v", "libx264", "-preset", "ultrafast",
-                "-crf", "0", "-pix_fmt", "yuv444p", str(video),
+                "-crf", "0", "-pix_fmt", "yuv444p", "-output_ts_offset", "1000", str(video),
             ],
             check=True,
             capture_output=True,
         )
         status_file = root / "status.txt"
         status_file.write_text("\n".join((
-            "WISP_ZAP_VIDEO_STARTED=YES firstFrameMonotonicNs=1000000000 progressFrameCount=9 progressOutTimeUs=150000 progressObservedMonotonicNs=1150000000 frameRate=60",
+            "WISP_ZAP_VIDEO_STARTED=YES wallClockOffsetNs=999000000000 progressFrameCount=9 frameRate=60",
+            "WISP_ZAP_VIDEO_CLOCK_END_OFFSET_NS=999000000000",
             "WISP_CAMERA_SIDE_VIEW=YES id=17 monotonicNs=1050000000",
             "WISP_CAMERA_SIDE_VIEW_RENDERED=YES id=17 beamYaw=0.0 beamPitch=0.0 yaw=85.0 pitch=0.0 cameraType=THIRD_PERSON_BACK cameraDistance=4.0 monotonicNs=1100000000",
             "WISP_ZAP_PAYLOAD_RECEIVED=YES source=17 target=1 createdAt=100 monotonicNs=1250000000",
@@ -1447,7 +1448,7 @@ def _test_video_frame_extraction(generated: str) -> None:
         )
         extracted = status_file.read_text(encoding="utf-8")
         baseline_match = re.search(
-            r"(?m)^WISP_ZAP_BASELINE_FRAME_FROM_VIDEO=YES source=17 frameIndex=(\d+) monotonicNs=(\d+)$",
+            r"(?m)^WISP_ZAP_BASELINE_FRAME_FROM_VIDEO=YES source=17 frameIndex=(\d+) wallClockNs=(\d+)$",
             extracted,
         )
         age_one_match = re.search(
@@ -1470,7 +1471,9 @@ def _test_video_frame_extraction(generated: str) -> None:
             frame_indices,
         )
         rendered_view = re.search(r"(?m)^WISP_CAMERA_SIDE_VIEW_RENDERED=YES id=17 .* monotonicNs=(\d+)$", status_file.read_text(encoding="utf-8"))
-        assert rendered_view is not None and int(baseline_match.group(2)) > int(rendered_view.group(1)), extracted
+        wall_offset = re.search(r"(?m)^WISP_ZAP_VIDEO_STARTED=YES wallClockOffsetNs=(-?\d+)", status_file.read_text(encoding="utf-8"))
+        assert rendered_view is not None and wall_offset is not None
+        assert int(baseline_match.group(2)) > int(rendered_view.group(1)) + int(wall_offset.group(1)), extracted
         assert extracted.count("WISP_ZAP_FRAME_CAPTURE=YES") == 3, extracted
         assert extracted.count("WISP_ZAP_VIDEO_FRAME_INDEX=YES") == 3, extracted
         assert [f"ageTick={age} " in extracted for age in (1, 2, 3)] == [True, True, True], extracted
@@ -2001,15 +2004,17 @@ def _test_wisp_fixture_floor_fill(generated: str) -> None:
     run_case("Successfully filled 81 block(s)", "WISP_FIXTURE_PLATFORM_FILL=YES", True)
 
 
-def _test_video_capture_uses_ffmpeg_progress_timestamp() -> None:
-    fixture = "#!/usr/bin/env bash\nprintf 'guiScale:2\\n' > run/options.txt\nif grep -q ready; then\n  send_chat() {\n    true\n  }\n  # The initial world is already creative + peaceful, as established"
+def _test_video_capture_uses_wallclock_pts() -> None:
+    fixture = "#!/usr/bin/env bash\nprintf 'guiScale:2\n' > run/options.txt\nif grep -q ready; then\n  send_chat() {\n    true\n  }\n  # The initial world is already creative + peaceful, as established"
     with patch.object(Path, "read_text", return_value=fixture):
         generated = client_wisp_zap_smoke.render()
+    assert "-use_wallclock_as_timestamps 1 -copyts" in generated
+    assert "wallClockOffsetNs=" in generated
+    assert "WISP_ZAP_VIDEO_CLOCK_END_OFFSET_NS=" in generated
+    assert "time.time_ns()" in generated and "time.monotonic_ns()" in generated
     assert "progressFrameCount=" in generated
-    assert "progressOutTimeUs=" in generated
-    assert "progressObservedMonotonicNs=" in generated
-    assert "out_time_us" in generated and "progress=(?:continue|end)" in generated
-    assert "firstFrameMonotonicNs=" in generated
+    assert "frame=(\\d+)" in generated and "progress=(?:continue|end)" in generated
+    assert "firstFrameMonotonicNs=" not in generated
     heredoc_start = "progress_sample=\"$(python - \"$progress\" <<'PY'\n"
     start = generated.index(heredoc_start) + len(heredoc_start)
     end = generated.index("\nPY\n    )", start)
@@ -2029,28 +2034,23 @@ def _test_video_capture_uses_ffmpeg_progress_timestamp() -> None:
             check=False,
         )
         assert result.returncode == 0, result.stderr
-        frame_count, out_time_us, observed_ns = map(int, result.stdout.split())
-        assert (frame_count, out_time_us) == (9, 150000)
-        assert observed_ns > 0
-        assert verify_wisp_zap_client.video_first_frame_monotonic_ns(
-            observed_ns, frame_count, out_time_us, 60
-        ) > 0
-    assert verify_wisp_zap_client.video_first_frame_monotonic_ns(
-        1_150_000_000, 9, 150_000, 60
-    ) == 1_000_000_000
-    assert verify_wisp_zap_client.video_first_frame_monotonic_ns(
-        1_133_333_333, 9, 133_333, 60
-    ) == 1_000_000_333
-    try:
-        verify_wisp_zap_client.video_first_frame_monotonic_ns(
-            1_150_000_000, 9, 50_000, 60
-        )
-    except ValueError:
-        pass
-    else:
-        raise AssertionError("inconsistent FFmpeg frame/out_time progress must fail closed")
+        assert result.stdout.strip() == "9", result.stdout
+    valid = (
+        "WISP_ZAP_VIDEO_STARTED=YES wallClockOffsetNs=999000000000 progressFrameCount=9 frameRate=60\n"
+        "WISP_ZAP_VIDEO_CLOCK_END_OFFSET_NS=999000000000\n"
+    )
+    assert verify_wisp_zap_client._video_clock_fields(valid) == ((999_000_000_000, 60), None)
+    drifted = valid.replace("999000000000\n", "1000000000000\n", 1)
+    assert verify_wisp_zap_client._video_clock_fields(drifted)[1].startswith(
+        "system wall-clock offset changed"
+    )
+    assert verify_wisp_zap_client._video_clock_fields(valid.splitlines()[0])[1] == (
+        "missing end-of-capture wall-clock offset sample"
+    )
+
+
 def main() -> int:
-    _test_video_capture_uses_ffmpeg_progress_timestamp()
+    _test_video_capture_uses_wallclock_pts()
     _test_bash_function_body_extraction()
     _test_fxbbolt_segment_detector()
     render_source = Path("src/neoforge/java/dev/ehtid/thaumcraft/client/WispZapClientEffects.java").read_text(encoding="utf-8")
@@ -2137,7 +2137,7 @@ def main() -> int:
         "WISP_CAMERA_KNOCKBACK_RESISTANCE=100_PERCENT_HORIZONTAL",
         "WISP_ZAP_PAYLOAD_RECEIVED=YES source=",
         "TC_SMOKE_WISP_ZAP_PAYLOAD_RECEIVED=YES source=",
-        "firstFrameMonotonicNs=",
+        "wallClockOffsetNs=",
         "observedAtMonotonicNs=",
         "TC_SMOKE_WISP_ZAP_PAYLOAD_RECEIVED=YES",
         "WISP_ZAP_CAMERA_PERSPECTIVE_RESTORED=FIRST_PERSON",
@@ -2592,7 +2592,8 @@ def main() -> int:
         "WISP_ZAP_AIM=PREAIMED_SPAWN",
         "WISP_ZAP_TEST_TIME=MIDNIGHT",
         "WISP_ZAP_BASELINE_CAPTURE=BEFORE_WISP_SPAWN",
-        "WISP_ZAP_VIDEO_STARTED=YES firstFrameMonotonicNs=800000000 progressFrameCount=9 progressOutTimeUs=150000 progressObservedMonotonicNs=950000000 frameRate=60",
+        "WISP_ZAP_VIDEO_STARTED=YES wallClockOffsetNs=999000000000 progressFrameCount=9 frameRate=60",
+        "WISP_ZAP_VIDEO_CLOCK_END_OFFSET_NS=999000000000",
         f"WISP_RENDER_PREATTACK_TRACKING=YES id=17 tick=20 line={pre_attack_track_line}",
         "WISP_RENDER_FRAME_COMPLETE=YES id=17 tick=21",
         "WISP_RENDER_FIRST_FRAME_ID=17",
@@ -2637,7 +2638,7 @@ def main() -> int:
         "WISP_ZAP_EFFECT_EXPIRED=YES source=17 target=1 createdAt=520 monotonicNs=1650000000",
         "WISP_ZAP_VIDEO_STOPPED=YES",
         "WISP_ZAP_BASELINE_CAPTURE=THIRD_PERSON_BACK_SIDE_ON_BEFORE_PAYLOAD",
-        "WISP_ZAP_BASELINE_FRAME_FROM_VIDEO=YES source=17 frameIndex=19 monotonicNs=1116666667",
+        "WISP_ZAP_BASELINE_FRAME_FROM_VIDEO=YES source=17 frameIndex=19 wallClockNs=1000316666667",
         "WISP_ZAP_FRAME_CAPTURE=YES source=17 createdAt=520 ageTick=1 wispTick=24",
         "WISP_ZAP_FRAME_CAPTURE=YES source=17 createdAt=520 ageTick=2 wispTick=25",
         "WISP_ZAP_FRAME_CAPTURE=YES source=17 createdAt=520 ageTick=3 wispTick=26",
