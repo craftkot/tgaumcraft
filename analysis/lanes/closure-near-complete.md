@@ -2599,3 +2599,34 @@ This refinement supersedes the earlier temporary 10% mean-threshold note; no pro
 - Exact-SHA filter regression and Full Port CI for the new commit are pending; no PASS is claimed until their logs are inspected.
 - Fixed rubric remains 59/100 (M16 4/6, M08 5/9). No points are awarded: one original item sprite is restored, but the M16 category still has many unported resources/renderers/FX and M08 remains incomplete.
 - Next: after exact-SHA tests pass, inspect the original ItemPrimordialPearl NBT type/property behavior and restore its three BETA26 model variants. The current model falls back to the vanilla ender pearl, while BETA26 has type 0/1/2 overrides; inspect registry/PR path conflicts before any item-registration change.
+
+## 2026-11-29 — M16 Wisp FXBolt smoke: capture-window alignment
+
+### Fresh repository and ownership check
+- Fresh `main` HEAD: `a4280834adc5a20b6951098af937d30ca4aeca56`.
+- Working branch before this journal update: `feature/closure-near-complete` at `46dd8cb6a087571dbd51e4530659fcc07ca7a7c9`.
+- PR #4 remains **open / draft / unmerged**. The branch is 2,300 commits ahead of main, 0 behind, with 393 changed files; it is not safe to merge as one unit. No merge or force-push.
+- Fresh scan of all 28 other open PRs (#1–#3, #5–#20, #22, #48, #56–#62) found no path overlap with the two smoke files or this lane journal.
+- Re-read main `AGENTS.md`, `ROADMAP_RU.md`, `analysis/PARALLEL_WORKFLOW_RU.md` and `analysis/PROGRESS_AUDIT_2026_10_16.md`. No shared Gradle, CI workflow, registry or global localization files were changed.
+
+### Defect and correction
+- On prior SHA `35dbe2cef9c2255da29e9c5351371257f1cad8da`, real-client Wisp smoke #46281020787 reached a real Survival hit, accepted damage, zap payload, age 1/2/3 observations and expiry, but failed the final pixel-fade ratio. Artifact #15317634931 showed that the verifier chose stale leading video frames for adjacent ages.
+- BETA26 `FXBolt.java` uses `clamp(1 - particleAge / 3, 0.1, 1)`; the current geometry function already returns the corresponding age-1/2/3 values 2/3, 1/3 and 0.1. No production renderer change was justified.
+- Re-analysis of the same captured video using the last pixel-confirmed frame in each non-overlapping age interval selected frames 1335/1338/1340 with integrated signals 1846.36/911.57/264.13 (successive ratios 2.025 and 3.451). This isolated the defect to frame selection in the verifier, not the game renderer.
+- Commit `46dd8cb6a087571dbd51e4530659fcc07ca7a7c9` changes only:
+  - `tools/verify_wisp_zap_client.py` — choose the latest pixel-confirmed frame inside each bounded age window, avoiding stale leading swapchain frames.
+  - `tools/test_wisp_zap_client_smoke.py` — model leading stale frames in the synthetic 60-fps capture and assert selected indices {1:29, 2:35, 3:38}.
+- This is a test-infrastructure correction. No Java production code, resources, registries, Gradle or workflow files changed.
+
+### Exact-SHA validation on 46dd8cb
+- Full Port CI #46283306960: **SUCCESS**. Core parity: 10,054 assertions; NeoForge build: `BUILD SUCCESSFUL in 49s`; dedicated server reached `Done (5.960s)`.
+- Wisp geometry regression #46283307006: **SUCCESS**, 37 geometry assertions and 24 atlas/UV assertions.
+- Real Wisp client push run #46283301008: **SUCCESS**. Offline smoke contract and generated Bash syntax passed; real Minecraft Survival left-click hit Wisp entity 106 at distance 2.2361, accepted damage, sent payload source 106 → target 3, observed ages 1/2/3 and expiry. Pixel components were found at all three ages; `WISP_FXBOLT_VISUAL_ACCEPTANCE=PASS`; after expiry zero bolt components remained. Actual screenshots and diagnostics uploaded as artifact #15318784397.
+- Aura/Crystal GameTests #46283306954: **SUCCESS**, all 32 required tests passed in both phases. Logs confirm Rift spawn and Flux debit 1000 → 945.23, ticking-player roles spawn/blocker, and stability decay. This validates the fixture and tested scenarios, not full M08 parity.
+- Primordial Pearl model variants #46283306978: **SUCCESS**. Three variants, 16×256 animation strips, actual client hotbar checks and pixel-difference checks passed.
+- Additional exact-SHA M16 checks completed successfully: label art/tint #46283307000, Thaumometer scan sound #46283306842, Curio learn sound #46283307013, readable GUI text #46283306984, two-client Salis routing #46283306928, crystal placement sound #46283306952, tube particle texture #46283307078.
+- The duplicate PR-triggered Wisp client run #46283306951 and several other M16 client smokes were still running at this journal update (jar liquid/audio, Salis dust/Nitor, crystal outline/break, Flux Rift ambience, pedestal rotation, Workbench RU/EN, Thaumonomicon page sound). Push-triggered Wisp run #46283301008 is the completed passing evidence.
+
+### Audit and next action
+- Fixed audit remains **59/100**. M16 graphics/sounds/localization remains **4/6**; M08 aura/crystals/world remains **5/9**. No points awarded and neither category is closed.
+- Next: collect the remaining exact-SHA M16 client-smoke results, then select one small production-level M16 gap from the current BETA26 asset/behavior inventory. Do not duplicate the M07 research lane. If a client smoke fails, inspect its artifact before changing production code.
