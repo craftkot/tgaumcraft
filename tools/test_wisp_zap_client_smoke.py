@@ -1484,6 +1484,14 @@ def _test_video_frame_extraction(generated: str) -> None:
             "the next capture frame may already belong to the following age/expiry boundary",
             frame_indices,
         )
+        windows = {
+            int(age): (int(first), int(end))
+            for age, first, end in re.findall(
+                r"(?m)^WISP_ZAP_VIDEO_AGE_WINDOW=YES source=17 createdAt=100 ageTick=(1|2|3) firstFrame=(\\d+) endExclusive=(\\d+)$",
+                extracted,
+            )
+        }
+        assert windows == {1: (24, 30), 2: (30, 36), 3: (36, 39)}, windows
         rendered_view = re.search(r"(?m)^WISP_CAMERA_SIDE_VIEW_RENDERED=YES id=17 .* monotonicNs=(\d+)$", status_file.read_text(encoding="utf-8"))
         wall_offset = re.search(r"(?m)^WISP_ZAP_VIDEO_STARTED=YES wallClockOffsetNs=(-?\d+)", status_file.read_text(encoding="utf-8"))
         assert rendered_view is not None and wall_offset is not None
