@@ -569,20 +569,20 @@ def extract_video_frames(status_file: Path, video_file: Path, screenshot_dir: Pa
     )
     side_view_rendered = _first(
         r"(?m)^WISP_CAMERA_SIDE_VIEW_RENDERED=YES id=(\d+) beamYaw=([-0-9.]+) beamPitch=([-0-9.]+) "
-        r"yaw=([-0-9.]+) pitch=([-0-9.]+) cameraType=THIRD_PERSON_BACK cameraDistance=([0-9.]+) monotonicNs=(\d+)$",
+        r"yaw=([-0-9.]+) pitch=([-0-9.]+) cameraType=THIRD_PERSON_BACK cameraDistance=([0-9.]+) monotonicNs=(\d+) wallClockNs=(\d+)$",
         status_text,
     )
     payload = _first(
-        r"(?m)^WISP_ZAP_PAYLOAD_RECEIVED=YES source=(\d+) target=(\d+) createdAt=(\d+) monotonicNs=(\d+)$",
+        r"(?m)^WISP_ZAP_PAYLOAD_RECEIVED=YES source=(\d+) target=(\d+) createdAt=(\d+) monotonicNs=(\d+) wallClockNs=(\d+)$",
         status_text,
     )
     observed = re.findall(
         r"(?m)^WISP_ZAP_FRAME_OBSERVED=YES source=(\d+) createdAt=(\d+) ageTick=(\d+) "
-        r"wispTick=(\d+) observedAtMonotonicNs=(\d+)$",
+        r"wispTick=(\d+) observedAtMonotonicNs=(\d+) observedAtWallClockNs=(\d+)$",
         status_text,
     )
     expired = _first(
-        r"(?m)^WISP_ZAP_EFFECT_EXPIRED=YES source=(\d+) target=(\d+) createdAt=(\d+) monotonicNs=(\d+)$",
+        r"(?m)^WISP_ZAP_EFFECT_EXPIRED=YES source=(\d+) target=(\d+) createdAt=(\d+) monotonicNs=(\d+) wallClockNs=(\d+)$",
         status_text,
     )
     if started_error is not None:
@@ -590,15 +590,15 @@ def extract_video_frames(status_file: Path, video_file: Path, screenshot_dir: Pa
     if "WISP_ZAP_VIDEO_STOPPED=YES" not in status_text:
         errors.append("continuous Wisp video was not stopped cleanly before extraction")
     if len(observed) != 3:
-        errors.append(f"expected three timestamped Wisp render observations, got {len(observed)}")
+        errors.append(f"expected three wall-clock timestamped Wisp render observations, got {len(observed)}")
     if side_view is None:
         errors.append("missing attack-event side-view monotonic timestamp")
     if side_view_rendered is None:
-        errors.append("missing AFTER_ENTITIES third-person side-view confirmation")
+        errors.append("missing AFTER_ENTITIES third-person side-view confirmation with wall-clock timestamp")
     if payload is None:
-        errors.append("missing client zap-payload monotonic timestamp")
+        errors.append("missing client zap-payload monotonic/wall-clock timestamps")
     if expired is None:
-        errors.append("missing monotonic Wisp expiry timestamp")
+        errors.append("missing wall-clock Wisp expiry timestamp")
     if started is None or side_view is None or side_view_rendered is None or payload is None or expired is None or len(observed) != 3 or errors:
         return errors
 
@@ -606,14 +606,25 @@ def extract_video_frames(status_file: Path, video_file: Path, screenshot_dir: Pa
         errors.append("side-view camera and zap payload belong to different Wisp source IDs")
     side_view_ns = int(side_view.group(2))
     side_view_rendered_ns = int(side_view_rendered.group(7))
+    side_view_rendered_wall_ns = int(side_view_rendered.group(8))
     payload_ns = int(payload.group(4))
+    payload_wall_ns = int(payload.group(5))
+    observed_ns = [int(frame[4]) for frame in observed]
+    observed_wall_ns = [int(frame[5]) for frame in observed]
     expired_ns = int(expired.group(4))
+    expired_wall_ns = int(expired.group(5))
     if expired.group(1) != payload.group(1) or expired.group(2) != payload.group(2) or expired.group(3) != payload.group(3):
         errors.append("Wisp expiry timestamp belongs to a different source/target/createdAt event")
     if side_view_ns >= side_view_rendered_ns:
         errors.append("AFTER_ENTITIES side-view confirmation did not follow the AttackEntityEvent camera switch")
     if side_view_rendered_ns >= payload_ns:
         errors.append("third-person side-view frame was not confirmed before zap payload receipt")
+    monotonic_events = [side_view_ns, side_view_rendered_ns, payload_ns, *observed_ns, expired_ns]
+    if any(right <= left for left, right in zip(monotonic_events, monotonic_events[1:])):
+        errors.append("Java monotonic Wisp smoke timestamps are not strictly increasing within one JVM")
+    wall_clock_events = [side_view_rendered_wall_ns, payload_wall_ns, *observed_wall_ns, expired_wall_ns]
+    if any(right <= left for left, right in zip(wall_clock_events, wall_clock_events[1:])):
+        errors.append("cross-process wall-clock Wisp smoke timestamps are not strictly increasing")
     beam_yaw, beam_pitch, rendered_yaw, rendered_pitch, camera_distance = map(float, side_view_rendered.groups()[1:6])
     yaw_delta = (rendered_yaw - beam_yaw + 180.0) % 360.0 - 180.0
     expected_pitch = expected_side_view_pitch(beam_pitch)
@@ -709,10 +720,10 @@ def extract_video_frames(status_file: Path, video_file: Path, screenshot_dir: Pa
         if requested_rate != 60:
             raise RuntimeError(f"unexpected requested capture rate: {requested_rate}")
 
-        side_view_rendered_wall_ns = int(side_view_rendered.group(7)) + wall_clock_offset_ns
-        payload_wall_ns = int(payload.group(4)) + wall_clock_offset_ns
-        observed_wall_ns = [int(frame[4]) + wall_clock_offset_ns for frame in observed]
-        expired_wall_ns = int(expired.group(4)) + wall_clock_offset_ns
+        side_view_rendered_wall_ns = int(side_view_rendered.group(8))
+        payload_wall_ns = int(payload.group(5))
+        observed_wall_ns = [int(frame[5]) for frame in observed]
+        expired_wall_ns = int(expired.group(5))
         if frame_times_ns[0] > side_view_rendered_wall_ns:
             raise RuntimeError("render-stage side-view timestamp predates the first recorded video frame")
         if frame_times_ns[-1] + frame_period_ns < expired_wall_ns:
@@ -834,6 +845,7 @@ def extract_video_frames(status_file: Path, video_file: Path, screenshot_dir: Pa
                 raise RuntimeError(f"selected video frame indices are not distinct/increasing: {frame_indices}")
             capture_markers: list[str] = [
                 f"WISP_ZAP_VIDEO_FIRST_FRAME_MONOTONIC_NS={first_frame_monotonic_ns}",
+                f"WISP_ZAP_VIDEO_FIRST_FRAME_WALL_CLOCK_NS={frame_times_ns[0]}",
                 "WISP_ZAP_BASELINE_CAPTURE=THIRD_PERSON_BACK_SIDE_ON_BEFORE_PAYLOAD",
                 f"WISP_ZAP_BASELINE_FRAME_FROM_VIDEO=YES source={payload.group(1)} "
                 f"frameIndex={baseline_index} wallClockNs={baseline_wall_clock_ns}",
