@@ -16,6 +16,8 @@ import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.ShulkerBoxBlock;
+import net.minecraft.world.level.block.entity.ShulkerBoxBlockEntity;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.sounds.SoundEvent;
 import dev.ehtid.thaumcraft.registry.ThaumcraftSounds;
@@ -111,16 +113,36 @@ public final class CrystalClusterBlock extends Block {
                     side.getX() >> 4, side.getZ() >> 4);
             if (chunk == null) return false;
             BlockState support=chunk.getBlockState(side);
-            return support.is(CRYSTAL_SUPPORTS)
-                    && support.isFaceSturdy(chunk,side,d.getOpposite());
+            return hasCrystalSupportFace(chunk, side, d.getOpposite(), support);
         }
         // Client outline queries stay on the render thread. A world-backed
         // client getter must still avoid requesting an absent neighbouring chunk;
         // chunk-only render getters are already local to their own view.
         if (level instanceof LevelReader reader && !reader.hasChunkAt(side)) return false;
         BlockState support=level.getBlockState(side);
-        return support.is(CRYSTAL_SUPPORTS)
-                && support.isFaceSturdy(level,side,d.getOpposite());
+        return hasCrystalSupportFace(level, side, d.getOpposite(), support);
+    }
+
+    /**
+     * BETA26 BlockShulkerBox#getBlockFaceShape reads the live tile animation:
+     * CLOSED supports every face, OPENING/CLOSING support none, and OPENED
+     * supports only the two faces parallel to FACING. Modern isFaceSturdy is
+     * based on BlockState and cannot observe that block-entity animation.
+     */
+    private static boolean hasCrystalSupportFace(
+            BlockGetter level, BlockPos supportPos, Direction supportFace, BlockState support) {
+        if (!support.is(CRYSTAL_SUPPORTS)) return false;
+        if (support.getBlock() instanceof ShulkerBoxBlock) {
+            if (!(level.getBlockEntity(supportPos) instanceof ShulkerBoxBlockEntity shulker)) {
+                return false;
+            }
+            ShulkerBoxBlockEntity.AnimationStatus animation = shulker.getAnimationStatus();
+            if (animation == ShulkerBoxBlockEntity.AnimationStatus.CLOSED) return true;
+            if (animation != ShulkerBoxBlockEntity.AnimationStatus.OPENED) return false;
+            Direction facing = support.getValue(ShulkerBoxBlock.FACING);
+            return supportFace == facing || supportFace == facing.getOpposite();
+        }
+        return support.isFaceSturdy(level, supportPos, supportFace);
     }
 
     private static boolean touchesStone(LevelReader level,BlockPos pos) {
