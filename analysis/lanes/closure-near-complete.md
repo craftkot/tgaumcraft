@@ -2452,3 +2452,15 @@ This refinement supersedes the earlier temporary 10% mean-threshold note; no pro
 - Исправлено: expiry verifier теперь парсит оба timestamp и сверяет status с Java marker; spawn camera разрешён в пределах 6 блоков, но фактический same-ID click и hit point <=3.01 не ослаблены; minimum projected FXBolt component поднят до 80 px. Добавлена синтетическая 61x19px source-only ellipse regression, которая должна быть отвергнута как луч.
 - Изменены только \`tools/verify_wisp_zap_client.py\`, \`tools/test_wisp_zap_client_smoke.py\` и этот журнал. Производственный Java, Wisp AI, damage, payload, renderer и BETA26 particle lifetime не менялись.
 - Новые изменения пока не имеют CI результата. После коммита обязательно дождаться точного SHA Wisp real-client, Wisp geometry и Full Port CI; если verifier проходит, проверить все три реальные возрастные PNG и чистый after-expiry кадр. Ни M16, ни M08 не закрывать только по этому исправлению.
+
+
+## 2026-11-29 — восстановлен BETA26 20-tick gate для Flux Rift trigger
+
+- Fresh main HEAD: `a4280834adc5a20b6951098af937d30ca4aeca56`; branch HEAD до изменения: `88c05a623d1177f0aac5247a0a9231d661282cc4`. PR #4 остаётся OPEN / DRAFT / UNMERGED.
+- Сверка с pinned BETA26 `954022bb777b7546281fb36df8522f0ba6b43f81`: `ServerEvents.tick` создаёт счётчик `serverTicks[dimension]` со стартом 0, проверяет `ticks % 20 == 0` перед чтением/удалением `AuraHandler.riftTrigger`, затем увеличивает счётчик. Это отдельный per-dimension cadence, не cadence AuraThread.
+- В текущем NeoForge-коде `FluxRiftSpawnEvents.onLevelTick` забирал pending trigger на каждом `LevelTickEvent.Post`. После кандидата, созданного из `ServerTickEvent.Post`, рифт мог появиться уже на следующем level tick вместо следующей 20-tick границы BETA26.
+- Исправлено: добавлен `LegacyFluxRiftSpawnCadence`; `FluxRiftSpawnEvents` ведёт отдельный счётчик по `ResourceKey<Level>`, продвигает его на каждом серверном level tick даже до создания aura SavedData, потребляет trigger только на ticks 0/20/40/... и очищает счётчики при `ServerStoppedEvent`.
+- Добавлен native `FluxRiftSpawnCadenceGameTests`: проверяет границы 0/20/40/60 и независимость счётчиков двух dimensions. Существующий workflow `closure-crystal-spread-gametest.yml` уже включает `src/neoforge/java/dev/ehtid/thaumcraft/entity/**`, поэтому новый GameTest попадает в существующий dedicated-server acceptance без изменения CI YAML.
+- Изменены четыре файла: `src/main/java/dev/ehtid/thaumcraft/port/core/LegacyFluxRiftSpawnCadence.java` (new), `src/neoforge/java/dev/ehtid/thaumcraft/world/FluxRiftSpawnEvents.java`, `src/neoforge/java/dev/ehtid/thaumcraft/entity/FluxRiftSpawnCadenceGameTests.java` (new), этот журнал.
+- На момент записи тесты нового SHA ещё не запускались; никаких PASS для нового кода не заявляется. Следующий шаг — проверить точные run SHA: aura/crystal native GameTests (включая новый cadence test), Full Port CI и dedicated server.
+- Fixed rubric remains **59/100** (M16 **4/6**, M08 **5/9**). No point awarded: one timing mismatch is corrected, but M08 acceptance still requires full rift/world gameplay evidence.

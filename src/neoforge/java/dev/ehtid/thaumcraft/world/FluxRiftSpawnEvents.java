@@ -2,14 +2,21 @@ package dev.ehtid.thaumcraft.world;
 
 import dev.ehtid.thaumcraft.ThaumcraftPort;
 import dev.ehtid.thaumcraft.entity.FluxRiftEntity;
+import dev.ehtid.thaumcraft.port.core.LegacyFluxRiftSpawnCadence;
 import dev.ehtid.thaumcraft.registry.FluxRiftRegistration;
 import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
+
+import java.util.HashMap;
+import java.util.Map;
 
 /**
  * Consumes BETA26 aura rift triggers after the level tick.
@@ -20,13 +27,30 @@ import net.neoforged.neoforge.event.tick.LevelTickEvent;
  */
 @EventBusSubscriber(modid = ThaumcraftPort.MOD_ID)
 public final class FluxRiftSpawnEvents {
+    private static final Map<ResourceKey<Level>, LegacyFluxRiftSpawnCadence> DIMENSION_CADENCE =
+            new HashMap<>();
+
     private FluxRiftSpawnEvents() {}
 
     @SubscribeEvent
     public static void onLevelTick(LevelTickEvent.Post event) {
         if (!(event.getLevel() instanceof ServerLevel level)) return;
+
+        // BETA26 ServerEvents.tick increments a counter per dimension and only
+        // consumes AuraHandler.riftTrigger when that counter is divisible by 20.
+        // Advance even before aura data exists so each dimension keeps its own
+        // source-era cadence from the first level tick.
+        LegacyFluxRiftSpawnCadence cadence = DIMENSION_CADENCE.computeIfAbsent(
+                level.dimension(), ignored -> new LegacyFluxRiftSpawnCadence());
+        if (!cadence.advanceAndShouldConsume()) return;
+
         ThaumcraftAuraSavedData aura = ThaumcraftAuraSavedData.getIfPresent(level);
         if (aura != null) consumePendingTrigger(level, aura);
+    }
+
+    @SubscribeEvent
+    public static void onServerStopped(ServerStoppedEvent event) {
+        DIMENSION_CADENCE.clear();
     }
 
     /** Returns true only when a pending trigger produced and paid for a Rift. */
