@@ -1414,7 +1414,10 @@ def _test_video_frame_extraction(generated: str) -> None:
         pts_probe = subprocess.run(
             [
                 "ffprobe", "-v", "error", "-select_streams", "v:0",
-                "-show_entries", "frame=pts_time", "-of", "csv=p=0", str(video),
+                "-show_entries", "frame=pts_time",
+                # ffprobe CSV may append an empty column for side_data_list,
+                # making a valid PTS line fail float(). Keep one scalar per line.
+                "-of", "default=noprint_wrappers=1:nokey=1", str(video),
             ],
             capture_output=True,
             text=True,
