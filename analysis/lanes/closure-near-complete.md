@@ -1,3 +1,6 @@
+
+**Первый прогон исправления:** Wisp client #46226618256 дошёл до offline contract, но упал в synthetic video test на новом шестом поле observed tuple (`too many values to unpack`). Геометрические проверки до него прошли: FXBolt 37 assertions, atlas 24 assertions. Исправлено: verifier теперь явно разбирает wall-clock поле и сохраняет обратную совместимость старых verifier-only fixtures, где wall-clock поле необязательно. Повторный запуск ожидает следующего коммита.
+
 ## 2026-11-29 — Wisp smoke: исправлена межпроцессная временная шкала
 
 **Исходная точка:** main `a4280834adc5a20b6951098af937d30ca4aeca56`; рабочая ветка `feature/closure-near-complete`, HEAD до итерации `46a20e8c0471238d999b145bcdae5b1d7b79a207`; PR [#4](https://github.com/craftkot/tgaumcraft/pull/4), OPEN/DRAFT/UNMERGED.
