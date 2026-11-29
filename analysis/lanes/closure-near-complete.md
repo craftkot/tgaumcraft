@@ -2630,3 +2630,28 @@ This refinement supersedes the earlier temporary 10% mean-threshold note; no pro
 ### Audit and next action
 - Fixed audit remains **59/100**. M16 graphics/sounds/localization remains **4/6**; M08 aura/crystals/world remains **5/9**. No points awarded and neither category is closed.
 - Next: collect the remaining exact-SHA M16 client-smoke results, then select one small production-level M16 gap from the current BETA26 asset/behavior inventory. Do not duplicate the M07 research lane. If a client smoke fails, inspect its artifact before changing production code.
+## 2026-11-29 — Wisp smoke: tolerate multiple render callbacks in one game tick
+
+### Fresh state and ownership
+- Fresh `main` HEAD: `a4280834adc5a20b6951098af937d30ca4aeca56`.
+- Final code/test HEAD for this iteration: `07968fb2038bfb43b81ab32ae55b2b93d067da36` (the following journal-only commit does not change code).
+- PR #4 remains open, draft, unmerged. It is 2,301 commits ahead of main, 0 behind, with 393 changed files (+45,627/-188); this is not safe to merge as a single unit. No merge or force-push.
+- Checked changed-file lists for the other open PRs (#1–#3, #5–#20, #22, #48, #56–#62): no overlap with `tools/client_wisp_zap_smoke.py`, `tools/test_wisp_zap_client_smoke.py`, `tools/verify_wisp_zap_client.py` or `WispAttackSmokeProbe.java`.
+- Re-read `AGENTS.md`, `ROADMAP_RU.md`, `analysis/PARALLEL_WORKFLOW_RU.md` and the fixed audit from fresh main. No shared registries, Gradle, CI workflow, production Java or global localization files were changed.
+
+### Failure diagnosis and correction
+- The real-client PR run #46283306951 failed after a genuine Survival left-click had selected the Wisp: `WISP_ATTACK_INPUT_FRAME_MATCH_COUNT=2`. The correlation code assumed exactly one `AFTER_LEVEL` frame for a given `gameTime`/`playerTick`; at high render FPS, multiple completed render callbacks can legitimately occur inside the same client tick.
+- This was a smoke-harness defect, not evidence of a Wisp renderer or BETA26 `FXBolt` defect. The same prior code SHA had a passing push-triggered real-client run #46283301008: same-ID Wisp hit, `InputEvent` + `AttackEntityEvent` correlation, payload, age 1/2/3 frames and expiry. Pixel evidence: 3,547 / 2,856 / 2,259 pixels for ages 1/2/3 and `WISP_FXBOLT_VISUAL_ACCEPTANCE=PASS`; after expiry, zero components.
+- `tools/client_wisp_zap_smoke.py` now retains the latest completed matching frame before the actual input event, still requiring the exact Wisp ID, same game time, player-tick delta 0..1, a matching camera sample and the subsequent exact-target `AttackEntityEvent`. It records the number of eligible candidates and selected render tick.
+- `tools/test_wisp_zap_client_smoke.py` replaces the former 'two frames must fail' assertion with a regression containing two legitimate render frames in one game tick; it requires selection of the later frame and matching later `AttackEntityEvent`.
+- The only changed implementation areas are the two smoke files above; no production game code was changed. Driver commits: `dc48972a88466f753266d3cc98f0e7fdf521be50`, `795b4ab774493577e4474295517ffd0452fa7791`, `42cd598dd422960e304c429108a68b77376bf691`, `07968fb2038bfb43b81ab32ae55b2b93d067da36`. Regression-test commit: `50c6a08750a27192fb212f072b9a036a8ca0a321`.
+
+### Validation status
+- Local synthetic Bash reproduction: `WISP_MULTI_RENDER_FRAME_REPRO=PASS`; `bash -n` and a second local `mapfile`/AWK selection test: `WISP_FRAME_SELECTION_BASH_TEST=PASS`. These validate the selection primitive only, not the complete Python suite or Minecraft behavior.
+- Prior exact-SHA checks on `46dd8cb`: Full Port CI #46283306960 SUCCESS (10,054 core assertions, NeoForge `BUILD SUCCESSFUL`, dedicated server `Done`); Aura/Crystal GameTests #46283306954 SUCCESS (32 required tests in both phases); Wisp geometry #46283307006 SUCCESS (37 geometry + 24 atlas/UV assertions); jar interaction audio #46283306846 SUCCESS; Flux Rift ambience #46283306989 SUCCESS.
+- The Wisp push real-client run #46283301008 passed as described above; duplicate PR run #46283306951 failed on the multi-frame assumption. That failure is the reason for this change.
+- On final code SHA `07968fb`, the current exact-SHA PR checks #46284986893 (Port CI), #46284986960 (Aura/Crystal GameTests), #46284986989 (crystal outline client) and the other M16 smoke checks were queued at last inspection; CircleCI `verify-connection` was pending. No full test or final-SHA real-client Wisp result is claimed yet. Run #46284773710 is queued on superseded SHA `50c6a087` and is not valid evidence for final code.
+
+### Audit and next action
+- Fixed rubric remains **59/100**: M16 graphics/sounds/localization **4/6**; M08 aura/crystals/world **5/9**. No points awarded; neither category is closed.
+- Next: inspect the final-SHA Port CI and offline Wisp contract results, then obtain a real-client Wisp run on the final code SHA (the queued run on `50c6a087` is stale). After that, collect the crystal-outline client result and finish the remaining exact-SHA M16 smokes before selecting a small production-level M16 gap. Do not treat this harness correction or a green core CI as category completion.
