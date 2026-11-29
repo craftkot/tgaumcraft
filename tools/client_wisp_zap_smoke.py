@@ -733,6 +733,10 @@ PY
         printf "%d\n%s\n", count, latest
       }
     ' client-smoke/client.log 2>/dev/null || true)"
+    if [ -z "$frame_selection" ]; then
+      echo "WISP_ATTACK_INPUT_FRAME_MATCH_COUNT=0" | tee -a client-smoke-status.txt
+      return 1
+    fi
     mapfile -t frame_selection_lines <<< "$frame_selection"
     frame_candidate_count="${frame_selection_lines[0]:-0}"
     frame_line="${frame_selection_lines[1]:-}"

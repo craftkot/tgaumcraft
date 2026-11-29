@@ -2667,3 +2667,12 @@ This refinement supersedes the earlier temporary 10% mean-threshold note; no pro
 - Отдельный независимый отказ M08 на том же SHA: [Aura/Crystal GameTests #46284986960](https://github.com/craftkot/tgaumcraft/actions/runs/46284986960) остановился на Flux Rift: `directPresent=true`, `chunkLoaded=true`, `removed=false`, но `entityTicks=0` после 20 тиков. Это реальный провал entity-ticking acceptance; не засчитывать его как исправленный этой Wisp-итерацией.
 - Фиксированный индекс без изменений: **59/100**; M16 **4/6**, M08 **5/9**. Никаких баллов за исправление smoke-инфраструктуры не начислять.
 - Следующее действие: проверить exact-SHA Wisp offline contract и generated Bash; если они пройдут — получить реальный Wisp client run на новом SHA. После Wisp blocker перейти к отдельной диагностике Flux Rift entity ticking; не ослаблять проверку до подтверждения настоящего entity tick.
+
+
+## 29.11.2026 — Wisp smoke follow-up: fail closed on zero candidate frames
+
+- На SHA `bfbbaa61242d51c7854f31942d864ca7193a02fc` исходный SyntaxError устранён, но exact-SHA Wisp push run [#46287959742](https://github.com/craftkot/tgaumcraft/actions/runs/46287959742) прошёл FXBolt geometry (37 assertions) и Wisp atlas/UV (24 assertions), затем упал в существующем negative regression `stale_only_lines`.
+- Точная причина: когда AWK не находил подходящий frame, `frame_selection` был пуст. Bash `mapfile -t ... <<< ""` создавал пустую первую запись; код пытался разобрать её как frame и выдавал `WISP_ATTACK_INPUT_FRAME_LINE_PARSE_FAILED=`, тогда как контракт ожидает однозначный `WISP_ATTACK_INPUT_FRAME_MATCH_COUNT=0`.
+- Добавлена fail-closed ветка для пустого результата AWK **до** `mapfile`: smoke теперь возвращает точный нулевой match-count и не пытается парсить пустую строку. Положительный multi-frame путь и все требования ID/gameTime/playerTick/camera/AttackEntityEvent не ослаблены. Существующий regression уже проверяет этот negative case; тестовые файлы не менялись.
+- Изменён только `tools/client_wisp_zap_smoke.py` и этот журнал. Следующий exact-SHA Wisp push/PR workflow должен пройти offline contract и generated Bash syntax до запуска Minecraft; на момент фиксации новый CI ещё не создан.
+- Общий индекс остаётся **59/100**, M16 **4/6**, M08 **5/9**. Тестовая инфраструктура не даёт баллов. PR #4 остаётся OPEN / DRAFT / UNMERGED.
