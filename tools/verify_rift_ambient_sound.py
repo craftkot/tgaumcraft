@@ -351,6 +351,18 @@ with tempfile.TemporaryDirectory(prefix="thaumcraft-crucible-bubble-") as classe
     assert "BETA26 Crucible FXDispatcher.crucibleBubble: OK (" in result.stdout
     print(result.stdout.strip())
 
+# The native NeoForge GameTest separately proves that the production client RNG
+# consumes the legacy delay draw before FXDispatcher chooses lifetime and scale.
+crucible_gametest = Path("src/neoforge/java/dev/ehtid/thaumcraft/entity/CrucibleBubbleRngGameTests.java").read_text()
+for fragment in (
+    "@GameTestHolder(ThaumcraftPort.MOD_ID)",
+    "LegacyCrucibleBubbleRules.consumeLegacyDelayRoll(port::nextInt)",
+    "TC_GAMETEST_CRUCIBLE_BUBBLE_DELAY_RNG=PASS",
+    "helper.succeed();",
+):
+    assert fragment in crucible_gametest, fragment
+print("Native NeoForge crucible bubble RNG GameTest source contract: PASS")
+
 crucible_block = Path("src/neoforge/java/dev/ehtid/thaumcraft/block/CrucibleBlock.java").read_text()
 assert "if (level.isClientSide)" in crucible_block
 assert "CrucibleBubbleClientEffects.tick(world, pos, tile)" in crucible_block
