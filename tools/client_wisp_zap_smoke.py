@@ -179,13 +179,30 @@ def render() -> str:
       echo "WISP_ZAP_VIDEO_RECORDER_ALREADY_ACTIVE=$VIDEO_PID" | tee -a client-smoke-status.txt
       return 1
     fi
+    local wall_clock_offset_ns progress_sample progress_frame_count
+    wall_clock_offset_ns="$(python - <<'PY'
+import time
+
+before = time.monotonic_ns()
+wall = time.time_ns()
+after = time.monotonic_ns()
+print(wall - ((before + after) // 2))
+PY
+    )" || {
+      echo 'WISP_ZAP_VIDEO_CLOCK_OFFSET_FAILED=YES' | tee -a client-smoke-status.txt
+      return 1
+    }
+    if ! [[ "$wall_clock_offset_ns" =~ ^-?[0-9]+$ ]]; then
+      echo "WISP_ZAP_VIDEO_CLOCK_OFFSET_INVALID=YES value=$wall_clock_offset_ns" | tee -a client-smoke-status.txt
+      return 1
+    fi
     ffmpeg -nostdin -hide_banner -loglevel error -y \
+      -use_wallclock_as_timestamps 1 -copyts \
       -f x11grab -draw_mouse 0 -framerate 60 -video_size 1280x800 -i :99.0 \
       -an -c:v libx264 -preset ultrafast -crf 26 -pix_fmt yuv420p \
       -movflags +faststart -stats_period 0.01 -progress "$progress" \
       client-smoke/wisp-zap-video.mp4 > client-smoke/wisp-zap-video.log 2>&1 &
     VIDEO_PID=$!
-    local progress_sample progress_frame_count progress_out_time_us progress_observed_ns
     progress_sample="$(python - "$progress" <<'PY'
 import re
 import sys
@@ -202,19 +219,11 @@ while time.monotonic() < deadline:
     blocks = re.split(r"(?m)(?=^frame=)", raw)
     block = blocks[-1] if blocks else ""
     frame_match = re.search(r"(?m)^frame=(\d+)$", block)
-    out_time_match = re.search(r"(?m)^out_time_us=(\d+)$", block)
     progress_match = re.search(r"(?m)^progress=(?:continue|end)$", block)
-    if frame_match and out_time_match and progress_match:
+    if frame_match and progress_match:
         frame_count = int(frame_match.group(1))
-        out_time_us = int(out_time_match.group(1))
-        expected_duration_us = round(frame_count * 1_000_000 / 60)
-        expected_pts_us = round((frame_count - 1) * 1_000_000 / 60)
-        if frame_count >= 5 and min(
-            abs(out_time_us - expected_duration_us),
-            abs(out_time_us - expected_pts_us),
-        ) <= 1_000:
-            observed_ns = time.monotonic_ns()
-            print(f"{frame_count} {out_time_us} {observed_ns}")
+        if frame_count >= 5:
+            print(frame_count)
             sys.exit(0)
     time.sleep(0.001)
 sys.exit(1)
@@ -224,17 +233,12 @@ PY
       tail -80 client-smoke/wisp-zap-video.log >&2
       return 1
     }
-    read -r progress_frame_count progress_out_time_us progress_observed_ns <<< "$progress_sample"
-    if ! [[ "$progress_frame_count" =~ ^[0-9]+$ && "$progress_out_time_us" =~ ^[0-9]+$ && "$progress_observed_ns" =~ ^[0-9]+$ ]]; then
+    read -r progress_frame_count <<< "$progress_sample"
+    if ! [[ "$progress_frame_count" =~ ^[0-9]+$ && "$progress_frame_count" -ge 5 ]]; then
       echo "WISP_ZAP_VIDEO_PROGRESS_INVALID=YES sample=$progress_sample" | tee -a client-smoke-status.txt
       return 1
     fi
-    WISP_ZAP_VIDEO_FIRST_FRAME_NS="$((progress_observed_ns - progress_out_time_us * 1000))"
-    if [ "$WISP_ZAP_VIDEO_FIRST_FRAME_NS" -le 0 ]; then
-      echo "WISP_ZAP_VIDEO_FIRST_FRAME_TIMESTAMP_INVALID=YES observed=$progress_observed_ns outTimeUs=$progress_out_time_us" | tee -a client-smoke-status.txt
-      return 1
-    fi
-    echo "WISP_ZAP_VIDEO_STARTED=YES firstFrameMonotonicNs=$WISP_ZAP_VIDEO_FIRST_FRAME_NS progressFrameCount=$progress_frame_count progressOutTimeUs=$progress_out_time_us progressObservedMonotonicNs=$progress_observed_ns frameRate=60" | tee -a client-smoke-status.txt
+    echo "WISP_ZAP_VIDEO_STARTED=YES wallClockOffsetNs=$wall_clock_offset_ns progressFrameCount=$progress_frame_count frameRate=60" | tee -a client-smoke-status.txt
     return 0
   }
 
@@ -253,6 +257,24 @@ PY
       tail -80 client-smoke/wisp-zap-video.log >&2
       return 1
     fi
+    local wall_clock_offset_end_ns
+    wall_clock_offset_end_ns="$(python - <<'PY'
+import time
+
+before = time.monotonic_ns()
+wall = time.time_ns()
+after = time.monotonic_ns()
+print(wall - ((before + after) // 2))
+PY
+    )" || {
+      echo 'WISP_ZAP_VIDEO_CLOCK_END_OFFSET_FAILED=YES' | tee -a client-smoke-status.txt
+      return 1
+    }
+    if ! [[ "$wall_clock_offset_end_ns" =~ ^-?[0-9]+$ ]]; then
+      echo "WISP_ZAP_VIDEO_CLOCK_END_OFFSET_INVALID=YES value=$wall_clock_offset_end_ns" | tee -a client-smoke-status.txt
+      return 1
+    fi
+    echo "WISP_ZAP_VIDEO_CLOCK_END_OFFSET_NS=$wall_clock_offset_end_ns" | tee -a client-smoke-status.txt
     echo 'WISP_ZAP_VIDEO_STOPPED=YES' | tee -a client-smoke-status.txt
   }
 
