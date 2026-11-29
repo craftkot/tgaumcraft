@@ -1,3 +1,11 @@
+## 2026-11-29 — M08 Shulker event-handler acceptance assertion
+
+- Follow-up to the failed first run [#46311355355](https://github.com/craftkot/tgaumcraft/actions/runs/46311355355): the first test stopped before any face-matrix assertion because the level's block event had not yet been applied when the test immediately inspected `getAnimationStatus()`.
+- Strengthened the correction: the test now explicitly dispatches the same public Shulker block-entity event emitted by `startOpen/stopOpen` and asserts that `triggerEvent(1,1)` and `triggerEvent(1,0)` are accepted before driving the real animation tick. This does not weaken the BETA26 expected face matrix.
+- Code commit: `1a0e33cff1ededeaec0f3c91fdf841c55f9f708c`. Exact-SHA Aura/Crystal GameTests and Full Port CI must run on the resulting branch head; no Shulker parity is accepted until the marker passes.
+
+---
+
 ## 2026-11-29 — M08 Shulker GameTest event-dispatch correction
 
 - First exact-SHA native GameTest run [#46311355355](https://github.com/craftkot/tgaumcraft/actions/runs/46311355355) compiled and launched the dedicated GameTest server; 34 existing required tests passed, while the new Shulker test failed at its first color/facing because `startOpen` queues a level block event and the test inspected the block entity before that event was delivered. Failure log: `startOpen must enter OPENING: white down status=CLOSED`. This is a test-harness timing issue, not evidence that Shulker face parity is wrong.
