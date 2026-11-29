@@ -1077,6 +1077,8 @@ def _test_first_frame_telemetry_uses_selected_frame(generated: str) -> None:
         selected_samples: int,
         capture_aim_dot: str = "0.999",
         first_frame_aim_dot: str = "0.999",
+        first_frame_player: tuple[float, float, float] = (12.5, 149.0, 10.5),
+        first_frame_wisp: tuple[float, float, float] = (12.5, 149.0, 14.5),
         capture_player: tuple[float, float, float] = (12.5, 149.0, 10.5),
         capture_wisp: tuple[float, float, float] = (12.5, 149.3, 11.5),
         live_reposition: tuple[float, float, float] | None = None,
@@ -1086,14 +1088,15 @@ def _test_first_frame_telemetry_uses_selected_frame(generated: str) -> None:
             root = Path(directory)
             client_dir = root / "client-smoke"
             client_dir.mkdir()
+            # The first completed render is captured at the original 4-block staging offset.
             log_lines = [
-                camera_line(0, first_frame_aim_dot),
+                camera_line(0, first_frame_aim_dot, first_frame_player, first_frame_wisp),
                 "TC_SMOKE_WISP_RENDERED=YES id=157 aspect=aer tick=3",
             ]
             if selected_samples >= 1:
-                log_lines.append(camera_line(3, first_frame_aim_dot))
+                log_lines.append(camera_line(3, first_frame_aim_dot, first_frame_player, first_frame_wisp))
             if selected_samples >= 2:
-                log_lines.append(camera_line(3, first_frame_aim_dot))
+                log_lines.append(camera_line(3, first_frame_aim_dot, first_frame_player, first_frame_wisp))
             log_lines.append(
                 "TC_SMOKE_WISP_FRAME_COMPLETE=YES id=157 tick=3 "
                 "gameTime=514 playerTick=481 hitType=BLOCK targetId=-1 targetType=none blockPos=12,148,12"
@@ -1102,7 +1105,7 @@ def _test_first_frame_telemetry_uses_selected_frame(generated: str) -> None:
             status_lines = [
                 "WISP_RENDER_FIRST_FRAME_ID=157",
                 "WISP_RENDER_FIRST_FRAME_TICK=3",
-                f"WISP_RENDER_FIRST_FRAME_CAMERA_SAMPLE={camera_line(3)}",
+                f"WISP_RENDER_FIRST_FRAME_CAMERA_SAMPLE={camera_line(3, first_frame_aim_dot, first_frame_player, first_frame_wisp)}",
                 "WISP_RENDER_CAPTURE_ID=157",
                 "WISP_RENDER_CAPTURE_TICK=124",
                 f"WISP_ATTACK_INPUT_FRAME_HIT_DISTANCE={capture_hit_distance}",
@@ -1130,7 +1133,13 @@ def _test_first_frame_telemetry_uses_selected_frame(generated: str) -> None:
     rc, output, status = run_case(1)
     assert rc == 0, (rc, output, status)
     assert "WISP_CAMERA_TELEMETRY=PASS id=157 tick=3 " in status, status
+    assert "WISP_CAMERA_TELEMETRY=PASS id=157 tick=3 playerX=12.5 playerY=149.0 playerZ=10.5 wispX=12.5 wispY=149.0 wispZ=14.5 distance=4.0000 aimDot=0.999" in status, status
     assert "WISP_CAMERA_CAPTURE_TELEMETRY=PASS id=157 tick=124 " in status, status
+
+    rc, output, status = run_case(1, first_frame_wisp=(12.5, 149.0, 14.25))
+    assert rc != 0 and "WISP_CAMERA_TELEMETRY_FAILED" in status, (output, status)
+    rc, output, status = run_case(1, first_frame_wisp=(12.5, 149.0, 14.75))
+    assert rc != 0 and "WISP_CAMERA_TELEMETRY_FAILED" in status, (output, status)
 
     live_player = (14.361148, 149.0, 11.954202)
     live_wisp = (13.531006, 152.136149, 11.861735)

@@ -1015,8 +1015,11 @@ PY
       echo "$telemetry" >&2
       exit 1
     fi
+    # The first completed frame is captured before the player is moved to the melee position.
+    # This fixture starts four blocks from the frozen Wisp; the later same-ID InputEvent
+    # remains the authoritative Survival reach check (hitDistance <= 3.01).
     if ! awk -v x="$player_x" -v y="$player_y" -v z="$player_z" -v d="$distance" -v dot="$aim_dot" \
-      'BEGIN { exit !(x >= 12.0 && x <= 13.0 && y >= 148.5 && y <= 149.5 && z >= 10.0 && z <= 11.0 && d <= 3.0 && dot >= 0.99) }'; then
+      'BEGIN { exit !(x >= 12.0 && x <= 13.0 && y >= 148.5 && y <= 149.5 && z >= 10.0 && z <= 11.0 && d >= 3.9 && d <= 4.1 && dot >= 0.99) }'; then
       echo "WISP_CAMERA_TELEMETRY_FAILED player=($player_x,$player_y,$player_z) wisp=($wisp_x,$wisp_y,$wisp_z) distance=$distance aimDot=$aim_dot" | tee -a client-smoke-status.txt
       echo "$telemetry" >&2
       exit 1
