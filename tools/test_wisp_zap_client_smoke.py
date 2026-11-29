@@ -349,7 +349,7 @@ def _test_attack_input_frame_correlation(generated: str) -> None:
     attack_input = (
         "TC_SMOKE_WISP_ATTACK_INPUT=YES targetWisp=true targetId=106 "
         "targetType=thaumcraft:wisp hitType=ENTITY distance=3.78 hitDistance=2.9 "
-        "gameTime=553 blockPos=none tick=518 monotonicNs=2000000000"
+        "gameTime=553 blockPos=none tick=518 monotonicNs=2000000000 wallClockNs=1002000000000"
     )
     client_attack = (
         "TC_SMOKE_WISP_CLIENT_ATTACK=YES player=1 target=106 tick=7 distance=3.78 gameTime=553"
@@ -402,7 +402,8 @@ def _test_attack_input_frame_correlation(generated: str) -> None:
                 + '\nwisp_capture_attack_input_frame "$ATTACK_INPUT" 106 PLATFORM\n'
                 + 'echo "CAPTURED_TICK=$WISP_ATTACK_CAMERA_TICK GAME_TIME=$WISP_ATTACK_CAMERA_GAME_TIME '
                 + 'PLAYER_TICK=$WISP_ATTACK_CAMERA_PLAYER_TICK DISTANCE=$WISP_ATTACK_CAMERA_DISTANCE '
-                + 'HIT_DISTANCE=$WISP_ATTACK_INPUT_HIT_DISTANCE MONOTONIC_NS=$WISP_ATTACK_INPUT_MONOTONIC_NS"\n'
+                + 'HIT_DISTANCE=$WISP_ATTACK_INPUT_HIT_DISTANCE MONOTONIC_NS=$WISP_ATTACK_INPUT_MONOTONIC_NS '
+                + 'WALL_CLOCK_NS=$WISP_ATTACK_INPUT_WALL_CLOCK_NS"\n'
             )
             result = subprocess.run(
                 ["bash", "-c", harness],
@@ -424,7 +425,7 @@ def _test_attack_input_frame_correlation(generated: str) -> None:
     assert rc == 0, (rc, output, status)
     captured = re.search(
         r"(?m)^CAPTURED_TICK=7 GAME_TIME=553 PLAYER_TICK=518 DISTANCE=([0-9]+[.][0-9]+) "
-        r"HIT_DISTANCE=2[.]9 MONOTONIC_NS=2000000000$",
+        r"HIT_DISTANCE=2[.]9 MONOTONIC_NS=2000000000 WALL_CLOCK_NS=1002000000000$",
         output,
     )
     assert captured is not None, output
@@ -432,6 +433,7 @@ def _test_attack_input_frame_correlation(generated: str) -> None:
     assert math.isclose(float(captured.group(1)), expected_distance, abs_tol=0.00005), output
     assert "WISP_ATTACK_INPUT_FRAME_CORRELATION=PASS source=InputEvent+AttackEntityEvent id=106 tick=7 gameTime=553 playerTick=518" in status, status
     assert "WISP_ATTACK_INPUT_FRAME_MONOTONIC_NS=2000000000" in status, status
+    assert "WISP_ATTACK_INPUT_FRAME_WALL_CLOCK_NS=1002000000000" in status, status
     assert "WISP_ATTACK_INPUT_FRAME_HIT_DISTANCE=2.9" in status, status
 
     # AFTER_LEVEL can report MISS at the render boundary while the exact
@@ -454,7 +456,7 @@ def _test_attack_input_frame_correlation(generated: str) -> None:
     rc, output, status = run_case(base_lines, click_cursor=frame_before_click_cursor)
     assert rc != 0 and "WISP_ATTACK_INPUT_FRAME_MATCH_COUNT=0" in status, (output, status)
 
-    missing_timestamp = attack_input.replace(" monotonicNs=2000000000", "")
+    missing_timestamp = attack_input.replace(" wallClockNs=1002000000000", "")
     rc, output, status = run_case(base_lines, attack_line=missing_timestamp)
     assert rc != 0 and "WISP_ATTACK_INPUT_FRAME_TELEMETRY_INVALID=YES" in status, (output, status)
 
@@ -1312,13 +1314,13 @@ def _test_wisp_zap_frame_capture_sequence(generated: str) -> None:
     log_lines = [
         "TC_SMOKE_WISP_ZAP_SENT=YES source=17 target=1 aspect=aer",
         "TC_SMOKE_WISP_CAMERA_SIDE_VIEW=YES id=17 beamYaw=0.0 beamPitch=0.0 yaw=85.0 pitch=0.0 cameraType=THIRD_PERSON_BACK monotonicNs=1000000000",
-        "TC_SMOKE_WISP_SIDE_VIEW_RENDERED=YES id=17 beamYaw=0.0 beamPitch=0.0 yaw=85.0 pitch=0.0 cameraType=THIRD_PERSON_BACK cameraDistance=4.0 monotonicNs=1100000000",
-        "TC_SMOKE_WISP_ZAP_PAYLOAD_RECEIVED=YES source=17 target=1 color=#FFFF7E createdAt=100 clientGameTime=520 monotonicNs=1200000000",
+        "TC_SMOKE_WISP_SIDE_VIEW_RENDERED=YES id=17 beamYaw=0.0 beamPitch=0.0 yaw=85.0 pitch=0.0 cameraType=THIRD_PERSON_BACK cameraDistance=4.0 monotonicNs=1100000000 wallClockNs=1000100000000",
+        "TC_SMOKE_WISP_ZAP_PAYLOAD_RECEIVED=YES source=17 target=1 color=#FFFF7E createdAt=100 clientGameTime=520 monotonicNs=1200000000 wallClockNs=1000250000000",
         "TC_SMOKE_WISP_ZAP_RENDERED=YES source=17 target=1 points=9 age=1.25 stage=AFTER_PARTICLES texture=thaumcraft:textures/misc/essentia.png blend=SRC_ALPHA_ONE depthWrite=OFF createdAt=100 gameTime=521 ageTick=1",
-        "TC_SMOKE_WISP_ZAP_FRAME=YES source=17 target=1 createdAt=100 gameTime=521 wispTick=24 ageTick=1 age=1.25 points=9 cameraType=THIRD_PERSON_BACK stage=AFTER_PARTICLES texture=thaumcraft:textures/misc/essentia.png blend=SRC_ALPHA_ONE depthWrite=OFF monotonicNs=1400000000",
-        "TC_SMOKE_WISP_ZAP_FRAME=YES source=17 target=1 createdAt=100 gameTime=522 wispTick=25 ageTick=2 age=2.25 points=9 cameraType=THIRD_PERSON_BACK stage=AFTER_PARTICLES texture=thaumcraft:textures/misc/essentia.png blend=SRC_ALPHA_ONE depthWrite=OFF monotonicNs=1500000000",
-        "TC_SMOKE_WISP_ZAP_FRAME=YES source=17 target=1 createdAt=100 gameTime=523 wispTick=26 ageTick=3 age=3.25 points=9 cameraType=THIRD_PERSON_BACK stage=AFTER_PARTICLES texture=thaumcraft:textures/misc/essentia.png blend=SRC_ALPHA_ONE depthWrite=OFF monotonicNs=1600000000",
-        "TC_SMOKE_WISP_ZAP_EXPIRED=YES source=17 target=1 createdAt=100 gameTime=524 ageTicks=4",
+        "TC_SMOKE_WISP_ZAP_FRAME=YES source=17 target=1 createdAt=100 gameTime=521 wispTick=24 ageTick=1 age=1.25 points=9 cameraType=THIRD_PERSON_BACK stage=AFTER_PARTICLES texture=thaumcraft:textures/misc/essentia.png blend=SRC_ALPHA_ONE depthWrite=OFF monotonicNs=1400000000 wallClockNs=1000400000000",
+        "TC_SMOKE_WISP_ZAP_FRAME=YES source=17 target=1 createdAt=100 gameTime=522 wispTick=25 ageTick=2 age=2.25 points=9 cameraType=THIRD_PERSON_BACK stage=AFTER_PARTICLES texture=thaumcraft:textures/misc/essentia.png blend=SRC_ALPHA_ONE depthWrite=OFF monotonicNs=1500000000 wallClockNs=1000500000000",
+        "TC_SMOKE_WISP_ZAP_FRAME=YES source=17 target=1 createdAt=100 gameTime=523 wispTick=26 ageTick=3 age=3.25 points=9 cameraType=THIRD_PERSON_BACK stage=AFTER_PARTICLES texture=thaumcraft:textures/misc/essentia.png blend=SRC_ALPHA_ONE depthWrite=OFF monotonicNs=1600000000 wallClockNs=1000600000000",
+        "TC_SMOKE_WISP_ZAP_EXPIRED=YES source=17 target=1 createdAt=100 gameTime=524 ageTicks=4 monotonicNs=1700000000 wallClockNs=1000650000000",
     ]
     with tempfile.TemporaryDirectory(prefix="tc-wisp-zap-frame-sequence-") as directory:
         root = Path(directory)
@@ -1356,13 +1358,13 @@ def _test_wisp_zap_frame_capture_sequence(generated: str) -> None:
         assert captures == ["CAPTURE=83-wisp-zap-after-expiry"], captures
         status = (root / "client-smoke-status.txt").read_text(encoding="utf-8")
         assert [f"WISP_ZAP_FRAME_OBSERVED=YES source=17 createdAt=100 ageTick={age} " in status for age in (1, 2, 3)] == [True, True, True], status
-        assert "ageTick=1 wispTick=24 observedAtMonotonicNs=1400000000" in status, status
-        assert "ageTick=2 wispTick=25 observedAtMonotonicNs=1500000000" in status, status
-        assert "ageTick=3 wispTick=26 observedAtMonotonicNs=1600000000" in status, status
+        assert "ageTick=1 wispTick=24 observedAtMonotonicNs=1400000000 observedAtWallClockNs=1000400000000" in status, status
+        assert "ageTick=2 wispTick=25 observedAtMonotonicNs=1500000000 observedAtWallClockNs=1000500000000" in status, status
+        assert "ageTick=3 wispTick=26 observedAtMonotonicNs=1600000000 observedAtWallClockNs=1000600000000" in status, status
         assert "VIDEO_STOP" in result.stdout, result.stdout
         assert "WISP_ZAP_FRAME_CAPTURE=YES source=17 createdAt=100 ageTick=1 wispTick=24" in status, status
         assert "WISP_ZAP_VIDEO_FRAME_INDEX=YES source=17 createdAt=100 ageTick=3 frameIndex=18 diff=12" in status, status
-        assert "WISP_ZAP_EFFECT_EXPIRED=YES source=17 target=1 createdAt=100 monotonicNs=1650000000" in status, status
+        assert "WISP_ZAP_EFFECT_EXPIRED=YES source=17 target=1 createdAt=100 monotonicNs=1700000000 wallClockNs=1000650000000" in status, status
 
 
 def _aim_dot(pitch_degrees: float, delta_y: float, delta_z: float) -> float:
@@ -1443,13 +1445,13 @@ def _test_video_frame_extraction(generated: str) -> None:
         status_file.write_text("\n".join((
             "WISP_ZAP_VIDEO_STARTED=YES wallClockOffsetNs=999000000000 progressFrameCount=9 frameRate=60",
             "WISP_ZAP_VIDEO_CLOCK_END_OFFSET_NS=999000000000",
-            "WISP_CAMERA_SIDE_VIEW=YES id=17 monotonicNs=1050000000",
-            "WISP_CAMERA_SIDE_VIEW_RENDERED=YES id=17 beamYaw=0.0 beamPitch=0.0 yaw=85.0 pitch=0.0 cameraType=THIRD_PERSON_BACK cameraDistance=4.0 monotonicNs=1100000000",
-            "WISP_ZAP_PAYLOAD_RECEIVED=YES source=17 target=1 createdAt=100 monotonicNs=1250000000",
-            "WISP_ZAP_FRAME_OBSERVED=YES source=17 createdAt=100 ageTick=1 wispTick=24 observedAtMonotonicNs=1400000000",
-            "WISP_ZAP_FRAME_OBSERVED=YES source=17 createdAt=100 ageTick=2 wispTick=25 observedAtMonotonicNs=1500000000",
-            "WISP_ZAP_FRAME_OBSERVED=YES source=17 createdAt=100 ageTick=3 wispTick=26 observedAtMonotonicNs=1600000000",
-            "WISP_ZAP_EFFECT_EXPIRED=YES source=17 target=1 createdAt=100 monotonicNs=1650000000",
+            "WISP_CAMERA_SIDE_VIEW=YES id=17 monotonicNs=7000000000000",
+            "WISP_CAMERA_SIDE_VIEW_RENDERED=YES id=17 beamYaw=0.0 beamPitch=0.0 yaw=85.0 pitch=0.0 cameraType=THIRD_PERSON_BACK cameraDistance=4.0 monotonicNs=7000100000000 wallClockNs=1000100000000",
+            "WISP_ZAP_PAYLOAD_RECEIVED=YES source=17 target=1 createdAt=100 monotonicNs=7000250000000 wallClockNs=1000250000000",
+            "WISP_ZAP_FRAME_OBSERVED=YES source=17 createdAt=100 ageTick=1 wispTick=24 observedAtMonotonicNs=7000400000000 observedAtWallClockNs=1000400000000",
+            "WISP_ZAP_FRAME_OBSERVED=YES source=17 createdAt=100 ageTick=2 wispTick=25 observedAtMonotonicNs=7000500000000 observedAtWallClockNs=1000500000000",
+            "WISP_ZAP_FRAME_OBSERVED=YES source=17 createdAt=100 ageTick=3 wispTick=26 observedAtMonotonicNs=7000600000000 observedAtWallClockNs=1000600000000",
+            "WISP_ZAP_EFFECT_EXPIRED=YES source=17 target=1 createdAt=100 monotonicNs=7000650000000 wallClockNs=1000650000000",
             "WISP_ZAP_VIDEO_STOPPED=YES",
         )) + "\n", encoding="utf-8")
         result = subprocess.run(
@@ -1476,6 +1478,7 @@ def _test_video_frame_extraction(generated: str) -> None:
         )
         extracted = status_file.read_text(encoding="utf-8")
         assert "WISP_ZAP_VIDEO_FIRST_FRAME_MONOTONIC_NS=1000000000" in extracted, extracted
+        assert "WISP_ZAP_VIDEO_FIRST_FRAME_WALL_CLOCK_NS=1000000000000" in extracted, extracted
         baseline_match = re.search(
             r"(?m)^WISP_ZAP_BASELINE_FRAME_FROM_VIDEO=YES source=17 frameIndex=(\d+) wallClockNs=(\d+)$",
             extracted,
@@ -1507,10 +1510,9 @@ def _test_video_frame_extraction(generated: str) -> None:
             )
         }
         assert windows == {1: (24, 30), 2: (30, 36), 3: (36, 39)}, windows
-        rendered_view = re.search(r"(?m)^WISP_CAMERA_SIDE_VIEW_RENDERED=YES id=17 .* monotonicNs=(\d+)$", status_file.read_text(encoding="utf-8"))
-        wall_offset = re.search(r"(?m)^WISP_ZAP_VIDEO_STARTED=YES wallClockOffsetNs=(-?\d+)", status_file.read_text(encoding="utf-8"))
-        assert rendered_view is not None and wall_offset is not None
-        assert int(baseline_match.group(2)) > int(rendered_view.group(1)) + int(wall_offset.group(1)), extracted
+        rendered_view = re.search(r"(?m)^WISP_CAMERA_SIDE_VIEW_RENDERED=YES id=17 .* monotonicNs=(\d+) wallClockNs=(\d+)$", status_file.read_text(encoding="utf-8"))
+        assert rendered_view is not None
+        assert int(baseline_match.group(2)) > int(rendered_view.group(2)), extracted
         assert extracted.count("WISP_ZAP_FRAME_CAPTURE=YES") == 3, extracted
         assert extracted.count("WISP_ZAP_VIDEO_FRAME_INDEX=YES") == 3, extracted
         assert [f"ageTick={age} " in extracted for age in (1, 2, 3)] == [True, True, True], extracted
@@ -1555,7 +1557,7 @@ def _test_video_frame_extraction(generated: str) -> None:
             timeout=30,
         )
         assert missing_expiry.returncode != 0, missing_expiry.stdout
-        assert "missing monotonic Wisp expiry timestamp" in missing_expiry.stderr, missing_expiry.stderr
+        assert "missing wall-clock Wisp expiry timestamp" in missing_expiry.stderr, missing_expiry.stderr
         # The same continuous video must also provide the pre-click aim frame
         # after the live attack has completed; this extraction cannot delay input.
         client_dir = root / "client-smoke"
@@ -1564,13 +1566,15 @@ def _test_video_frame_extraction(generated: str) -> None:
         shutil.copyfile(video, client_dir / "wisp-zap-video.mp4")
         client_status = root / "client-smoke-status.txt"
         client_status.write_text(
-            "WISP_ZAP_VIDEO_FIRST_FRAME_MONOTONIC_NS=1000000000\n", encoding="utf-8"
+            "WISP_ZAP_VIDEO_FIRST_FRAME_MONOTONIC_NS=9000000000\n"
+            "WISP_ZAP_VIDEO_FIRST_FRAME_WALL_CLOCK_NS=1000000000000\n", encoding="utf-8"
         )
         attack_capture_body = _bash_function_body(generated, "wisp_extract_attack_input_frame")
         attack_capture_function = "  wisp_extract_attack_input_frame() {\n" + attack_capture_body + "\n  }\n"
         attack_harness = (
             "set -euo pipefail\n"
-            "WISP_ATTACK_INPUT_MONOTONIC_NS=2000000000\n"
+            "WISP_ATTACK_INPUT_MONOTONIC_NS=1000000000\n"
+            "WISP_ATTACK_INPUT_WALL_CLOCK_NS=1001000000000\n"
             + attack_capture_function
             + "wisp_extract_attack_input_frame\n"
         )
@@ -1587,7 +1591,8 @@ def _test_video_frame_extraction(generated: str) -> None:
 
         invalid_harness = (
             "set -euo pipefail\n"
-            "WISP_ATTACK_INPUT_MONOTONIC_NS=900000000\n"
+            "WISP_ATTACK_INPUT_MONOTONIC_NS=10000000000\n"
+            "WISP_ATTACK_INPUT_WALL_CLOCK_NS=999900000000\n"
             + attack_capture_function
             + "if wisp_extract_attack_input_frame; then exit 9; else test $? -eq 1; fi\n"
         )
@@ -2025,7 +2030,7 @@ def _test_video_capture_uses_wallclock_pts() -> None:
     assert "-use_wallclock_as_timestamps 1 -copyts" in generated
     assert "wallClockOffsetNs=" in generated
     assert "WISP_ZAP_VIDEO_CLOCK_END_OFFSET_NS=" in generated
-    assert "WISP_ZAP_VIDEO_FIRST_FRAME_MONOTONIC_NS" in generated
+    assert "WISP_ZAP_VIDEO_FIRST_FRAME_WALL_CLOCK_NS" in generated
     assert "time.time_ns()" in generated and "time.monotonic_ns()" in generated
     assert "progressFrameCount=" in generated
     assert "frame=(\\d+)" in generated and "progress=(?:continue|end)" in generated
