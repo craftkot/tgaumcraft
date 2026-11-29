@@ -1411,6 +1411,20 @@ def _test_video_frame_extraction(generated: str) -> None:
             check=True,
             capture_output=True,
         )
+        pts_probe = subprocess.run(
+            [
+                "ffprobe", "-v", "error", "-select_streams", "v:0",
+                "-show_entries", "frame=pts_time", "-of", "csv=p=0", str(video),
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert pts_probe.returncode == 0, pts_probe.stderr
+        absolute_pts = [float(value) for value in pts_probe.stdout.splitlines() if value.strip()]
+        assert len(absolute_pts) == 60, len(absolute_pts)
+        assert abs(absolute_pts[0] - 1000.0) < 1e-6, absolute_pts[:2]
+        assert abs(absolute_pts[1] - 1000.016667) < 1e-6, absolute_pts[:2]
         status_file = root / "status.txt"
         status_file.write_text("\n".join((
             "WISP_ZAP_VIDEO_STARTED=YES wallClockOffsetNs=999000000000 progressFrameCount=9 frameRate=60",
