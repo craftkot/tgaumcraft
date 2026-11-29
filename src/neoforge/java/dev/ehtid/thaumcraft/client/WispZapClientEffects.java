@@ -60,6 +60,11 @@ public final class WispZapClientEffects {
 
     private WispZapClientEffects() {}
 
+    private static long currentWallClockNs() {
+        java.time.Instant now = java.time.Instant.now();
+        return now.getEpochSecond() * 1_000_000_000L + now.getNano();
+    }
+
     public static void accept(Level level, Entity source, Entity target) {
         if (!(level instanceof net.minecraft.client.multiplayer.ClientLevel clientLevel)
                 || !level.isClientSide || !(source instanceof WispEntity wisp)) {
@@ -83,12 +88,14 @@ public final class WispZapClientEffects {
         ACTIVE.put(source.getId(), zap);
 
         if (SMOKE_PROBE) {
+            long monotonicNs = System.nanoTime();
+            long wallClockNs = currentWallClockNs();
             System.out.println("TC_SMOKE_WISP_ZAP_PAYLOAD_RECEIVED=YES source=" + source.getId()
                     + " target=" + target.getId() + " color=#"
                     + String.format("%06X", zap.rgb())
                     + " createdAt=" + zap.createdAt()
                     + " clientGameTime=" + clientLevel.getGameTime()
-                    + " monotonicNs=" + System.nanoTime());
+                    + " monotonicNs=" + monotonicNs + " wallClockNs=" + wallClockNs);
         }
     }
 
@@ -208,6 +215,7 @@ public final class WispZapClientEffects {
             if (SMOKE_PROBE) {
                 long gameTime = level.getGameTime();
                 long renderMonotonicNs = System.nanoTime();
+                long renderWallClockNs = currentWallClockNs();
                 for (ZapRender result : rendered) {
                     Zap zap = result.zap();
                     long key = smokeKey(zap);
@@ -231,7 +239,8 @@ public final class WispZapClientEffects {
                                 + " points=" + result.pointCount()
                                 + " cameraType=" + minecraft.options.getCameraType().name()
                                 + " stage=AFTER_PARTICLES texture=" + ESSENTIA_TEXTURE + " blend=SRC_ALPHA_ONE depthWrite=OFF"
-                                + " monotonicNs=" + renderMonotonicNs);
+                                + " monotonicNs=" + renderMonotonicNs
+                                + " wallClockNs=" + renderWallClockNs);
                     }
                 }
             }
@@ -249,7 +258,9 @@ public final class WispZapClientEffects {
         if (SMOKE_PROBE && expired) {
             System.out.println("TC_SMOKE_WISP_ZAP_EXPIRED=YES source=" + zap.sourceId()
                     + " target=" + zap.targetId() + " createdAt=" + zap.createdAt()
-                    + " gameTime=" + gameTime + " ageTicks=" + (gameTime - zap.createdAt()));
+                    + " gameTime=" + gameTime + " ageTicks=" + (gameTime - zap.createdAt())
+                    + " monotonicNs=" + System.nanoTime()
+                    + " wallClockNs=" + currentWallClockNs());
         }
     }
 
