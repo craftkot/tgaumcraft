@@ -2,6 +2,7 @@
 """Fail-closed verifier for a real two-entity BETA26 Wisp zap client smoke."""
 from pathlib import Path
 import argparse
+import bisect
 import json
 import math
 import re
@@ -133,6 +134,7 @@ REQUIRED_STATUS = (
     "WISP_ZAP_CAMERA_PERSPECTIVE_RESTORED=FIRST_PERSON",
     "WISP_ZAP_FRAME_OBSERVED=YES",
     "WISP_ZAP_VIDEO_STARTED=YES",
+    "WISP_ZAP_VIDEO_CLOCK_END_OFFSET_NS=",
     "WISP_ZAP_VIDEO_STOPPED=YES",
     "WISP_ZAP_FRAME_CAPTURE=YES",
     "WISP_ZAP_VIDEO_FRAME_INDEX=YES",
@@ -515,60 +517,51 @@ def _extract_video_frame(video: Path, frame_index: int, output: Path) -> None:
         raise RuntimeError(f"ffmpeg could not extract video frame {frame_index}: {detail}")
 
 
-def video_first_frame_monotonic_ns(
-    progress_observed_ns: int,
-    progress_frame_count: int,
-    progress_out_time_us: int,
-    frame_rate: int,
-) -> int:
-    """Map an FFmpeg progress sample back to the first X11 frame timestamp."""
-    if progress_observed_ns <= 0 or progress_frame_count < 5 or progress_out_time_us < 0 or frame_rate != 60:
-        raise ValueError("invalid FFmpeg first-frame progress timing fields")
-    expected_duration_us = round(progress_frame_count * 1_000_000 / frame_rate)
-    expected_pts_us = round((progress_frame_count - 1) * 1_000_000 / frame_rate)
-    if min(
-        abs(progress_out_time_us - expected_duration_us),
-        abs(progress_out_time_us - expected_pts_us),
-    ) > 1_000:
-        raise ValueError(
-            "FFmpeg progress frame count and out_time_us disagree: "
-            f"frame={progress_frame_count} out_time_us={progress_out_time_us} fps={frame_rate}"
-        )
-    first_frame_ns = progress_observed_ns - progress_out_time_us * 1_000
-    if first_frame_ns <= 0:
-        raise ValueError("derived FFmpeg first-frame monotonic timestamp is not positive")
-    return first_frame_ns
-
-
-def _video_start_fields(status_text: str) -> tuple[tuple[int, int] | None, str | None]:
+def _video_clock_fields(status_text: str) -> tuple[tuple[int, int] | None, str | None]:
+    """Read the monotonic-to-wall-clock offset used by X11's wall-clock packet PTS."""
     started = _first(
-        r"(?m)^WISP_ZAP_VIDEO_STARTED=YES firstFrameMonotonicNs=(\d+) "
-        r"progressFrameCount=(\d+) progressOutTimeUs=(\d+) "
-        r"progressObservedMonotonicNs=(\d+) frameRate=(\d+)$",
+        r"(?m)^WISP_ZAP_VIDEO_STARTED=YES wallClockOffsetNs=(-?\d+) "
+        r"progressFrameCount=(\d+) frameRate=(\d+)$",
         status_text,
     )
     if started is None:
-        return None, "missing FFmpeg progress-derived first-frame timestamp"
-    first_frame_ns, frame_count, out_time_us, observed_ns, frame_rate = map(int, started.groups())
-    try:
-        derived_first_frame_ns = video_first_frame_monotonic_ns(
-            observed_ns, frame_count, out_time_us, frame_rate
-        )
-    except ValueError as error:
-        return None, str(error)
-    if derived_first_frame_ns != first_frame_ns:
+        return None, "missing X11 wall-clock timestamp offset"
+    end_offset = _first(
+        r"(?m)^WISP_ZAP_VIDEO_CLOCK_END_OFFSET_NS=(-?\d+)$",
+        status_text,
+    )
+    if end_offset is None:
+        return None, "missing end-of-capture wall-clock offset sample"
+    offset_ns, frame_count, frame_rate = map(int, started.groups())
+    end_offset_ns = int(end_offset.group(1))
+    if frame_count < 5 or frame_rate != 60:
         return None, (
-            "FFmpeg first-frame timestamp does not match its progress sample: "
-            f"stored={first_frame_ns} derived={derived_first_frame_ns}"
+            "invalid X11 video readiness fields: "
+            f"progressFrameCount={frame_count} frameRate={frame_rate}"
         )
-    return (first_frame_ns, frame_rate), None
+    if abs(end_offset_ns - offset_ns) > 5_000_000:
+        return None, (
+            "system wall-clock offset changed during Wisp capture: "
+            f"start={offset_ns} end={end_offset_ns}"
+        )
+    return (offset_ns, frame_rate), None
+
+
+def _nearest_video_frame_index(frame_times_ns: list[int], target_ns: int) -> int:
+    index = bisect.bisect_left(frame_times_ns, target_ns)
+    if index <= 0:
+        return 0
+    if index >= len(frame_times_ns):
+        return len(frame_times_ns) - 1
+    before = index - 1
+    return before if target_ns - frame_times_ns[before] <= frame_times_ns[index] - target_ns else index
 
 
 def extract_video_frames(status_file: Path, video_file: Path, screenshot_dir: Path) -> list[str]:
     """Extract the three real render ages from the continuous X11 recording."""
     errors: list[str] = []
     status_text = status_file.read_text(encoding="utf-8", errors="replace")
-    started, started_error = _video_start_fields(status_text)
+    started, started_error = _video_clock_fields(status_text)
     side_view = _first(
         r"(?m)^WISP_CAMERA_SIDE_VIEW=YES id=(\d+) monotonicNs=(\d+)$",
         status_text,
@@ -661,7 +654,7 @@ def extract_video_frames(status_file: Path, video_file: Path, screenshot_dir: Pa
         probe = subprocess.run(
             [
                 "ffprobe", "-v", "error", "-select_streams", "v:0",
-                "-show_entries", "stream=avg_frame_rate,duration,nb_frames",
+                "-show_entries", "stream=avg_frame_rate,duration,nb_frames:frame=pts_time",
                 "-of", "json", str(video_file),
             ],
             capture_output=True,
@@ -670,36 +663,63 @@ def extract_video_frames(status_file: Path, video_file: Path, screenshot_dir: Pa
         if probe.returncode != 0:
             detail = probe.stderr.decode("utf-8", errors="replace").strip()
             raise RuntimeError(f"ffprobe failed: {detail}")
-        streams = json.loads(probe.stdout.decode("utf-8", errors="replace")).get("streams", [])
+        probe_data = json.loads(probe.stdout.decode("utf-8", errors="replace"))
+        streams = probe_data.get("streams", [])
+        frame_entries = probe_data.get("frames", [])
         if not streams:
             raise RuntimeError("video contains no video stream")
         stream = streams[0]
         fps = float(Fraction(stream["avg_frame_rate"]))
         duration = float(stream["duration"])
-        frame_count = int(stream.get("nb_frames") or round(duration * fps))
+        frame_times_ns = [
+            int(round(float(frame["pts_time"]) * 1_000_000_000))
+            for frame in frame_entries
+            if "pts_time" in frame
+        ]
+        frame_count = len(frame_times_ns)
+        declared_frame_count = int(stream.get("nb_frames") or frame_count)
         if fps < 30.0 or duration <= 0.0 or frame_count < 3:
             raise RuntimeError(
                 f"video timing is insufficient: fps={fps:.3f} duration={duration:.3f} frames={frame_count}"
             )
-        first_frame_ns, requested_rate = started
+        if declared_frame_count != frame_count:
+            raise RuntimeError(
+                f"ffprobe frame timestamp count disagrees with stream metadata: "
+                f"declared={declared_frame_count} pts={frame_count}"
+            )
+        if any(right <= left for left, right in zip(frame_times_ns, frame_times_ns[1:])):
+            raise RuntimeError("X11 video packet PTS are not strictly increasing wall-clock timestamps")
+        frame_period_ns = 1_000_000_000.0 / fps
+        observed_periods = [
+            right - left for left, right in zip(frame_times_ns, frame_times_ns[1:])
+        ]
+        if not observed_periods or abs(statistics.median(observed_periods) - frame_period_ns) > frame_period_ns * 0.2:
+            raise RuntimeError(
+                "X11 video packet PTS cadence does not match the requested capture rate: "
+                f"median={statistics.median(observed_periods) if observed_periods else 0} "
+                f"expected={frame_period_ns:.0f}ns"
+            )
+        wall_clock_offset_ns, requested_rate = started
         if requested_rate != 60:
             raise RuntimeError(f"unexpected requested capture rate: {requested_rate}")
 
-        side_view_ns = int(side_view.group(2))
-        payload_ns = int(payload.group(4))
-        frame_period_ns = 1_000_000_000.0 / fps
-        if side_view_rendered_ns <= first_frame_ns:
+        side_view_wall_ns = int(side_view.group(2)) + wall_clock_offset_ns
+        side_view_rendered_wall_ns = int(side_view_rendered.group(7)) + wall_clock_offset_ns
+        payload_wall_ns = int(payload.group(4)) + wall_clock_offset_ns
+        observed_wall_ns = [int(frame[4]) + wall_clock_offset_ns for frame in observed]
+        expired_wall_ns = int(expired.group(4)) + wall_clock_offset_ns
+        if frame_times_ns[0] > side_view_rendered_wall_ns:
             raise RuntimeError("render-stage side-view timestamp predates the first recorded video frame")
-        if payload_ns - side_view_rendered_ns < frame_period_ns * 3.0:
+        if frame_times_ns[-1] + frame_period_ns < expired_wall_ns:
+            raise RuntimeError("video recording ended before the authoritative Wisp expiry timestamp")
+        if payload_wall_ns - side_view_rendered_wall_ns < frame_period_ns * 3.0:
             raise RuntimeError(
                 "no safe pre-payload video window after the actual third-person camera frame"
             )
-        baseline_first = max(
-            0, int(math.floor((side_view_rendered_ns - first_frame_ns) * fps / 1_000_000_000.0)) + 1
-        )
+        baseline_first = max(0, bisect.bisect_right(frame_times_ns, side_view_rendered_wall_ns))
         baseline_last = min(
             frame_count - 1,
-            int(math.floor((payload_ns - first_frame_ns) * fps / 1_000_000_000.0)) - 2,
+            bisect.bisect_left(frame_times_ns, payload_wall_ns) - 1,
         )
         if baseline_first > baseline_last:
             raise RuntimeError(
@@ -719,8 +739,8 @@ def extract_video_frames(status_file: Path, video_file: Path, screenshot_dir: Pa
             baseline_path = temporary / BOLT_BASELINE_SCREENSHOT
             baseline_index = baseline_last
             _extract_video_frame(video_file, baseline_index, baseline_path)
-            baseline_monotonic_ns = first_frame_ns + int(round(baseline_index * 1_000_000_000.0 / fps))
-            if not side_view_rendered_ns < baseline_monotonic_ns < payload_ns:
+            baseline_wall_clock_ns = frame_times_ns[baseline_index]
+            if not side_view_rendered_wall_ns < baseline_wall_clock_ns < payload_wall_ns:
                 raise RuntimeError(
                     "selected same-camera baseline frame is not strictly after the rendered third-person side view and before zap payload"
                 )
@@ -732,25 +752,32 @@ def extract_video_frames(status_file: Path, video_file: Path, screenshot_dir: Pa
 
             previous_index = -1
             window_bounds: list[tuple[int, int, int]] = []
-            event_times = [int(frame[4]) for frame in observed]
-            event_ends = event_times[1:] + [expired_ns]
+            event_ends = observed_wall_ns[1:] + [expired_wall_ns]
             for event_index, (source_id, created_at, age_tick, wisp_tick, observed_at) in enumerate(observed):
-                elapsed = (int(observed_at) - first_frame_ns) / 1_000_000_000.0
-                end_elapsed = (event_ends[event_index] - first_frame_ns) / 1_000_000_000.0
-                if elapsed < 0.0 or elapsed >= duration or end_elapsed <= elapsed or end_elapsed > duration:
+                event_wall_ns = observed_wall_ns[event_index]
+                event_end_wall_ns = event_ends[event_index]
+                if (
+                    event_wall_ns < frame_times_ns[0]
+                    or event_wall_ns >= frame_times_ns[-1] + frame_period_ns
+                    or event_end_wall_ns <= event_wall_ns
+                    or event_end_wall_ns > frame_times_ns[-1] + frame_period_ns
+                ):
                     raise RuntimeError(
-                        f"age={age_tick} observation window lies outside the recorded video: "
-                        f"start={elapsed:.4f}s end={end_elapsed:.4f}s duration={duration:.4f}s"
+                        f"age={age_tick} observation window lies outside the recorded wall-clock video: "
+                        f"start={event_wall_ns} end={event_end_wall_ns} "
+                        f"video={frame_times_ns[0]}..{frame_times_ns[-1]}"
                     )
-                base_index = int(round(elapsed * fps))
+                base_index = _nearest_video_frame_index(frame_times_ns, event_wall_ns)
                 # The marker is timestamped inside AFTER_ENTITIES after the FXBolt
-                # batch is flushed. The X11 grab can sample that rendered frame
-                # at or just before the callback timestamp, so assign the last
-                # frame at/before each age boundary. Floor both boundaries to
-                # keep the adjacent age windows disjoint (and not push age 3
-                # into the already-expired frame).
-                first_index = max(0, int(math.floor(elapsed * fps + 1e-9)))
-                end_index_exclusive = min(frame_count, int(math.floor(end_elapsed * fps + 1e-9)))
+                # batch is flushed. X11 packet PTS are wall-clock timestamps, so
+                # choose the last captured frame at/before that exact callback
+                # time. Adjacent windows end at the next age marker and cannot
+                # borrow a frame from the following age.
+                first_index = max(0, bisect.bisect_right(frame_times_ns, event_wall_ns) - 1)
+                end_index_exclusive = min(
+                    frame_count,
+                    bisect.bisect_left(frame_times_ns, event_end_wall_ns),
+                )
                 candidate_start = max(previous_index + 1, first_index)
                 window_size = end_index_exclusive - candidate_start
                 if window_size <= 0:
@@ -803,7 +830,7 @@ def extract_video_frames(status_file: Path, video_file: Path, screenshot_dir: Pa
             capture_markers: list[str] = [
                 "WISP_ZAP_BASELINE_CAPTURE=THIRD_PERSON_BACK_SIDE_ON_BEFORE_PAYLOAD",
                 f"WISP_ZAP_BASELINE_FRAME_FROM_VIDEO=YES source={payload.group(1)} "
-                f"frameIndex={baseline_index} monotonicNs={baseline_monotonic_ns}",
+                f"frameIndex={baseline_index} wallClockNs={baseline_wall_clock_ns}",
             ]
             for age_tick, first_index, end_index_exclusive in window_bounds:
                 capture_markers.append(
