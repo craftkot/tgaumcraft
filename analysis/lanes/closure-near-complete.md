@@ -2984,3 +2984,11 @@ This refinement supersedes the earlier temporary 10% mean-threshold note; no pro
 - This is server-side transaction acceptance, not a real-client smoke. No client claim is made. The fixed audit remains **59/100**; M08 remains **5/9**; no point or category closure is awarded.
 - Open-PR path audit: all other open PRs were checked for the GameTest and runner paths; no overlaps were found. PR [#4](https://github.com/craftkot/tgaumcraft/pull/4) remains OPEN / DRAFT / UNMERGED and is still far too broad to merge as a unit (405 files, 2,361 commits ahead of main). No force-push or merge.
 - Next M08 action: compare and test the exact BETA26 spawn-coordinate branches in `EntityFluxRift.createRift` — Overworld precipitation-height result versus the no-skylight Y=10 ascent, including random X/Z remaining inside the trigger chunk. Existing success coverage checks size/debit/geometry; the new rejection test proves the no-sky branch reaches insertion but does not yet assert the captured spawn coordinates.
+
+
+### Exact-SHA Full Port CI completion — runner commit da58b93
+
+- The previously in-progress [Full Port CI run #46417489453](https://github.com/craftkot/tgaumcraft/actions/runs/46417489453) on exact runner SHA `da58b93ae717b307da47eab5e901ca208e8d8fbe` has now completed **SUCCESS**: Core parity **10,054 assertions**, NeoForge build `BUILD SUCCESSFUL in 1m 10s`, dedicated server reached `Done (10.688s)`, and the JAR artifact uploaded (3,724,759 bytes).
+- The exact-SHA GameTest run [#46417500929](https://github.com/craftkot/tgaumcraft/actions/runs/46417500929) also completed **SUCCESS** with the runner's new marker checks active: `bash -n` passed, the write-phase rejection marker was found, and **39/39 required tests passed** in both write and cold-restart read phases.
+- The current branch HEAD before this journal-only note was `0c97e67d444e5d9d07721bfbfb57db4445e83ba6`; no Java or test-runner code changed after `da58b93`. These results therefore validate the exact code+runner state, while this entry only records the evidence.
+- M08 remains **5/9**, fixed audit remains **59/100**. No real-client smoke was required or claimed for this server-side event-cancellation transaction.
