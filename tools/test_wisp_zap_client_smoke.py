@@ -1689,6 +1689,7 @@ def write_bolt_png(
     source_center: tuple[int, int] | None = (512, 400),
     source_radius: int = 16,
     source_ellipse_radii: tuple[int, int] | None = None,
+    extra_delta_rect: tuple[int, int, int, int] | None = None,
 ) -> None:
     """Write a real-size synthetic viewport with a Wisp orb and optional bolt."""
     width, height = 1280, 800
@@ -1734,6 +1735,12 @@ def write_bolt_png(
                 for channel in range(3)
             )
             put(x, y, bytes(blended))
+
+    if extra_delta_rect is not None:
+        left, top, right, bottom = extra_delta_rect
+        for y in range(top, bottom):
+            for x in range(left, right):
+                put(x, y, orb)
 
     # Reproduce the warm-tinted vanilla crosshair overlay at the 1024x768 viewport centre.
     crosshair = bytes((213, 213, 190))
@@ -1975,6 +1982,59 @@ def _test_fxbbolt_segment_detector() -> None:
             moved_baseline,
         )
         assert any("after expiry" in error for error in expiry_cycle_errors), expiry_cycle_errors
+
+        # Real-client regression: a broadside beam runs from the Wisp at
+        # (190,500) to the player at (465,590). The source glow and moving
+        # target silhouette can join the full-screen additive delta into one
+        # broad component; the fixed middle corridor must still isolate the
+        # actual FXBolt without accepting either endpoint by itself.
+        core_baseline = root / "core-corridor-baseline.png"
+        core_source_only = root / "core-corridor-source-only.png"
+        core_age_one = root / "core-corridor-age-one.png"
+        core_age_two = root / "core-corridor-age-two.png"
+        core_age_three = root / "core-corridor-age-three.png"
+        core_expiry = root / "core-corridor-expiry.png"
+        write_bolt_png(
+            core_baseline, line=None, source_center=(190, 500), source_radius=16
+        )
+        write_bolt_png(
+            core_source_only, line=None, source_center=(190, 500),
+            source_radius=36, extra_delta_rect=(430, 320, 560, 610),
+        )
+        for path, alpha in (
+            (core_age_one, 2.0 / 3.0),
+            (core_age_two, 1.0 / 3.0),
+            (core_age_three, 0.1),
+        ):
+            write_bolt_png(
+                path, line=(190, 500, 465, 590), alpha=alpha,
+                source_center=(190, 500), source_radius=36,
+                extra_delta_rect=(430, 320, 560, 610),
+            )
+        write_bolt_png(
+            core_expiry, line=None, source_center=(190, 500), source_radius=16
+        )
+        core_glow_errors, core_glow_metrics = verify_wisp_zap_client.verify_bolt_segment(
+            core_source_only, True, core_baseline,
+            roi=verify_wisp_zap_client.BOLT_CAPTURE_ROI,
+        )
+        assert core_glow_errors and core_glow_metrics is None, (
+            core_glow_errors, core_glow_metrics
+        )
+        core_cycle_errors, core_visible, _ = verify_wisp_zap_client.verify_bolt_cycle(
+            ((1, core_age_one), (2, core_age_two), (3, core_age_three)),
+            core_expiry, core_baseline,
+            roi=verify_wisp_zap_client.BOLT_CAPTURE_ROI,
+        )
+        assert not core_cycle_errors and [age for age, _ in core_visible] == [1, 2, 3], (
+            core_cycle_errors, [age for age, _ in core_visible]
+        )
+        core_signals = [
+            candidate["integrated_aer_signal_per_length"]
+            for _, candidate in core_visible
+        ]
+        assert core_signals[0] >= core_signals[1] * 1.2
+        assert core_signals[1] >= core_signals[2] * 1.2
 
         for rejected in (source_only, blue, too_steep, short, too_dim):
             errors, metrics = verify_wisp_zap_client.verify_bolt_segment(
