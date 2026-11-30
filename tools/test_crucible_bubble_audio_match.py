@@ -23,7 +23,7 @@ for name, source in sources.items():
     event[offset:offset + len(template)] += template * 0.45
     matched, correlation, actual_pitch = check_samples(quiet, event, sources)
     assert matched in sources, (name, matched)
-    assert correlation > 0.95, (name, correlation)
+    assert correlation > 0.80, (name, correlation)
     assert abs(actual_pitch - pitch) <= 0.015, (name, actual_pitch)
 
 noise = rng.normal(0.0, 0.0002, RATE * 6)

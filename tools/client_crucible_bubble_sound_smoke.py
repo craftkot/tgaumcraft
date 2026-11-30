@@ -95,7 +95,7 @@ body = r'''
   # Magma below raises Heat by one per server tick. The original BETA26
   # boiling gate is Heat > 150, so inspect the actual saved short, not elapsed time alone.
   sleep 12
-  send_chat '/data get block 250 151 251 Heat'
+  send_chat '/data get block 250 151 251'
   if ! grep -E 'Heat: (15[1-9]|1[6-9][0-9]|200)s' run/logs/latest.log client-smoke/client.log 2>/dev/null; then
     echo 'CRUCIBLE_REAL_HEAT_NOT_BOILING=YES' | tee -a client-smoke-status.txt
     tail -100 run/logs/latest.log >&2 || true
@@ -143,7 +143,7 @@ body = r'''
   test -s client-smoke/bubble-baseline.pcm
   test -s client-smoke/bubble-event.pcm
 
-  send_chat '/data get block 250 151 251 Aspects'
+  send_chat '/data get block 250 151 251'
   if ! grep -E 'Aspects: \[\{key:' run/logs/latest.log client-smoke/client.log 2>/dev/null; then
     echo 'CRUCIBLE_IRON_DID_NOT_ADD_ASPECTS=YES' | tee -a client-smoke-status.txt
     tail -100 run/logs/latest.log >&2 || true
