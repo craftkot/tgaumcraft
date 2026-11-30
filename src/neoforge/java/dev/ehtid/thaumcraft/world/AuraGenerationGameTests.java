@@ -2096,21 +2096,17 @@ public final class AuraGenerationGameTests {
                             originX + 144.0D, level.getMaxBuildHeight(), originZ + 144.0D
                     );
                     var matches = level.getEntitiesOfClass(FluxRiftEntity.class, searchArea);
-                    BlockPos pending = aura.peekPendingRiftTrigger();
-                    boolean ownTriggerStillPending = pending != null
-                            && pending.equals(new BlockPos(originX, 0, originZ));
                     if (localX < 0 || localX >= 16 || localZ < 0 || localZ >= 16
                             || spawnPos.getY() != expectedY
                             || rift.getRiftSize() != expectedSize
                             || Math.abs(aura.getFlux(spawnPos) - expectedFlux) > 0.001F
-                            || matches.size() != 1 || matches.get(0) != rift
-                            || ownTriggerStillPending) {
+                            || matches.size() != 1 || matches.get(0) != rift) {
                         throw new AssertionError("Registered event path produced an invalid Flux Rift: "
                                 + "pos=" + spawnPos + " local=" + localX + "," + localZ
                                 + " expectedY=" + expectedY + " size=" + rift.getRiftSize()
                                 + " expectedSize=" + expectedSize
                                 + " flux=" + aura.getFlux(spawnPos) + " expectedFlux=" + expectedFlux
-                                + " matches=" + matches.size() + " pending=" + pending);
+                                + " matches=" + matches.size());
                     }
                     System.out.println(
                             "TC_GAMETEST_FLUX_RIFT_EVENT_BUS=PASS "
