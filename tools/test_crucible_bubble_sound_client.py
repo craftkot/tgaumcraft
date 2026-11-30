@@ -36,6 +36,11 @@ control = body.index("/playsound thaumcraft:bubble block")
 summon = body.index("/summon minecraft:item")
 actual_match = body.rindex("match_crucible_bubble_audio_pcm.py")
 assert control < summon < actual_match
+teleport_line = "send_chat '/tp @p 250.5 152 249.5 0 55'"
+assert teleport_line in [line.strip() for line in body.splitlines()], (
+    "Crucible teleport must be an executable shell line, not swallowed by a comment"
+)
+assert body.index(teleport_line) < body.index("xdotool click 3")
 assert body.index("CRUCIBLE_WATER_BUCKET_READY") < body.index("xdotool click 3")
 assert body.index("xdotool click 3") < body.index("CRUCIBLE_WATER_BUCKET_CONSUMED")
 assert body.count("match_crucible_bubble_audio_pcm.py") == 2
