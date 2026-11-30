@@ -91,9 +91,29 @@ body = r'''
   assert_log_marker 'CRUCIBLE_WATER_BUCKET_READY'
   # Aim at the north wall just below its upper rim; the bowl centre is hollow.
   send_chat '/tp @p 250.5 152 249.5 0 55'
-  xdotool windowactivate --sync "$WIN"
-  sleep 0.5
-  xdotool click 3
+  # send_chat leaves the pointer at the earlier New World button. Focus the
+  # actual game window and move the cursor to its real crosshair before clicking.
+  if ! xdotool windowfocus --sync "$WIN"; then
+    echo 'CRUCIBLE_MINECRAFT_WINDOW_FOCUS_FAILED=YES' | tee -a client-smoke-status.txt
+    exit 1
+  fi
+  focused_window="$(xdotool getwindowfocus)"
+  if [ "$focused_window" != "$WIN" ]; then
+    echo "CRUCIBLE_MINECRAFT_WINDOW_NOT_FOCUSED expected=$WIN actual=$focused_window" \
+      | tee -a client-smoke-status.txt
+    exit 1
+  fi
+  window_geometry="$(xdotool getwindowgeometry --shell "$WIN")"
+  eval "$window_geometry"
+  bucket_click_x=$((X + WIDTH / 2))
+  bucket_click_y=$((Y + HEIGHT / 2))
+  echo "CRUCIBLE_WATER_BUCKET_CLICK=${bucket_click_x},${bucket_click_y} WINDOW=${WIDTH}x${HEIGHT}" \
+    | tee -a client-smoke-status.txt
+  xdotool mousemove --sync "$bucket_click_x" "$bucket_click_y"
+  pointer_state="$(xdotool getmouselocation --shell | tr '\n' ' ')"
+  echo "CRUCIBLE_WATER_BUCKET_POINTER=$pointer_state" | tee -a client-smoke-status.txt
+  capture 09-crucible-water-bucket-target
+  xdotool click --clearmodifiers 3
   sleep 2
   send_chat '/execute if items entity @p weapon.mainhand minecraft:bucket run say CRUCIBLE_WATER_BUCKET_CONSUMED'
   assert_log_marker 'CRUCIBLE_WATER_BUCKET_CONSUMED'

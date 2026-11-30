@@ -40,9 +40,18 @@ teleport_line = "send_chat '/tp @p 250.5 152 249.5 0 55'"
 assert teleport_line in [line.strip() for line in body.splitlines()], (
     "Crucible teleport must be an executable shell line, not swallowed by a comment"
 )
-assert body.index(teleport_line) < body.index("xdotool click 3")
-assert body.index("CRUCIBLE_WATER_BUCKET_READY") < body.index("xdotool click 3")
-assert body.index("xdotool click 3") < body.index("CRUCIBLE_WATER_BUCKET_CONSUMED")
+focus_line = 'xdotool windowfocus --sync "$WIN"'
+move_line = 'xdotool mousemove --sync "$bucket_click_x" "$bucket_click_y"'
+click_line = 'xdotool click --clearmodifiers 3'
+assert focus_line in body
+assert move_line in body
+assert click_line in body
+assert "CRUCIBLE_WATER_BUCKET_CLICK=" in body
+assert "CRUCIBLE_WATER_BUCKET_POINTER=" in body
+assert "windowactivate --sync" not in body
+assert body.index(teleport_line) < body.index(focus_line) < body.index(move_line) < body.index(click_line)
+assert body.index("CRUCIBLE_WATER_BUCKET_READY") < body.index(click_line)
+assert body.index(click_line) < body.index("CRUCIBLE_WATER_BUCKET_CONSUMED")
 assert body.count("match_crucible_bubble_audio_pcm.py") == 2
 assert "/data merge block" not in body, "the smoke must use the real bucket and heat lifecycle"
 print("Crucible real-client driver contract: PASS (real bucket, real heat, dropped item, isolated PCM and no synthetic NBT)")
