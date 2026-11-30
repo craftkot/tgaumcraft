@@ -274,6 +274,191 @@ public final class AuraGenerationGameTests {
         helper.succeed();
     }
 
+    /**
+     * BETA26 EntityFluxRift.createRift uses World.getPrecipitationHeight in
+     * skylight dimensions, then starts at Y=10 and advances by random 1..5
+     * steps in no-skylight dimensions. Both branches must keep X/Z inside the
+     * trigger chunk and reject a Nether column that never clears below the cap.
+     */
+    @PrefixGameTestTemplate(false)
+    @GameTest(
+            template = "crystal_spread_empty",
+            templateNamespace = ThaumcraftPort.MOD_ID,
+            timeoutTicks = 180,
+            required = true
+    )
+    public static void spawnsFluxRiftsAtBETA26Coordinates(GameTestHelper helper) {
+        if (isColdRestartReadPhase()) {
+            System.out.println("TC_GAMETEST_FLUX_RIFT_COORDINATES_SKIPPED_PHASE=read");
+            helper.succeed();
+            return;
+        }
+
+        ServerLevel overworld = helper.getLevel();
+        BlockPos anchor = helper.absolutePos(new BlockPos(8, 2, 8));
+        int overworldChunkX = anchor.getX() >> 4;
+        int overworldChunkZ = anchor.getZ() >> 4;
+        BlockPos overworldTrigger = new BlockPos(overworldChunkX * 16, 0, overworldChunkZ * 16);
+        long overworldSeed = 0x4245544132365052L;
+        RandomSource overworldExpected = RandomSource.create(overworldSeed);
+        int expectedOverworldX = overworldTrigger.getX() + overworldExpected.nextInt(16);
+        int expectedOverworldZ = overworldTrigger.getZ() + overworldExpected.nextInt(16);
+
+        // BETA26 getPrecipitationHeight stops at either a movement-blocking
+        // block or a liquid. Water at Y=100 must therefore win over stone at
+        // Y=50; OCEAN_FLOOR would incorrectly ignore the liquid.
+        int solidY = 50;
+        int fluidY = 100;
+        for (int y = fluidY + 1; y < overworld.getMaxBuildHeight(); y++) {
+            overworld.setBlock(new BlockPos(expectedOverworldX, y, expectedOverworldZ),
+                    Blocks.AIR.defaultBlockState(), 3);
+        }
+        for (int y = solidY + 1; y < fluidY; y++) {
+            overworld.setBlock(new BlockPos(expectedOverworldX, y, expectedOverworldZ),
+                    Blocks.AIR.defaultBlockState(), 3);
+        }
+        overworld.setBlock(new BlockPos(expectedOverworldX, solidY, expectedOverworldZ),
+                Blocks.STONE.defaultBlockState(), 3);
+        overworld.setBlock(new BlockPos(expectedOverworldX, fluidY, expectedOverworldZ),
+                Blocks.WATER.defaultBlockState(), 3);
+
+        int motionBlockingHeight = overworld.getHeight(
+                Heightmap.Types.MOTION_BLOCKING, expectedOverworldX, expectedOverworldZ);
+        int oceanFloorHeight = overworld.getHeight(
+                Heightmap.Types.OCEAN_FLOOR, expectedOverworldX, expectedOverworldZ);
+        if (motionBlockingHeight != fluidY + 1 || oceanFloorHeight != solidY + 1) {
+            throw new AssertionError("BETA26 precipitation-height fixture must distinguish liquid from solid: "
+                    + "motionBlocking=" + motionBlockingHeight + " oceanFloor=" + oceanFloorHeight);
+        }
+
+        BlockPos overworldSample = new BlockPos(overworldChunkX * 16 + 8, 0, overworldChunkZ * 16 + 8);
+        ThaumcraftAuraSavedData overworldAura = new ThaumcraftAuraSavedData();
+        overworldAura.putChunk(overworldSample, (short) 100, 0.0F, 1000.0F);
+        FluxRiftEntity overworldRift = FluxRiftSpawnEvents.trySpawnRiftEntity(
+                overworld, overworldAura, overworldTrigger, RandomSource.create(overworldSeed));
+        if (overworldRift == null) {
+            throw new AssertionError("BETA26 Overworld Flux Rift did not spawn above the size threshold");
+        }
+        BlockPos overworldActual = overworldRift.blockPosition();
+        float expectedRemainingFlux = 1000.0F - (float) Math.sqrt(3000.0D);
+        if (overworldActual.getX() != expectedOverworldX
+                || overworldActual.getZ() != expectedOverworldZ
+                || overworldActual.getY() != fluidY + 1
+                || overworldRift.getRiftSize() != 54
+                || Math.abs(overworldAura.getFlux(overworldSample) - expectedRemainingFlux) > 0.001F) {
+            throw new AssertionError("BETA26 Overworld Rift coordinates/debit mismatch: expected="
+                    + expectedOverworldX + "," + (fluidY + 1) + "," + expectedOverworldZ
+                    + " actual=" + overworldActual + " size=" + overworldRift.getRiftSize()
+                    + " flux=" + overworldAura.getFlux(overworldSample));
+        }
+        overworldRift.discard();
+        System.out.println("TC_GAMETEST_FLUX_RIFT_COORDINATE_OVERWORLD=PASS "
+                + "x=" + expectedOverworldX + " z=" + expectedOverworldZ
+                + " precipitationY=" + (fluidY + 1) + " liquidIncluded=YES");
+
+        ServerLevel nether = overworld.getServer().getLevel(Level.NETHER);
+        if (nether == null || nether.dimensionType().hasSkyLight()) {
+            throw new AssertionError("BETA26 no-skylight coordinate fixture requires the Nether");
+        }
+
+        int netherChunkX = overworldChunkX + 768;
+        int netherChunkZ = overworldChunkZ + 768;
+        ChunkPos netherChunk = new ChunkPos(netherChunkX, netherChunkZ);
+        nether.getChunkSource().addRegionTicket(
+                FLUX_RIFT_TEST_TICKET, netherChunk, 2, netherChunk, true);
+        FakePlayer netherTickingPlayer = null;
+        try {
+            nether.getChunk(netherChunkX, netherChunkZ);
+            netherTickingPlayer = spawnChunkTickingPlayer(
+                    nether, netherChunkX, netherChunkZ, "rift-coordinate-gametest");
+
+            BlockPos netherTrigger = new BlockPos(netherChunkX * 16, 10, netherChunkZ * 16);
+            long netherSeed = 0x4245544132364E45L;
+            RandomSource netherExpected = RandomSource.create(netherSeed);
+            int expectedNetherX = netherTrigger.getX() + netherExpected.nextInt(16);
+            int expectedNetherZ = netherTrigger.getZ() + netherExpected.nextInt(16);
+            int firstRise = netherExpected.nextInt(5) + 1;
+            int secondRise = netherExpected.nextInt(5) + 1;
+            int expectedNetherY = 10 + firstRise + secondRise;
+
+            nether.setBlock(new BlockPos(expectedNetherX, 10, expectedNetherZ),
+                    Blocks.STONE.defaultBlockState(), 3);
+            nether.setBlock(new BlockPos(expectedNetherX, 10 + firstRise, expectedNetherZ),
+                    Blocks.STONE.defaultBlockState(), 3);
+            nether.setBlock(new BlockPos(expectedNetherX, expectedNetherY, expectedNetherZ),
+                    Blocks.AIR.defaultBlockState(), 3);
+
+            BlockPos netherSample = new BlockPos(netherChunkX * 16 + 8, 10, netherChunkZ * 16 + 8);
+            ThaumcraftAuraSavedData netherAura = new ThaumcraftAuraSavedData();
+            netherAura.putChunk(netherSample, (short) 100, 0.0F, 1000.0F);
+            FluxRiftEntity netherRift = FluxRiftSpawnEvents.trySpawnRiftEntity(
+                    nether, netherAura, netherTrigger, RandomSource.create(netherSeed));
+            if (netherRift == null) {
+                throw new AssertionError("BETA26 Nether Flux Rift did not reach the first air block");
+            }
+            BlockPos netherActual = netherRift.blockPosition();
+            if (netherActual.getX() != expectedNetherX
+                    || netherActual.getZ() != expectedNetherZ
+                    || netherActual.getY() != expectedNetherY
+                    || netherRift.getRiftSize() != 54
+                    || Math.abs(netherAura.getFlux(netherSample) - expectedRemainingFlux) > 0.001F) {
+                throw new AssertionError("BETA26 Nether Y=10 ascent mismatch: expected="
+                        + expectedNetherX + "," + expectedNetherY + "," + expectedNetherZ
+                        + " actual=" + netherActual + " rises=" + firstRise + "," + secondRise
+                        + " flux=" + netherAura.getFlux(netherSample));
+            }
+            netherRift.discard();
+            System.out.println("TC_GAMETEST_FLUX_RIFT_COORDINATE_NETHER=PASS "
+                    + "x=" + expectedNetherX + " z=" + expectedNetherZ
+                    + " y10_rises=" + firstRise + "," + secondRise + " finalY=" + expectedNetherY);
+        } finally {
+            if (netherTickingPlayer != null) {
+                netherTickingPlayer.discard();
+            }
+            nether.getChunkSource().removeRegionTicket(
+                    FLUX_RIFT_TEST_TICKET, netherChunk, 2, netherChunk, true);
+        }
+
+        int cappedChunkX = netherChunkX + 64;
+        ChunkPos cappedChunk = new ChunkPos(cappedChunkX, netherChunkZ);
+        nether.getChunkSource().addRegionTicket(
+                FLUX_RIFT_TEST_TICKET, cappedChunk, 2, cappedChunk, true);
+        try {
+            nether.getChunk(cappedChunkX, netherChunkZ);
+            BlockPos cappedTrigger = new BlockPos(cappedChunkX * 16, 10, netherChunkZ * 16);
+            long cappedSeed = 0x4245544132364341L;
+            RandomSource cappedExpected = RandomSource.create(cappedSeed);
+            int cappedX = cappedTrigger.getX() + cappedExpected.nextInt(16);
+            int cappedZ = cappedTrigger.getZ() + cappedExpected.nextInt(16);
+            int upperCandidate = nether.getMaxBuildHeight() - 5;
+            for (int y = 10; y <= upperCandidate; y++) {
+                nether.setBlock(new BlockPos(cappedX, y, cappedZ),
+                        Blocks.STONE.defaultBlockState(), 3);
+            }
+
+            BlockPos cappedSample = new BlockPos(cappedChunkX * 16 + 8, 10, netherChunkZ * 16 + 8);
+            ThaumcraftAuraSavedData cappedAura = new ThaumcraftAuraSavedData();
+            cappedAura.putChunk(cappedSample, (short) 100, 0.0F, 1000.0F);
+            FluxRiftEntity cappedRift = FluxRiftSpawnEvents.trySpawnRiftEntity(
+                    nether, cappedAura, cappedTrigger, RandomSource.create(cappedSeed));
+            if (cappedRift != null
+                    || Math.abs(cappedAura.getFlux(cappedSample) - 1000.0F) > 0.001F
+                    || FluxRiftSpawnEvents.hasNearbyRift(nether, cappedTrigger)) {
+                if (cappedRift != null) cappedRift.discard();
+                throw new AssertionError("BETA26 Nether height cap must reject without spawning or debiting Flux");
+            }
+            System.out.println("TC_GAMETEST_FLUX_RIFT_COORDINATE_UPPER_BOUND=PASS "
+                    + "maxY=" + upperCandidate + " no_spawn=YES no_debit=YES");
+        } finally {
+            nether.getChunkSource().removeRegionTicket(
+                    FLUX_RIFT_TEST_TICKET, cappedChunk, 2, cappedChunk, true);
+        }
+
+        System.out.println("TC_GAMETEST_FLUX_RIFT_COORDINATES=PASS "
+                + "overworld=fluid-aware nether=y10-random-ascent chunk_offsets=bounded upper_bound=no_spawn_no_debit");
+        helper.succeed();
+    }
+
     @PrefixGameTestTemplate(false)
     @GameTest(
             template = "crystal_spread_empty",
