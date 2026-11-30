@@ -3060,3 +3060,13 @@ This refinement supersedes the earlier temporary 10% mean-threshold note; no pro
 - Full Port CI [#46482539587](https://github.com/craftkot/tgaumcraft/actions/runs/46482539587): Core parity and all pre-build checks PASS; **NeoForge build step PASS** on code SHA `4ca215125eb050137e03ee3a6003de2b00502618`.
 - Dedicated-server smoke is now **in progress**; JAR upload is pending. Do not call Full Port CI fully successful until both finish.
 - Aura/Crystal native GameTests [#46482539854](https://github.com/craftkot/tgaumcraft/actions/runs/46482539854) remain queued, so the new LevelTickEvent consumer GameTest is not accepted yet.
+
+
+### Full Port CI accepted on code SHA 4ca2151 — 2026-11-30
+
+- Full Port CI [#46482539587](https://github.com/craftkot/tgaumcraft/actions/runs/46482539587) completed **SUCCESS** on `4ca215125eb050137e03ee3a6003de2b00502618`.
+- Core parity: **10,054 assertions PASS**; Crystal Farmer parity 159, Crystal growth 186, outline 112, jar 51, essentia source search 15,062, infusion resource ledger 20, Crystal Farmer ingredient countdown 24 and finish reservation 19 all PASS.
+- NeoForge build: **BUILD SUCCESSFUL in 54s**.
+- Dedicated server: **Done (8.366s)**. A non-fatal `server.properties` load warning appeared before startup; the server nevertheless reached the normal Done marker.
+- JAR artifact uploaded: [artifact 15407917220](https://github.com/craftkot/tgaumcraft/actions/runs/46482539587/artifacts/15407917220), 3,728,955 bytes.
+- The separate Aura/Crystal native GameTests [#46482539854](https://github.com/craftkot/tgaumcraft/actions/runs/46482539854) are still **queued**. Full Port CI does not substitute for the required GameTest marker; the new LevelTickEvent integration remains unaccepted until that workflow passes.
