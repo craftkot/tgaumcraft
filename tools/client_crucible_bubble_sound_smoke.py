@@ -82,13 +82,22 @@ body = r'''
   send_chat '/execute if block 250 151 251 thaumcraft:crucible run say CRUCIBLE_BUBBLE_BLOCK_READY'
   assert_log_marker 'CRUCIBLE_BUBBLE_BLOCK_READY'
 
-  # Fill through the real water-bucket interaction; do not write BlockEntity NBT.
-  send_chat '/item replace entity @p hotbar.0 with minecraft:water_bucket 1'
-  # Target the north rim; the BETA26 bowl is hollow and its center is not ray-pickable.\n  send_chat '/tp @p 250.5 152 249.5 0 55'
-  xdotool key --clearmodifiers 1
+  # Fill through a real main-hand water-bucket interaction; do not write BlockEntity NBT.
+  # Verify the held item before the click and the returned empty bucket after it,
+  # so a missed ray-trace cannot masquerade as a failed Crucible implementation.
+  send_chat '/item replace entity @p weapon.mainhand with minecraft:water_bucket 1'
+  send_chat '/data get entity @p SelectedItem'
+  send_chat '/execute if items entity @p weapon.mainhand minecraft:water_bucket run say CRUCIBLE_WATER_BUCKET_READY'
+  assert_log_marker 'CRUCIBLE_WATER_BUCKET_READY'
+  # Aim at the north wall just below its upper rim; the bowl centre is hollow.
+  send_chat '/tp @p 250.5 152 249.5 0 55'
+  xdotool windowactivate --sync "$WIN"
   sleep 0.5
   xdotool click 3
   sleep 2
+  send_chat '/execute if items entity @p weapon.mainhand minecraft:bucket run say CRUCIBLE_WATER_BUCKET_CONSUMED'
+  assert_log_marker 'CRUCIBLE_WATER_BUCKET_CONSUMED'
+  send_chat '/data get block 250 151 251'
   send_chat '/execute if data block 250 151 251 {Water:1000} run say CRUCIBLE_WATER_FILLED'
   assert_log_marker 'CRUCIBLE_WATER_FILLED'
 
