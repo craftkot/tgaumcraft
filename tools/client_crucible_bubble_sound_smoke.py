@@ -185,7 +185,7 @@ body = r'''
   test -s client-smoke/bubble-event.pcm
 
   send_chat '/data get block 250 151 251'
-  if ! grep -E 'Aspects: \[\{key:' run/logs/latest.log client-smoke/client.log 2>/dev/null; then
+  if ! grep -E 'Aspects: \[\{key:|Aspects: \[\{[^]]*key:' run/logs/latest.log client-smoke/client.log 2>/dev/null; then
     echo 'CRUCIBLE_IRON_DID_NOT_ADD_ASPECTS=YES' | tee -a client-smoke-status.txt
     tail -100 run/logs/latest.log >&2 || true
     exit 1
