@@ -37,11 +37,11 @@ control = body.index("/playsound thaumcraft:bubble block")
 summon = body.index("/summon minecraft:item")
 actual_match = body.rindex("match_crucible_bubble_audio_pcm.py")
 assert control < summon < actual_match
-teleport_line = "send_chat '/tp @p 250.5 152 249.5 0 55'"
+teleport_line = "send_chat_aimed '/tp @p 250.5 152 249.5 0 55'"
 assert teleport_line in [line.strip() for line in body.splitlines()], (
-    "Crucible teleport must be an executable shell line, not swallowed by a comment"
+    "Crucible teleport must be an executable aimed-chat command, not swallowed by a comment"
 )
-aimed_call = "send_chat_aimed '/tp @p 250.5 152 249.5 0 55'"
+aimed_call = teleport_line
 move_line = 'xdotool mousemove --sync "$bucket_click_x" "$bucket_click_y"'
 click_line = 'xdotool click --clearmodifiers 3'
 assert "send_chat_aimed() {" in body
