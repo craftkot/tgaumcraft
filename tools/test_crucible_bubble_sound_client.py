@@ -20,6 +20,7 @@ required = (
     "/tp @p 250.5 152 249.5 0 55",
     "weapon.mainhand with minecraft:water_bucket",
     "CRUCIBLE_WATER_BUCKET_READY",
+    "/gamemode survival",
     "CRUCIBLE_WATER_BUCKET_CONSUMED",
     "Water:1000",
     "CRUCIBLE_REAL_HEAT_BOILING=PASS",
@@ -50,8 +51,15 @@ assert "CRUCIBLE_WATER_BUCKET_CLICK=" in body
 assert "CRUCIBLE_WATER_BUCKET_POINTER=" in body
 assert "windowactivate --sync" not in body
 assert body.index(teleport_line) < body.index(focus_line) < body.index(move_line) < body.index(click_line)
+survival_line = "send_chat '/gamemode survival'"
+creative_after_fill_line = "send_chat '/gamemode creative'"
+assert survival_line in body
+assert creative_after_fill_line in body
+assert body.index(survival_line) < body.index("CRUCIBLE_WATER_BUCKET_READY")
 assert body.index("CRUCIBLE_WATER_BUCKET_READY") < body.index(click_line)
 assert body.index(click_line) < body.index("CRUCIBLE_WATER_BUCKET_CONSUMED")
+assert body.index("CRUCIBLE_WATER_BUCKET_CONSUMED") < body.index("CRUCIBLE_WATER_FILLED")
+assert body.index("CRUCIBLE_WATER_FILLED") < body.rindex(creative_after_fill_line)
 assert body.count("match_crucible_bubble_audio_pcm.py") == 2
 assert "/data merge block" not in body, "the smoke must use the real bucket and heat lifecycle"
 print("Crucible real-client driver contract: PASS (real bucket, real heat, dropped item, isolated PCM and no synthetic NBT)")

@@ -85,6 +85,9 @@ body = r'''
   # Fill through a real main-hand water-bucket interaction; do not write BlockEntity NBT.
   # Verify the held item before the click and the returned empty bucket after it,
   # so a missed ray-trace cannot masquerade as a failed Crucible implementation.
+  # Use Survival for the real container handoff. In Creative the production block
+  # correctly preserves the water bucket because instabuild is enabled.
+  send_chat '/gamemode survival'
   send_chat '/item replace entity @p weapon.mainhand with minecraft:water_bucket 1'
   send_chat '/data get entity @p SelectedItem'
   send_chat '/execute if items entity @p weapon.mainhand minecraft:water_bucket run say CRUCIBLE_WATER_BUCKET_READY'
@@ -120,6 +123,9 @@ body = r'''
   send_chat '/data get block 250 151 251'
   send_chat '/execute if data block 250 151 251 {Water:1000} run say CRUCIBLE_WATER_FILLED'
   assert_log_marker 'CRUCIBLE_WATER_FILLED'
+  # Restore Creative only after the real bucket has been consumed and Water:1000
+  # has been read from the live Crucible block entity.
+  send_chat '/gamemode creative'
 
   # Magma below raises Heat by one per server tick. The original BETA26
   # boiling gate is Heat > 150, so inspect the actual saved short, not elapsed time alone.
