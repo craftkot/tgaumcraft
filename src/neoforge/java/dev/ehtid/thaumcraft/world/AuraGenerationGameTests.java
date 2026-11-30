@@ -918,24 +918,29 @@ public final class AuraGenerationGameTests {
         FakePlayer tickingPlayer = spawnChunkTickingPlayer(
                 level, fixtureChunkX, fixtureChunkZ, "rift-event-bus-gametest");
 
-        // A 5000-Flux record gives the original strict probability roll a
-        // guaranteed pass (< 1.0) while preserving the source size/debit path.
-        aura.putChunk(fixtureSample, (short) 100, 0.0F, 5000.0F);
+        // 5040 Flux keeps the original strict probability roll above 1.0 even
+        // after one normal aura update, while the source Rift size remains 122.
+        aura.putChunk(fixtureSample, (short) 100, 0.0F, 5040.0F);
         level.setDayTime(level.getDayTime() + 1L);
 
         AtomicReference<FluxRiftEntity> spawned = new AtomicReference<>();
+        AtomicReference<Float> fluxBeforeDebit = new AtomicReference<>();
         java.util.function.Consumer<EntityJoinLevelEvent> observer = event -> {
             if (event.getLevel() == level
                     && event.getEntity() instanceof FluxRiftEntity rift
                     && (rift.blockPosition().getX() >> 4) == fixtureChunkX
                     && (rift.blockPosition().getZ() >> 4) == fixtureChunkZ) {
+                // EntityJoinLevelEvent fires inside addFreshEntity before the
+                // production Flux debit. Capture the value used by this spawn,
+                // not the earlier value written by the test fixture.
+                fluxBeforeDebit.compareAndSet(null, aura.getFlux(rift.blockPosition()));
                 spawned.compareAndSet(null, rift);
             }
         };
         NeoForge.EVENT_BUS.addListener(observer);
         awaitFluxRiftEventBusAcceptance(
                 helper, level, fixtureChunk, aura, fixtureSample,
-                tickingPlayer, spawned, observer, 80);
+                tickingPlayer, spawned, fluxBeforeDebit, observer, 80);
     }
 
     @SuppressWarnings("deprecation")
@@ -2067,6 +2072,7 @@ public final class AuraGenerationGameTests {
             BlockPos sample,
             FakePlayer tickingPlayer,
             AtomicReference<FluxRiftEntity> spawned,
+            AtomicReference<Float> fluxBeforeDebit,
             java.util.function.Consumer<EntityJoinLevelEvent> observer,
             int remainingTicks
     ) {
@@ -2085,8 +2091,22 @@ public final class AuraGenerationGameTests {
                     BlockPos spawnPos = rift.blockPosition();
                     int localX = spawnPos.getX() - originX;
                     int localZ = spawnPos.getZ() - originZ;
-                    int expectedSize = (int) Math.sqrt(5000.0D * 3.0D);
-                    float expectedFlux = 5000.0F - (float) Math.sqrt(5000.0D * 3.0D);
+                    Float fluxAtInsertion = fluxBeforeDebit.get();
+                    if (fluxAtInsertion == null || !Float.isFinite(fluxAtInsertion)) {
+                        throw new AssertionError("EntityJoinLevelEvent did not capture pre-debit aura Flux");
+                    }
+                    // AuraThread can update this chunk again between creating the
+                    // transient trigger and the next 20-tick consumer boundary.
+                    // BETA26 sizes and debits from the value at spawn time, not
+                    // from the original trigger-generation value.
+                    double sourceSize = Math.sqrt(fluxAtInsertion * 3.0F);
+                    int expectedSize = (int) sourceSize;
+                    float expectedCost = (float) sourceSize;
+                    float expectedFlux = fluxAtInsertion - expectedCost;
+                    if (expectedSize != 122) {
+                        throw new AssertionError("Event-bus fixture Flux left the intended size-122 band: "
+                                + "fluxAtInsertion=" + fluxAtInsertion + " size=" + expectedSize);
+                    }
                     int expectedY = level.getHeightmapPos(
                             Heightmap.Types.MOTION_BLOCKING,
                             new BlockPos(spawnPos.getX(), 0, spawnPos.getZ())
@@ -2105,6 +2125,7 @@ public final class AuraGenerationGameTests {
                                 + "pos=" + spawnPos + " local=" + localX + "," + localZ
                                 + " expectedY=" + expectedY + " size=" + rift.getRiftSize()
                                 + " expectedSize=" + expectedSize
+                                + " fluxBeforeDebit=" + fluxAtInsertion + " cost=" + expectedCost
                                 + " flux=" + aura.getFlux(spawnPos) + " expectedFlux=" + expectedFlux
                                 + " matches=" + matches.size());
                     }
@@ -2113,6 +2134,10 @@ public final class AuraGenerationGameTests {
                                     + "source=ServerTickEvent.Post consumer=LevelTickEvent.Post "
                                     + "chunk=YES size=122 flux_debit=YES"
                     );
+                    System.out.println("TC_GAMETEST_FLUX_RIFT_EVENT_BUS_TRANSACTION=PASS "
+                            + "flux_before=" + fluxAtInsertion
+                            + " cost=" + expectedCost
+                            + " flux_after=" + aura.getFlux(spawnPos));
                 } finally {
                     cleanupFluxRiftEventBusFixture(
                             level, fixtureChunk, aura, sample, tickingPlayer, spawned, observer);
@@ -2136,7 +2161,7 @@ public final class AuraGenerationGameTests {
 
             awaitFluxRiftEventBusAcceptance(
                     helper, level, fixtureChunk, aura, sample,
-                    tickingPlayer, spawned, observer, remainingTicks - 1);
+                    tickingPlayer, spawned, fluxBeforeDebit, observer, remainingTicks - 1);
         });
     }
 
