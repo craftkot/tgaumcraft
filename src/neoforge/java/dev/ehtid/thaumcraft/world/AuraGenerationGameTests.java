@@ -474,6 +474,87 @@ public final class AuraGenerationGameTests {
         helper.succeed();
     }
 
+    /**
+     * BETA26 creates the Rift candidate and consumes its seed/yaw RNG draws
+     * before checking whether sqrt(Flux * 3) is strictly greater than five.
+     * A rejected size==5 candidate must still advance the supplied RNG by
+     * X, Z, seed and yaw draws, while leaving aura and world entities untouched.
+     */
+    @PrefixGameTestTemplate(false)
+    @GameTest(
+            template = "crystal_spread_empty",
+            templateNamespace = ThaumcraftPort.MOD_ID,
+            timeoutTicks = 80,
+            required = true
+    )
+    public static void subthresholdFluxRiftPreservesBETA26RandomDraws(GameTestHelper helper) {
+        if (isColdRestartReadPhase()) {
+            System.out.println("TC_GAMETEST_FLUX_RIFT_SUBTHRESHOLD_RNG_SKIPPED_PHASE=read");
+            helper.succeed();
+            return;
+        }
+
+        ServerLevel level = helper.getLevel().getServer().getLevel(Level.NETHER);
+        if (level == null || level.dimensionType().hasSkyLight()) {
+            throw new AssertionError("BETA26 subthreshold RNG fixture requires the Nether");
+        }
+
+        BlockPos anchor = helper.absolutePos(new BlockPos(8, 2, 8));
+        int chunkX = (anchor.getX() >> 4) + 1536;
+        int chunkZ = (anchor.getZ() >> 4) + 1536;
+        ChunkPos fixtureChunk = new ChunkPos(chunkX, chunkZ);
+        level.getChunkSource().addRegionTicket(
+                FLUX_RIFT_TEST_TICKET, fixtureChunk, 2, fixtureChunk, true);
+        try {
+            level.getChunk(chunkX, chunkZ);
+            for (int dx = 0; dx < 16; dx++) {
+                for (int dz = 0; dz < 16; dz++) {
+                    level.setBlock(new BlockPos(chunkX * 16 + dx, 10, chunkZ * 16 + dz),
+                            Blocks.AIR.defaultBlockState(), 2);
+                }
+            }
+
+            BlockPos trigger = new BlockPos(chunkX * 16, 10, chunkZ * 16);
+            BlockPos sample = new BlockPos(chunkX * 16 + 8, 10, chunkZ * 16 + 8);
+            float exactThresholdFlux = 25.0F / 3.0F;
+            ThaumcraftAuraSavedData aura = new ThaumcraftAuraSavedData();
+            aura.putChunk(sample, (short) 100, 0.0F, exactThresholdFlux);
+
+            long seed = 0x424554413236524EL;
+            RandomSource expected = RandomSource.create(seed);
+            expected.nextInt(16); // candidate X
+            expected.nextInt(16); // candidate Z
+            expected.nextInt();   // Flux Rift seed
+            expected.nextInt(360); // yaw
+            int expectedNext = expected.nextInt();
+
+            RandomSource actual = RandomSource.create(seed);
+            FluxRiftEntity spawned = FluxRiftSpawnEvents.trySpawnRiftEntity(
+                    level, aura, trigger, actual);
+            int actualNext = actual.nextInt();
+            float fluxAfter = aura.getFlux(sample);
+            boolean riftPresent = FluxRiftSpawnEvents.hasNearbyRift(level, trigger);
+
+            if (spawned != null
+                    || actualNext != expectedNext
+                    || Math.abs(fluxAfter - exactThresholdFlux) > 0.00001F
+                    || riftPresent) {
+                if (spawned != null) spawned.discard();
+                throw new AssertionError("BETA26 size==5 rejection must consume X/Z/seed/yaw draws without spawning or debit: "
+                        + "next=" + actualNext + " expectedNext=" + expectedNext
+                        + " flux=" + fluxAfter + " expectedFlux=" + exactThresholdFlux
+                        + " riftPresent=" + riftPresent);
+            }
+
+            System.out.println("TC_GAMETEST_FLUX_RIFT_SUBTHRESHOLD_RNG=PASS "
+                    + "size=5 draws=xy,seed,yaw consumed=YES no_spawn=YES no_debit=YES");
+        } finally {
+            level.getChunkSource().removeRegionTicket(
+                    FLUX_RIFT_TEST_TICKET, fixtureChunk, 2, fixtureChunk, true);
+        }
+        helper.succeed();
+    }
+
     @PrefixGameTestTemplate(false)
     @GameTest(
             template = "crystal_spread_empty",
