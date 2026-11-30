@@ -1,0 +1,37 @@
+#!/usr/bin/env python3
+"""Contract test for the generated Crucible bubble real-client smoke."""
+import subprocess
+import sys
+
+generated = subprocess.run(
+    [sys.executable, "tools/client_crucible_bubble_sound_smoke.py"],
+    check=True,
+    capture_output=True,
+    text=True,
+).stdout
+assert "soundCategory_blocks:1.0" in generated
+assert "ALSOFT_DRIVERS=pulse" in generated
+assert '[ALSOFT] (II) Connecting to "tc_crucible_sink"' in generated
+
+body = generated.split("CRUCIBLE_BUBBLE_REAL_WORLD=YES", 1)[1]
+required = (
+    "thaumcraft:crucible",
+    "minecraft:magma_block",
+    "Water:1000",
+    "CRUCIBLE_REAL_HEAT_BOILING=PASS",
+    "tc_crucible_sink.monitor",
+    "/playsound thaumcraft:bubble block",
+    '/summon minecraft:item 250.5 151.5 251.5 {Item:{id:"minecraft:iron_ingot",count:1}}',
+    "Aspects: \\[\\{key:",
+    "CRUCIBLE_IRON_ITEM_DISSOLVED",
+    "CRUCIBLE_BUBBLE_REAL_CLIENT_ORIGINAL_PCM=PASS",
+)
+missing = [fragment for fragment in required if fragment not in body]
+assert not missing, f"generated client scenario is missing: {missing}"
+control = body.index("/playsound thaumcraft:bubble block")
+summon = body.index("/summon minecraft:item")
+actual_match = body.rindex("match_crucible_bubble_audio_pcm.py")
+assert control < summon < actual_match
+assert body.count("match_crucible_bubble_audio_pcm.py") == 2
+assert "/data merge block" not in body, "the smoke must use the real bucket and heat lifecycle"
+print("Crucible real-client driver contract: PASS (real bucket, real heat, dropped item, isolated PCM and no synthetic NBT)")
