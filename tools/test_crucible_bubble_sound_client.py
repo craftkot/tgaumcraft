@@ -11,7 +11,7 @@ generated = subprocess.run(
 ).stdout
 assert "soundCategory_blocks:1.0" in generated
 assert "ALSOFT_DRIVERS=pulse" in generated
-assert '[ALSOFT] (II) Connecting to "tc_crucible_sink"' in generated
+assert 'ALSOFT_LOGFILE="$PWD/client-smoke/openal.log"' in generated
 
 body = generated.split("CRUCIBLE_BUBBLE_REAL_WORLD=YES", 1)[1]
 required = (

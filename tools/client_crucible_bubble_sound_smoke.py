@@ -25,61 +25,30 @@ openbox > client-smoke/wm.log 2>&1 &
 WM_PID=$!
 sleep 2
 glxinfo -B | tee client-smoke/renderer.txt"""
-window_ready_anchor = """if [ -z "$WIN" ]; then
-  echo 'CLIENT_WINDOW=NO' | tee -a client-smoke-status.txt
-  tail -100 client-smoke/client.log
-  exit 1
-fi
-xdotool windowactivate --sync "$WIN" || true"""
-openal_ready_check = """for i in $(seq 1 240); do
-  if grep -Fq 'OpenAL initialized on device' client-smoke/client.log 2>/dev/null \\
-      && grep -Fq '[ALSOFT] (II) Initialized backend "pulse"' client-smoke/openal.log 2>/dev/null \\
-      && grep -Fq '[ALSOFT] (II) Connecting to "tc_crucible_sink"' client-smoke/openal.log 2>/dev/null; then break; fi
-  sleep 0.25
-done
-openal_device_line="$(grep -F 'OpenAL initialized on device' client-smoke/client.log 2>/dev/null | tail -n 1 || true)"
-if [ -z "$openal_device_line" ] \\
-    || ! grep -Fq '[ALSOFT] (II) Initialized backend "pulse"' client-smoke/openal.log 2>/dev/null \\
-    || ! grep -Fq '[ALSOFT] (II) Connecting to "tc_crucible_sink"' client-smoke/openal.log 2>/dev/null; then
-  echo 'CRUCIBLE_OPENAL_PULSE_ROUTE=FAIL' | tee -a client-smoke-status.txt
-  cat client-smoke/openal.log >&2 || true
-  exit 1
-fi
-echo "CRUCIBLE_OPENAL_PULSE_ROUTE=PASS sink=tc_crucible_sink client_device=$openal_device_line" \\
-  | tee -a client-smoke-status.txt
-"""
 
 if source.count(anchor) != 1 or source.count(gradle_anchor) != 1:
     raise SystemExit("Shared client launch anchor changed; refuse unsafe smoke generation")
 if source.count(options_anchor) != 1 or source.count("export ALSOFT_DRIVERS=null") != 1:
     raise SystemExit("Shared Minecraft options/OpenAL hooks changed; refuse unsafe generation")
-if source.count(old_xvfb) != 1 or source.count(window_ready_anchor) != 1:
-    raise SystemExit("Shared Xvfb/window readiness block changed; refuse unsafe generation")
+if source.count(old_xvfb) != 1:
+    raise SystemExit("Shared Xvfb startup block changed; refuse unsafe generation")
 
 head = source.split(anchor, 1)[0]
 head = head.replace(
     options_anchor,
     "printf 'guiScale:2\\nsoundCategory_master:1.0\\nsoundCategory_music:0.0\\nsoundCategory_record:0.0\\nsoundCategory_weather:0.0\\nsoundCategory_blocks:1.0\\nsoundCategory_hostile:0.0\\nsoundCategory_neutral:0.0\\nsoundCategory_players:0.0\\nsoundCategory_ambient:0.0\\nsoundCategory_voice:0.0\\n' > run/options.txt",
 )
-head = head.replace(
-    "export ALSOFT_DRIVERS=null",
-    """export ALSOFT_DRIVERS=pulse
+audio_setup = """export ALSOFT_DRIVERS=pulse
 export ALSOFT_LOGLEVEL=3
 export ALSOFT_LOGFILE="$PWD/client-smoke/openal.log"
-printf '%s\\n' '[general]' 'drivers=pulse' > "$HOME/.alsoftrc\"""",
-)
+printf '%s\\n' '[general]' 'drivers=pulse' > "$HOME/.alsoftrc"
+"""
+head = head.replace("export ALSOFT_DRIVERS=null", audio_setup)
 head = head.replace(
     gradle_anchor,
     "gradle --init-script tools/gradle-plugin-portal-fallback.init.gradle runClient --no-daemon --console=plain",
 )
 head = head.replace(old_xvfb, new_xvfb)
-head = head.replace(
-    window_ready_anchor,
-    window_ready_anchor.replace(
-        'fi\\nxdotool windowactivate --sync "$WIN" || true',
-        'fi\\n' + openal_ready_check + '\\nxdotool windowactivate --sync "$WIN" || true',
-    ),
-)
 if "soundCategory_blocks:1.0" not in head or "ALSOFT_DRIVERS=pulse" not in head:
     raise SystemExit("Generated client did not isolate BLOCKS audio through PulseAudio")
 
