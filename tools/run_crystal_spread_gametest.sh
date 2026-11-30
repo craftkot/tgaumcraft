@@ -116,6 +116,7 @@ verify_write_phase() {
     require_marker "$file" 'TC_GAMETEST_FLUX_RIFT_SPAWN=PASS size=54 flux=1000_to_945.23 geometry=38' || return 1
     require_marker "$file" 'TC_GAMETEST_FLUX_RIFT_LEVEL_TICK=PASS source=processAuraChunks event=LevelTickEvent.Post cadence=20 spawned_once=YES no_replay=YES' || return 1
     require_marker "$file" 'TC_GAMETEST_FLUX_RIFT_EVENT_BUS=PASS source=ServerTickEvent.Post consumer=LevelTickEvent.Post chunk=YES size=122 flux_debit=YES' || return 1
+    require_marker "$file" 'TC_GAMETEST_FLUX_RIFT_EVENT_BUS_TRANSACTION=PASS' || return 1
     require_marker "$file" 'TC_GAMETEST_FLUX_RIFT_THRESHOLD=PASS exact_size=5 no_spawn=YES no_debit=YES' || return 1
     require_marker "$file" 'TC_GAMETEST_FLUX_RIFT_NEARBY_GUARD=PASS radius=32 no_spawn=YES no_debit=YES' || return 1
     require_marker "$file" 'TC_GAMETEST_FLUX_RIFT_REJECTED_INSERTION=PASS join_event_cancelled=YES flux=1000_to_1000 no_entity=YES' || return 1
