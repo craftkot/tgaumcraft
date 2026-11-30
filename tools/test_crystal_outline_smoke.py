@@ -248,6 +248,12 @@ assert "ModelProperty<List<Face>> SUPPORT_FACES" in seeded_model_source
 assert "for (Face face : LegacyCrystalMeshSelection.sourceFaceOrder())" in seeded_model_source
 assert "List<Face> supports = data.get(SUPPORT_FACES)" in seeded_model_source
 assert "for (Face face : supports)" in seeded_model_source
+assert "LegacyCrystalMeshSelection.shouldRenderForSupports(supports)" in seeded_model_source
+mesh_selection_source = (
+    Path(__file__).resolve().parents[1]
+    / "src/main/java/dev/ehtid/thaumcraft/port/core/LegacyCrystalMeshSelection.java"
+).read_text(encoding="utf-8")
+assert "!supports.containsAll(SOURCE_FACE_ORDER)" in mesh_selection_source
 assert "Direction.values()" not in seeded_model_source, (
     "modern direction enum order must not replace the original BETA26 face emission order"
 )
