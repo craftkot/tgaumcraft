@@ -41,6 +41,10 @@ BOLT_CAPTURE_ROI = (180, 90, 230, 500)  # width, height, left, top
 # The 2.236-block broadside smoke beam measures >239px after endpoint-glow trimming.
 # A 40px cutoff also accepted the moving Wisp billboard residual (51.9px), not a bolt.
 MIN_BOLT_PROJECTED_LENGTH = 80.0
+# RenderLevelStageEvent timestamps the draw submission, while X11 records the
+# later presented framebuffer. A bounded four-refresh window covers the
+# measured 2–3 frame swapchain latency without accepting frames after expiry.
+MAX_BOLT_PRESENTATION_LAG_FRAMES = 4
 VIEWPORT_WIDTH = 1024
 VIEWPORT_HEIGHT = 768
 
@@ -854,84 +858,147 @@ def extract_video_frames(status_file: Path, video_file: Path, screenshot_dir: Pa
             # the baseline must match the player/platform scene at zap time.
             shutil.copyfile(baseline_path, screenshot_dir / BOLT_BASELINE_SCREENSHOT)
 
-            previous_index = -1
             window_bounds: list[tuple[int, int, int]] = []
-            event_ends = observed_wall_ns[1:] + [expired_wall_ns]
+            age_candidate_sets: list[list[tuple[int, dict[str, float], Path]]] = []
+            frame_cache: dict[int, tuple[Path, dict[str, float]] | None] = {}
             for event_index, (source_id, created_at, age_tick, wisp_tick, observed_at, observed_at_wall) in enumerate(observed):
                 event_wall_ns = int(observed_at_wall)
                 if event_wall_ns != observed_wall_ns[event_index]:
                     raise RuntimeError(f"age={age_tick} wall-clock marker disagrees with parsed event timestamp")
-                event_end_wall_ns = event_ends[event_index]
                 if (
                     event_wall_ns < frame_times_ns[0]
+                    or event_wall_ns >= expired_wall_ns
                     or event_wall_ns >= frame_times_ns[-1] + frame_period_ns
-                    or event_end_wall_ns <= event_wall_ns
-                    or event_end_wall_ns > frame_times_ns[-1] + frame_period_ns
                 ):
                     raise RuntimeError(
-                        f"age={age_tick} observation window lies outside the recorded wall-clock video: "
-                        f"start={event_wall_ns} end={event_end_wall_ns} "
+                        f"age={age_tick} observation lies outside the recorded wall-clock video: "
+                        f"event={event_wall_ns} expiry={expired_wall_ns} "
                         f"video={frame_times_ns[0]}..{frame_times_ns[-1]}"
                     )
-                # The AFTER_ENTITIES marker is emitted after the draw is submitted, but
-                # X11 capture can keep presenting the previous swapchain image for one or
-                # two refreshes. Keep each non-overlapping wall-clock age window and prefer
-                # its last pixel-confirmed frame; the next age marker closes the window, so
-                # a later age cannot be borrowed.
-                first_index = max(0, bisect.bisect_right(frame_times_ns, event_wall_ns) - 1)
+
+                # The render marker is emitted after endBatch submits geometry, not
+                # when the compositor presents it. On the real 60-Hz client the
+                # framebuffer appeared 2–3 refreshes later, sometimes after the
+                # next 20-Hz age marker. Search a bounded, overlapping presentation
+                # window; the joint triplet below still requires distinct increasing
+                # frames, the same source/event, and the original BETA26 fade order.
+                latest_presentation_ns = min(
+                    event_wall_ns + int(round(frame_period_ns * MAX_BOLT_PRESENTATION_LAG_FRAMES)),
+                    expired_wall_ns - 1,
+                )
+                candidate_start = max(0, bisect.bisect_left(frame_times_ns, event_wall_ns))
                 end_index_exclusive = min(
                     frame_count,
-                    bisect.bisect_left(frame_times_ns, event_end_wall_ns),
+                    bisect.bisect_right(frame_times_ns, latest_presentation_ns),
                 )
-                candidate_start = max(previous_index + 1, first_index)
                 window_size = end_index_exclusive - candidate_start
                 if window_size <= 0:
                     raise RuntimeError(
-                        f"no video frame in Wisp age={age_tick} interval "
+                        f"no video frame in Wisp age={age_tick} presentation window "
                         f"[{candidate_start},{end_index_exclusive})"
                     )
                 if window_size > 12:
                     raise RuntimeError(
-                        f"Wisp age={age_tick} video interval is too broad: "
+                        f"Wisp age={age_tick} presentation window is too broad: "
                         f"[{candidate_start},{end_index_exclusive}) spans {window_size} frames"
                     )
-                candidates = range(candidate_start, end_index_exclusive)
                 window_bounds.append((int(age_tick), candidate_start, end_index_exclusive))
-                # Prefer the last pixel-confirmed frame in this age window. The first
-                # captured frames can still contain the prior swapchain image even though
-                # their packet PTS is after the callback marker.
-                last_index = end_index_exclusive - 1
-                ranked: list[tuple[int, float, float, int, int, Path]] = []
-                for index in candidates:
-                    candidate = temporary / f"age-{age_tick}-{index}.png"
-                    _extract_video_frame(video_file, index, candidate)
-                    frame_errors, bolt_candidates = _bolt_segment_candidates(
-                        candidate, baseline_path, True, BOLT_CAPTURE_ROI
-                    )
-                    if frame_errors:
-                        raise RuntimeError(
-                            f"cannot inspect Wisp age={age_tick} video frame {index}: {'; '.join(frame_errors)}"
+
+                candidates: list[tuple[int, dict[str, float], Path]] = []
+                for index in range(candidate_start, end_index_exclusive):
+                    if index not in frame_cache:
+                        candidate = temporary / f"wisp-presented-frame-{index}.png"
+                        _extract_video_frame(video_file, index, candidate)
+                        frame_errors, bolt_candidates = _bolt_segment_candidates(
+                            candidate, baseline_path, True, BOLT_CAPTURE_ROI
                         )
-                    if not bolt_candidates:
-                        continue
-                    bolt = max(bolt_candidates, key=lambda item: (item["length"], item["pixels"]))
-                    difference = _crop_pixel_difference(candidate, after_expiry, temporary)
-                    ranked.append((
-                        abs(index - last_index), bolt["length"], bolt["pixels"],
-                        difference, index, candidate
-                    ))
-                if not ranked:
+                        if frame_errors:
+                            raise RuntimeError(
+                                f"cannot inspect Wisp age={age_tick} video frame {index}: "
+                                f"{'; '.join(frame_errors)}"
+                            )
+                        frame_cache[index] = (
+                            (candidate, max(bolt_candidates, key=lambda item: (item["length"], item["pixels"])))
+                            if bolt_candidates else None
+                        )
+                    cached = frame_cache[index]
+                    if cached is not None:
+                        candidate, bolt = cached
+                        candidates.append((index, bolt, candidate))
+                if not candidates:
                     raise RuntimeError(
                         f"no pixel-confirmed additive Aer FXBolt at age={age_tick} "
-                        f"in video frame window [{candidate_start},{end_index_exclusive})"
+                        f"within {MAX_BOLT_PRESENTATION_LAG_FRAMES} presentation frames "
+                        f"of its AFTER_ENTITIES submission"
                     )
-                _, _, _, difference, selected_index, selected_path = min(
-                    ranked, key=lambda item: (item[0], -item[1], -item[2], -item[3], item[4])
+                age_candidate_sets.append(candidates)
+
+            if len(age_candidate_sets) != 3:
+                raise RuntimeError(f"expected three Wisp presentation candidate sets, got {len(age_candidate_sets)}")
+
+            best_triplet = None
+            for age_one in age_candidate_sets[0]:
+                for age_two in age_candidate_sets[1]:
+                    if age_two[0] <= age_one[0]:
+                        continue
+                    for age_three in age_candidate_sets[2]:
+                        if age_three[0] <= age_two[0]:
+                            continue
+                        records = (age_one, age_two, age_three)
+                        signals = tuple(
+                            record[1]["integrated_aer_signal_per_length"]
+                            for record in records
+                        )
+                        if not (
+                            signals[0] >= signals[1] * 1.2
+                            and signals[1] >= signals[2] * 1.2
+                        ):
+                            continue
+                        lags = tuple(
+                            (frame_times_ns[record[0]] - int(event[5])) / frame_period_ns
+                            for record, event in zip(records, observed)
+                        )
+                        if any(lag < 0.0 or lag > MAX_BOLT_PRESENTATION_LAG_FRAMES for lag in lags):
+                            continue
+                        fade_margin = min(
+                            signals[0] / (signals[1] * 1.2),
+                            signals[1] / (signals[2] * 1.2),
+                        )
+                        total_length = sum(record[1]["length"] for record in records)
+                        indices = tuple(record[0] for record in records)
+                        score = (
+                            max(lags) - min(lags),
+                            sum(lags),
+                            -fade_margin,
+                            -total_length,
+                            indices,
+                        )
+                        if best_triplet is None or score < best_triplet[0]:
+                            best_triplet = (score, records, lags)
+
+            if best_triplet is None:
+                counts = [len(candidates) for candidates in age_candidate_sets]
+                raise RuntimeError(
+                    "no distinct increasing Wisp framebuffer triplet satisfies the BETA26 "
+                    f"age-1 > age-2 > age-3 fade within {MAX_BOLT_PRESENTATION_LAG_FRAMES} "
+                    f"presentation frames; pixel candidates per age={counts}"
                 )
+
+            _, best_records, presentation_lags = best_triplet
+            selected: list[tuple[int, int, int, int, int, int, str]] = []
+            for event, record, lag_frames in zip(observed, best_records, presentation_lags):
+                source_id, created_at, age_tick, wisp_tick, _, _ = event
+                selected_index, _, selected_path = record
+                difference = _crop_pixel_difference(selected_path, after_expiry, temporary)
                 selected.append(
-                    (int(source_id), int(created_at), int(age_tick), int(wisp_tick), selected_index, difference, str(selected_path))
+                    (
+                        int(source_id), int(created_at), int(age_tick), int(wisp_tick),
+                        selected_index, difference, str(selected_path),
+                    )
                 )
-                previous_index = selected_index
+            frame_indices = [frame[4] for frame in selected]
+            if frame_indices != sorted(frame_indices) or len(set(frame_indices)) != 3:
+                raise RuntimeError(f"selected video frame indices are not distinct/increasing: {frame_indices}")
             frame_indices = [frame[4] for frame in selected]
             if frame_indices != sorted(frame_indices) or len(set(frame_indices)) != 3:
                 raise RuntimeError(f"selected video frame indices are not distinct/increasing: {frame_indices}")
@@ -946,6 +1013,12 @@ def extract_video_frames(status_file: Path, video_file: Path, screenshot_dir: Pa
                 capture_markers.append(
                     f"WISP_ZAP_VIDEO_AGE_WINDOW=YES source={payload.group(1)} createdAt={payload.group(3)} "
                     f"ageTick={age_tick} firstFrame={first_index} endExclusive={end_index_exclusive}"
+                )
+            for (_, _, age_tick, _, frame_index, _, _), lag_frames in zip(selected, presentation_lags):
+                capture_markers.append(
+                    f"WISP_ZAP_VIDEO_PRESENTATION_LAG=YES source={payload.group(1)} "
+                    f"createdAt={payload.group(3)} ageTick={age_tick} frameIndex={frame_index} "
+                    f"lagFrames={lag_frames:.2f} maxFrames={MAX_BOLT_PRESENTATION_LAG_FRAMES}"
                 )
             if selected[0][4] <= baseline_index:
                 raise RuntimeError(

@@ -1403,32 +1403,26 @@ def _test_video_frame_extraction(generated: str) -> None:
             alpha = None
             line = None
             if index == 23:
-                # A pre-marker beam must not be assigned to age 1.
+                # A pre-marker bolt must never be assigned to age 1.
                 alpha = 1.0
                 line = (190, 500, 465, 590)
-            elif 24 <= index <= 25:
-                # The first capture frames can still show the previous swapchain image.
-                alpha = 1.0
-                line = (190, 500, 390 if index == 25 else 465, 590)
-            elif 26 <= index <= 29:
-                # Settled BETA26 age 1 uses the 2/3 alpha.
+            elif index == 27:
+                # Age 1 is presented three refreshes after its render marker.
                 alpha = 2.0 / 3.0
                 line = (190, 500, 465, 590)
-            elif 30 <= index <= 31:
-                # The swapchain can lag the age-2 callback by a refresh or two.
-                alpha = 2.0 / 3.0
-                line = (190, 500, 390 if index == 31 else 465, 590)
-            elif 32 <= index <= 35:
-                # Settled BETA26 age 2 uses the 1/3 alpha.
+            elif 29 <= index <= 31:
+                # Age 2 is presented after the next age marker; frame 31 is
+                # deliberately stale age-2 output inside the age-3 window.
                 alpha = 1.0 / 3.0
                 line = (190, 500, 465, 590)
-            elif 36 <= index <= 37:
-                # The first age-3 capture can still show the prior age.
-                alpha = 1.0 / 3.0
-                line = (190, 500, 390 if index == 37 else 465, 590)
-            elif index == 38:
-                # BETA26's age-3 alpha reaches the 0.1 floor before expiry.
+            elif index == 32:
+                # Age 3 is presented two refreshes after its render marker.
                 alpha = 0.1
+                line = (190, 500, 465, 590)
+            elif index == 33:
+                # A delayed pre-expiry buffer after the authoritative expiry
+                # must be excluded from all age windows.
+                alpha = 1.0
                 line = (190, 500, 465, 590)
             write_bolt_png(
                 frame_dir / f"frame-{index:03d}.png",
@@ -1471,9 +1465,9 @@ def _test_video_frame_extraction(generated: str) -> None:
             "WISP_CAMERA_SIDE_VIEW_RENDERED=YES id=17 beamYaw=0.0 beamPitch=0.0 yaw=85.0 pitch=0.0 cameraType=THIRD_PERSON_BACK cameraDistance=4.0 monotonicNs=7000100000000 wallClockNs=1000100000000",
             "WISP_ZAP_PAYLOAD_RECEIVED=YES source=17 target=1 createdAt=100 monotonicNs=7000250000000 wallClockNs=1000250000000",
             "WISP_ZAP_FRAME_OBSERVED=YES source=17 createdAt=100 ageTick=1 wispTick=24 observedAtMonotonicNs=7000400000000 observedAtWallClockNs=1000400000000",
-            "WISP_ZAP_FRAME_OBSERVED=YES source=17 createdAt=100 ageTick=2 wispTick=25 observedAtMonotonicNs=7000500000000 observedAtWallClockNs=1000500000000",
-            "WISP_ZAP_FRAME_OBSERVED=YES source=17 createdAt=100 ageTick=3 wispTick=26 observedAtMonotonicNs=7000600000000 observedAtWallClockNs=1000600000000",
-            "WISP_ZAP_EFFECT_EXPIRED=YES source=17 target=1 createdAt=100 monotonicNs=7000650000000 wallClockNs=1000650000000",
+            "WISP_ZAP_FRAME_OBSERVED=YES source=17 createdAt=100 ageTick=2 wispTick=25 observedAtMonotonicNs=7000433333333 observedAtWallClockNs=1000433333333",
+            "WISP_ZAP_FRAME_OBSERVED=YES source=17 createdAt=100 ageTick=3 wispTick=26 observedAtMonotonicNs=7000500000000 observedAtWallClockNs=1000500000000",
+            "WISP_ZAP_EFFECT_EXPIRED=YES source=17 target=1 createdAt=100 monotonicNs=7000550000000 wallClockNs=1000550000000",
             "WISP_ZAP_VIDEO_STOPPED=YES",
         )) + "\n", encoding="utf-8")
         result = subprocess.run(
@@ -1519,9 +1513,9 @@ def _test_video_frame_extraction(generated: str) -> None:
                 extracted,
             )
         }
-        assert frame_indices == {1: 29, 2: 35, 3: 38}, (
-            "the extractor must choose the last pixel-confirmed frame in each non-overlapping "
-            "age window, after leading stale swapchain frames have settled",
+        assert frame_indices == {1: 27, 2: 29, 3: 32}, (
+            "the extractor must select an increasing, fade-ordered triplet from overlapping "
+            "presentation windows while excluding pre-marker and post-expiry frames",
             frame_indices,
         )
         windows = {
@@ -1531,7 +1525,16 @@ def _test_video_frame_extraction(generated: str) -> None:
                 extracted,
             )
         }
-        assert windows == {1: (24, 30), 2: (30, 36), 3: (36, 39)}, windows
+        assert windows == {1: (24, 28), 2: (26, 31), 3: (30, 33)}, windows
+        presentation_lags = {
+            int(age): float(lag)
+            for age, lag in re.findall(
+                r"(?m)^WISP_ZAP_VIDEO_PRESENTATION_LAG=YES source=17 createdAt=100 "
+                r"ageTick=(1|2|3) frameIndex=\d+ lagFrames=([0-9.]+) maxFrames=4$",
+                extracted,
+            )
+        }
+        assert presentation_lags == {1: 3.0, 2: 3.0, 3: 2.0}, presentation_lags
         rendered_view = re.search(r"(?m)^WISP_CAMERA_SIDE_VIEW_RENDERED=YES id=17 .* monotonicNs=(\d+) wallClockNs=(\d+)$", status_file.read_text(encoding="utf-8"))
         assert rendered_view is not None
         assert int(baseline_match.group(2)) > int(rendered_view.group(2)), extracted
