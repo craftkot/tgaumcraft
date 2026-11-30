@@ -3146,3 +3146,7 @@ Downloaded artifact #15421351614 and inspected its 60-fps, 1280×800 capture:
 - Повторная обработка реальных PCM артефакта #46524022200 с новым порогом: все доступные записи aer/ignis/terra/ordo и обе записи perditio проходят. Это offline replay, не новая игровая сессия.
 - На кодовом SHA `b4e140ec1638b02344dfc01ac7391f4efd161641` создано 27 GitHub Actions запусков: 25 QUEUED, 2 IN_PROGRESS; CircleCI verify-connection SUCCESS. В частности, six-crystal client #46534220425, Full Port CI #46534220245 и Aura/Crystal GameTests #46534220570 пока QUEUED. Ни один новый NeoForge build, dedicated-server или client smoke PASS пока не заявляется.
 - Текущий PR/ветка HEAD после двух journal-only updates: `57d5895e9e96416ec4f34f453ed266d943e9c43c`; последний кодовый commit остаётся `b4e140e`.
+
+
+### Интеграционное ограничение
+- После этой итерации PR #4 остаётся OPEN / DRAFT / UNMERGED, но его агрегированный diff велик: 405 файлов, +48 266 / −191 строк, 2 400 коммитов впереди main (main HEAD `a4280834`). Это не готовый к интеграции небольшой PR. Не выполнять merge; до интеграции требуется отдельная безопасная декомпозиция/сверка истории и содержимого с владельцем репозитория. Текущая итерация затронула только matcher и lane journal; чужие PR/ветки не менялись.
