@@ -41,6 +41,8 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.chunk.PalettedContainer;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.common.IOUtilities;
 import net.neoforged.neoforge.common.util.FakePlayer;
@@ -53,6 +55,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Comparator;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
@@ -178,6 +181,97 @@ public final class AuraGenerationGameTests {
             }
             helper.succeed();
         });
+    }
+
+    /**
+     * BETA26 EntityFluxRift.createRift debits Flux only after World.spawnEntity
+     * accepts the Rift. NeoForge exposes that rejection through a cancellable
+     * EntityJoinLevelEvent; cancellation must leave the aura unchanged.
+     */
+    @PrefixGameTestTemplate(false)
+    @GameTest(
+            template = "crystal_spread_empty",
+            templateNamespace = ThaumcraftPort.MOD_ID,
+            timeoutTicks = 80,
+            required = true
+    )
+    public static void rejectedFluxRiftInsertionDoesNotDebitAura(GameTestHelper helper) {
+        if (isColdRestartReadPhase()) {
+            System.out.println("TC_GAMETEST_FLUX_RIFT_REJECTED_INSERTION_SKIPPED_PHASE=read");
+            helper.succeed();
+            return;
+        }
+
+        // Keep this production RNG exercise out of the Overworld and End RNG
+        // streams used by other GameTests. Nether also exercises BETA26's
+        // no-skylight spawn-height branch.
+        ServerLevel level = helper.getLevel().getServer().getLevel(Level.NETHER);
+        if (level == null || level.dimensionType().hasSkyLight()) {
+            throw new AssertionError("Flux Rift rejection fixture requires the Nether no-skylight dimension");
+        }
+
+        BlockPos anchor = helper.absolutePos(new BlockPos(8, 2, 8));
+        int chunkX = (anchor.getX() >> 4) + 768;
+        int chunkZ = (anchor.getZ() >> 4) + 768;
+        ChunkPos fixtureChunk = new ChunkPos(chunkX, chunkZ);
+        level.getChunkSource().addRegionTicket(
+                FLUX_RIFT_TEST_TICKET, fixtureChunk, 2, fixtureChunk, true);
+        try {
+            level.getChunk(chunkX, chunkZ);
+
+            // BETA26 starts at Y=10 in dimensions without skylight. Clear that
+            // candidate layer so all 256 possible random X/Z positions are air.
+            for (int dx = 0; dx < 16; dx++) {
+                for (int dz = 0; dz < 16; dz++) {
+                    level.setBlock(
+                            new BlockPos(chunkX * 16 + dx, 10, chunkZ * 16 + dz),
+                            Blocks.AIR.defaultBlockState(),
+                            2
+                    );
+                }
+            }
+
+            BlockPos trigger = new BlockPos(chunkX * 16, 10, chunkZ * 16);
+            BlockPos sample = new BlockPos(chunkX * 16 + 8, 10, chunkZ * 16 + 8);
+            ThaumcraftAuraSavedData aura = new ThaumcraftAuraSavedData();
+            aura.putChunk(sample, (short) 100, 0.0F, 1000.0F);
+            float fluxBefore = aura.getFlux(sample);
+            if (Float.compare(fluxBefore, 1000.0F) != 0
+                    || FluxRiftSpawnEvents.hasNearbyRift(level, trigger)) {
+                throw new AssertionError("Flux Rift rejection fixture did not start with isolated 1000 Flux");
+            }
+
+            AtomicBoolean rejectedJoin = new AtomicBoolean();
+            java.util.function.Consumer<EntityJoinLevelEvent> rejector = event -> {
+                if (event.getLevel() == level && event.getEntity() instanceof FluxRiftEntity) {
+                    rejectedJoin.set(true);
+                    event.setCanceled(true);
+                }
+            };
+            NeoForge.EVENT_BUS.addListener(rejector);
+            FluxRiftEntity spawned;
+            try {
+                spawned = FluxRiftSpawnEvents.trySpawnRiftEntity(level, aura, trigger);
+            } finally {
+                NeoForge.EVENT_BUS.unregister(rejector);
+            }
+
+            float fluxAfter = aura.getFlux(sample);
+            boolean riftPresent = FluxRiftSpawnEvents.hasNearbyRift(level, trigger);
+            if (spawned != null || !rejectedJoin.get()
+                    || Float.compare(fluxAfter, fluxBefore) != 0 || riftPresent) {
+                throw new AssertionError("Rejected Flux Rift insertion must be an unpaid no-op: spawned="
+                        + (spawned != null) + " joinCanceled=" + rejectedJoin.get()
+                        + " flux=" + fluxBefore + "->" + fluxAfter + " riftPresent=" + riftPresent);
+            }
+
+            System.out.println("TC_GAMETEST_FLUX_RIFT_REJECTED_INSERTION=PASS "
+                    + "join_event_cancelled=YES flux=1000_to_1000 no_entity=YES");
+        } finally {
+            level.getChunkSource().removeRegionTicket(
+                    FLUX_RIFT_TEST_TICKET, fixtureChunk, 2, fixtureChunk);
+        }
+        helper.succeed();
     }
 
     @PrefixGameTestTemplate(false)
