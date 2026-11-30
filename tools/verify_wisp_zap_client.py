@@ -33,6 +33,11 @@ AIM_ROI = (128, 128, 448, 320)
 # The smoke viewport is 1024x768 at the left of the 1280x800 X11 root.
 # The 85-degree broadside view keeps both Wisp and player endpoints inside one additive-delta ROI.
 BOLT_ROI = (768, 480, 128, 280)  # width, height, left, top
+# The real-client fixture locks the third-person camera and uses a 2.236-block
+# broadside beam. Inspect only its central 180x90px span: this excludes the
+# moving Wisp billboard and player model while retaining >170px of the actual
+# additive FXBolt. The broad ROI remains available to general detector tests.
+BOLT_CAPTURE_ROI = (180, 90, 230, 500)  # width, height, left, top
 # The 2.236-block broadside smoke beam measures >239px after endpoint-glow trimming.
 # A 40px cutoff also accepted the moving Wisp billboard residual (51.9px), not a bolt.
 MIN_BOLT_PROJECTED_LENGTH = 80.0
@@ -334,14 +339,15 @@ def _trim_bolt_endpoint_glow(
 
 
 def _bolt_segment_candidates(
-    path: Path, baseline_path: Path, expected_visible: bool
+    path: Path, baseline_path: Path, expected_visible: bool,
+    roi: tuple[int, int, int, int] | None = None,
 ) -> tuple[list[str], list[dict[str, float]]]:
     """Find an Aer-yellow bolt from its additive delta against a same-camera no-zap frame."""
     for candidate_path in (path, baseline_path):
         if not candidate_path.is_file() or candidate_path.stat().st_size < 128:
             return [f"missing or empty FXBolt image: {candidate_path.name}"], []
 
-    roi_width, roi_height, roi_left, roi_top = BOLT_ROI
+    roi_width, roi_height, roi_left, roi_top = roi or BOLT_ROI
     pixel_count = roi_width * roi_height
     expected_bytes = pixel_count * 3
 
@@ -497,9 +503,10 @@ def _bolt_segment_candidates(
 
 
 def verify_bolt_segment(
-    path: Path, expected_visible: bool, baseline_path: Path
+    path: Path, expected_visible: bool, baseline_path: Path,
+    roi: tuple[int, int, int, int] | None = None,
 ) -> tuple[list[str], dict[str, float] | None]:
-    errors, candidates = _bolt_segment_candidates(path, baseline_path, expected_visible)
+    errors, candidates = _bolt_segment_candidates(path, baseline_path, expected_visible, roi)
     if errors:
         return errors, None
     if expected_visible and not candidates:
@@ -518,7 +525,8 @@ def verify_bolt_segment(
 
 
 def verify_bolt_cycle(
-    frames: tuple[tuple[int, Path], ...], expiry_path: Path, baseline_path: Path
+    frames: tuple[tuple[int, Path], ...], expiry_path: Path, baseline_path: Path,
+    roi: tuple[int, int, int, int] | None = None,
 ) -> tuple[list[str], list[tuple[int, dict[str, float]]], dict[str, float] | None]:
     """Require pixel-confirmed FXBolt geometry at each BETA26 particle age 1, 2 and 3."""
     errors: list[str] = []
@@ -528,7 +536,7 @@ def verify_bolt_cycle(
     if frame_ages != expected_ages:
         errors.append(f"expected exactly FXBolt frames for ages {expected_ages}, got {frame_ages}")
     for age, path in frames:
-        frame_errors, candidates = _bolt_segment_candidates(path, baseline_path, True)
+        frame_errors, candidates = _bolt_segment_candidates(path, baseline_path, True, roi)
         errors.extend(f"FXBolt age={age}: {error}" for error in frame_errors)
         if candidates:
             visible.append((age, max(candidates, key=lambda item: item["length"])))
@@ -551,7 +559,7 @@ def verify_bolt_cycle(
                     for age, candidate in visible
                 )
             )
-    expiry_errors, expiry_metrics = verify_bolt_segment(expiry_path, False, baseline_path)
+    expiry_errors, expiry_metrics = verify_bolt_segment(expiry_path, False, baseline_path, roi)
     errors.extend(expiry_errors)
     return errors, visible, expiry_metrics
 
@@ -897,7 +905,9 @@ def extract_video_frames(status_file: Path, video_file: Path, screenshot_dir: Pa
                 for index in candidates:
                     candidate = temporary / f"age-{age_tick}-{index}.png"
                     _extract_video_frame(video_file, index, candidate)
-                    frame_errors, bolt_candidates = _bolt_segment_candidates(candidate, baseline_path, True)
+                    frame_errors, bolt_candidates = _bolt_segment_candidates(
+                        candidate, baseline_path, True, BOLT_CAPTURE_ROI
+                    )
                     if frame_errors:
                         raise RuntimeError(
                             f"cannot inspect Wisp age={age_tick} video frame {index}: {'; '.join(frame_errors)}"
@@ -2098,6 +2108,7 @@ def verify(log_text: str, status_text: str, screenshot_dir: Path) -> list[str]:
         bolt_frames,
         screenshot_dir / "83-wisp-zap-after-expiry.png",
         bolt_baseline,
+        roi=BOLT_CAPTURE_ROI,
     )
     errors.extend(bolt_cycle_errors)
     for age, bolt_metrics in visible_bolt_frames:
