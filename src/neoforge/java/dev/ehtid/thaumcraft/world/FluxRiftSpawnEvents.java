@@ -99,13 +99,8 @@ public final class FluxRiftSpawnEvents {
         if (spawnPos.getY() >= level.getMaxBuildHeight() - 4) return null;
         if (hasNearbyRift(level, spawnPos)) return null;
 
-        float flux = aura.getFlux(spawnPos);
-        double size = Math.sqrt(flux * 3.0F);
-        if (!(size > 5.0D)) return null;
-
-        float cost = (float) size;
-        if (aura.drainFlux(spawnPos, cost, true) < cost) return null;
-
+        // BETA26 constructs and positions the candidate before reading Flux.
+        // Its seed and yaw draws are therefore consumed even when size <= 5.
         FluxRiftEntity rift = new FluxRiftEntity(FluxRiftRegistration.get(), level);
         rift.setRiftSeed(random.nextInt());
         rift.moveTo(
@@ -115,6 +110,13 @@ public final class FluxRiftSpawnEvents {
                 random.nextInt(360),
                 0.0F
         );
+
+        float flux = aura.getFlux(spawnPos);
+        double size = Math.sqrt(flux * 3.0F);
+        if (!(size > 5.0D)) return null;
+
+        float cost = (float) size;
+        if (aura.drainFlux(spawnPos, cost, true) < cost) return null;
         // BETA26 only debits Flux after the entity has been accepted by the world.
         if (!level.addFreshEntity(rift)) return null;
 
