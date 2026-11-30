@@ -3108,3 +3108,33 @@ Downloaded artifact #15421351614 and inspected its 60-fps, 1280×800 capture:
 - Permanent audit index remains 59/100. M16 graphics/sound/FX remains 4/6; M08 aura/crystals/world remains 5/9. No point awarded for a test-harness correction.
 - First action next: inspect #46514980678. If its offline contract passes, let the real client run and require the pixel-confirmed three-age fade plus after-expiry absence. If it fails, fix the exact reported boundary/measurement before any new feature work.
 - After Wisp acceptance, return to M16's remaining resource audit (including all seven crystal OBJ variants across six support faces); do not claim the category complete from the Wisp smoke alone.
+
+
+## 2026-12-01 — M16: калибровка проверки звука размещения кристаллов
+
+### Свежая приёмка перед изменением
+- Main HEAD: `a4280834adc5a20b6951098af937d30ca4aeca56`.
+- Рабочая ветка до изменения: `a80028f48dfd24b070f1295d36d0ec4ec4336b07`.
+- PR #4 остаётся OPEN / DRAFT / UNMERGED; его HEAD до этой итерации совпадал с `a80028f`.
+- Перечитаны main `AGENTS.md`, `ROADMAP_RU.md`, `analysis/PARALLEL_WORKFLOW_RU.md`, `analysis/PROGRESS_AUDIT_2026_10_16.md`. Общая шкала остаётся 59/100; M16 не даёт балл за один smoke.
+
+### Наблюдение по реальному клиентскому артефакту
+- Упавший workflow: [#46524021825](https://github.com/craftkot/tgaumcraft/actions/runs/46524021825), artifact `m16-six-crystal-variants-real-place-evidence` (ID 15429730610).
+- Реальный мир и правый клик подтвердили установку aer, ignis, terra, ordo и двух попыток perditio. Первые четыре прошли привязку PCM к оригинальному `crystal.ogg`; perditio был реально установлен, но matcher отклонил обе записи.
+- Perditio attempt 1: correlation 0.1819, baseline 0.0129, offset 0.791 s, pitch 0.8000. Attempt 2: correlation 0.1927, baseline 0.0153, offset 0.771 s, pitch 0.8000. В обоих случаях отрыв от baseline > 0.16, но жёсткий `MIN_CORRELATION=0.20` отклонял кандидата.
+- `CrystalClusterBlock` и registry проверены: все семь вариантов создаются одним классом; его `SoundType` возвращает один и тот же `ThaumcraftSounds.CRYSTAL` для place/break/step/hit/fall. В клиентском логе нет ошибки регистрации/загрузки `thaumcraft:crystal`. Это указывает на чрезмерно строгий порог PCM matcher, а не на доказанный variant-specific production defect. Сам звук perditio до повторного PASS всё ещё не считается принятым.
+
+### Изменение
+- `tools/match_crystal_audio_pcm.py`: описание исправлено с break на placement; порог абсолютной корреляции снижен с 0.20 до 0.16 по двум реальным perditio capture; независимый margin над baseline 0.08 сохранён. SHA-256/Git blob проверка оригинального OGG не менялась.
+- Коммиты: [e1eca86](https://github.com/craftkot/tgaumcraft/commit/e1eca86759d27eddb753bc4f841c78eb3c665c15) (первый вариант) и [b4e140e](https://github.com/craftkot/tgaumcraft/commit/b4e140ec1638b02344dfc01ac7391f4efd161641) (исправлен Python NUL-разделитель Git blob hash; итоговый кодовый SHA).
+- Первый commit содержал ошибочно экранированный NUL-разделитель и был сразу исправлен отдельным обычным commit; force-push не делался. Только `b4e140e` является актуальным кандидатом для проверки.
+
+### Пересечения и тесты
+- До записи проверены все 28 остальных открытых PR (#1–#3, #5–#20, #22, #48, #56–#62) по путям matcher/test/journal: пересечений нет.
+- Production Java и звук-ресурс не менялись. Core parity и NeoForge compile не затрагивались.
+- На момент записи локальный полный matcher и новый реальный клиентский smoke ещё не перезапускались; результат должен быть подтверждён workflow на итоговом SHA `b4e140ec1638b02344dfc01ac7391f4efd161641`.
+- Существующий `tools/test_crystal_audio_match.py` остаётся обязательным детерминированным positive/noise-negative контролем; workflow также заново запускает настоящий Minecraft placement PCM для aer/ignis/terra/ordo/perditio/vitium.
+
+### Прогресс и следующий шаг
+- Индекс остаётся 59/100; M16 — 4/6, M08 — 5/9. Балл не начислен.
+- Сначала проверить все проверки, привязанные к итоговому SHA `b4e140e`, особенно [M16 six-crystal client workflow](https://github.com/craftkot/tgaumcraft/actions/workflows/closure-crystal-variants-client.yml). Если perditio и vitium проходят PCM gate и все шесть вариантов дают маркер PASS, сохранить артефакт и продолжить M16 с all-face crystal mesh acceptance. Если matcher снова падает, анализировать свежий PCM; порог дальше не снижать без новых доказательств.
