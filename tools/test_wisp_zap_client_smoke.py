@@ -1405,31 +1405,31 @@ def _test_video_frame_extraction(generated: str) -> None:
             if index == 23:
                 # A pre-marker beam must not be assigned to age 1.
                 alpha = 1.0
-                line = (0, 300, 480, 600)
+                line = (190, 500, 465, 590)
             elif 24 <= index <= 25:
                 # The first capture frames can still show the previous swapchain image.
                 alpha = 1.0
-                line = (0, 300, 380 if index == 25 else 480, 600)
+                line = (190, 500, 390 if index == 25 else 465, 590)
             elif 26 <= index <= 29:
                 # Settled BETA26 age 1 uses the 2/3 alpha.
                 alpha = 2.0 / 3.0
-                line = (0, 300, 480, 600)
+                line = (190, 500, 465, 590)
             elif 30 <= index <= 31:
                 # The swapchain can lag the age-2 callback by a refresh or two.
                 alpha = 2.0 / 3.0
-                line = (0, 300, 380 if index == 31 else 480, 600)
+                line = (190, 500, 390 if index == 31 else 465, 590)
             elif 32 <= index <= 35:
                 # Settled BETA26 age 2 uses the 1/3 alpha.
                 alpha = 1.0 / 3.0
-                line = (0, 300, 480, 600)
+                line = (190, 500, 465, 590)
             elif 36 <= index <= 37:
                 # The first age-3 capture can still show the prior age.
                 alpha = 1.0 / 3.0
-                line = (0, 300, 380 if index == 37 else 480, 600)
+                line = (190, 500, 390 if index == 37 else 465, 590)
             elif index == 38:
                 # BETA26's age-3 alpha reaches the 0.1 floor before expiry.
                 alpha = 0.1
-                line = (0, 300, 480, 600)
+                line = (190, 500, 465, 590)
             write_bolt_png(
                 frame_dir / f"frame-{index:03d}.png",
                 line=line,
@@ -1544,7 +1544,7 @@ def _test_video_frame_extraction(generated: str) -> None:
             (3, screenshots / "82-wisp-zap-frame-c.png"),
         )
         cycle_errors, visible_ages, _ = verify_wisp_zap_client.verify_bolt_cycle(
-            age_frames, after, baseline
+            age_frames, after, baseline, roi=verify_wisp_zap_client.BOLT_CAPTURE_ROI
         )
         assert not cycle_errors and [age for age, _ in visible_ages] == [1, 2, 3], (
             cycle_errors, [age for age, _ in visible_ages]
@@ -1552,7 +1552,8 @@ def _test_video_frame_extraction(generated: str) -> None:
         mislabeled_age_one = root / "mislabeled-age-one.png"
         shutil.copyfile(age_frames[1][1], mislabeled_age_one)
         fade_errors, _, _ = verify_wisp_zap_client.verify_bolt_cycle(
-            ((1, mislabeled_age_one), age_frames[1], age_frames[2]), after, baseline
+            ((1, mislabeled_age_one), age_frames[1], age_frames[2]), after, baseline,
+            roi=verify_wisp_zap_client.BOLT_CAPTURE_ROI,
         )
         assert any("BETA26 age-1 > age-2 > age-3 fade" in error for error in fade_errors), fade_errors
 
@@ -2850,16 +2851,28 @@ def main() -> int:
             elif name in verify_wisp_zap_client.BASELINE_SCREENSHOTS:
                 write_png(target, None)
             elif name == "80-wisp-zap-frame-a.png":
-                write_bolt_png(target, alpha=2.0 / 3.0)
+                write_bolt_png(
+                    target, line=(190, 500, 465, 590), alpha=2.0 / 3.0,
+                    source_center=(190, 500), source_radius=36,
+                    extra_delta_rect=(430, 320, 560, 610),
+                )
             elif name == "81-wisp-zap-frame-b.png":
-                write_bolt_png(target, alpha=1.0 / 3.0)
+                write_bolt_png(
+                    target, line=(190, 500, 465, 590), alpha=1.0 / 3.0,
+                    source_center=(190, 500), source_radius=36,
+                    extra_delta_rect=(430, 320, 560, 610),
+                )
             elif name == "82-wisp-zap-frame-c.png":
-                write_bolt_png(target, alpha=0.1)
+                write_bolt_png(
+                    target, line=(190, 500, 465, 590), alpha=0.1,
+                    source_center=(190, 500), source_radius=36,
+                    extra_delta_rect=(430, 320, 560, 610),
+                )
             elif name == verify_wisp_zap_client.BOLT_BASELINE_SCREENSHOT:
                 # The latest pre-payload control can be off the moving Wisp; it must match the camera/scene.
-                write_bolt_png(target, line=None, source_center=None)
+                write_bolt_png(target, line=None, source_center=(190, 500), source_radius=16)
             elif name == "83-wisp-zap-after-expiry.png":
-                write_bolt_png(target, line=None)
+                write_bolt_png(target, line=None, source_center=(190, 500), source_radius=16)
             else:
                 target.write_bytes(b"\x89PNG\r\n\x1a\n" + b"x" * 256)
         positive = root / "aim-positive.png"
