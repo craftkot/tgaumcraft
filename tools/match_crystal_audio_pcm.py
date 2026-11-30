@@ -65,7 +65,7 @@ def check_samples(quiet: np.ndarray, event: np.ndarray,
 
 def check_files(baseline: Path, event: Path, original: Path):
     data = original.read_bytes()
-    blob = hashlib.sha1(b"blob " + str(len(data)).encode() + b"\\0" + data).hexdigest()
+    blob = hashlib.sha1(b"blob " + str(len(data)).encode() + b"\0" + data).hexdigest()
     if blob != ORIGINAL_GIT_BLOB:
         raise AssertionError(f"Wrong crystal.ogg Git blob {blob}")
     return check_samples(decode(baseline, raw=True), decode(event, raw=True),
