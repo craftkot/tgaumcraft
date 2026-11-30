@@ -18,6 +18,9 @@ required = (
     "thaumcraft:crucible",
     "minecraft:magma_block",
     "/tp @p 250.5 152 249.5 0 55",
+    "weapon.mainhand with minecraft:water_bucket",
+    "CRUCIBLE_WATER_BUCKET_READY",
+    "CRUCIBLE_WATER_BUCKET_CONSUMED",
     "Water:1000",
     "CRUCIBLE_REAL_HEAT_BOILING=PASS",
     "tc_crucible_sink.monitor",
@@ -33,6 +36,8 @@ control = body.index("/playsound thaumcraft:bubble block")
 summon = body.index("/summon minecraft:item")
 actual_match = body.rindex("match_crucible_bubble_audio_pcm.py")
 assert control < summon < actual_match
+assert body.index("CRUCIBLE_WATER_BUCKET_READY") < body.index("xdotool click 3")
+assert body.index("xdotool click 3") < body.index("CRUCIBLE_WATER_BUCKET_CONSUMED")
 assert body.count("match_crucible_bubble_audio_pcm.py") == 2
 assert "/data merge block" not in body, "the smoke must use the real bucket and heat lifecycle"
 print("Crucible real-client driver contract: PASS (real bucket, real heat, dropped item, isolated PCM and no synthetic NBT)")
