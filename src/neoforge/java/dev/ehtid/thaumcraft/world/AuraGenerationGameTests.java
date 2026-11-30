@@ -628,34 +628,35 @@ public final class AuraGenerationGameTests {
         // ServerLevel.addFreshEntity may be called while the GameTest ticker is
         // running. Do not assume the entity manager has published the new UUID
         // into its query index on the very next scheduled callback.
-        awaitFluxRiftRegistration(helper, level, successArea, spawnAttempt, 20, () -> {
+        final FluxRiftEntity acceptedRift = spawnAttempt;
+        awaitFluxRiftRegistration(helper, level, successArea, acceptedRift, 20, () -> {
             if (riftChunkPlayer.tickCount <= 0) {
                 throw new AssertionError("Remote Flux Rift fixture player did not enter entity ticking");
             }
             System.out.println("TC_GAMETEST_FLUX_RIFT_TICKING_PLAYER=PASS role=spawn ticks="
                     + riftChunkPlayer.tickCount);
             var spawned = level.getEntitiesOfClass(FluxRiftEntity.class, successArea);
-            var registered = level.getEntity(spawnAttempt.getUUID());
-            boolean directPresent = registered == spawnAttempt;
+            var registered = level.getEntity(acceptedRift.getUUID());
+            boolean directPresent = registered == acceptedRift;
             boolean chunkLoaded = level.getChunkSource().getChunkNow(
-                    spawnAttempt.blockPosition().getX() >> 4,
-                    spawnAttempt.blockPosition().getZ() >> 4) != null;
+                    acceptedRift.blockPosition().getX() >> 4,
+                    acceptedRift.blockPosition().getZ() >> 4) != null;
             int expectedSize = (int) Math.sqrt(3000.0D);
             float expectedFlux = 1000.0F - (float) Math.sqrt(3000.0D);
-            if (!directPresent || spawnAttempt.isRemoved() || spawned.size() != 1
-                    || spawned.get(0) != spawnAttempt
-                    || spawnAttempt.getRiftSize() != expectedSize
+            if (!directPresent || acceptedRift.isRemoved() || spawned.size() != 1
+                    || spawned.get(0) != acceptedRift
+                    || acceptedRift.getRiftSize() != expectedSize
                     || Math.abs(successful.getFlux(sample) - expectedFlux) > 0.001F) {
-                AABB bounds = spawnAttempt.getBoundingBox();
+                AABB bounds = acceptedRift.getBoundingBox();
                 throw new AssertionError("Flux Rift spawn/debit transaction mismatch after entity-manager registration: entities="
-                        + spawned.size() + " directPresent=" + directPresent + " removed=" + spawnAttempt.isRemoved()
-                        + " chunkLoaded=" + chunkLoaded + " pos=" + spawnAttempt.position()
+                        + spawned.size() + " directPresent=" + directPresent + " removed=" + acceptedRift.isRemoved()
+                        + " chunkLoaded=" + chunkLoaded + " pos=" + acceptedRift.position()
                         + " bounds=" + bounds + " intersectsQuery=" + successArea.intersects(bounds)
-                        + " uuid=" + spawnAttempt.getUUID()
+                        + " uuid=" + acceptedRift.getUUID()
                         + " flux=" + successful.getFlux(sample) + " expected=" + expectedFlux);
             }
 
-            FluxRiftEntity rift = spawnAttempt;
+            FluxRiftEntity rift = acceptedRift;
             int expectedPoints = ((int) Math.ceil(expectedSize / 3.0F)) * 2 + 2;
             var geometry = rift.getGeometry();
             if (geometry.size() != expectedPoints
