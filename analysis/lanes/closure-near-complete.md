@@ -3132,7 +3132,7 @@ Downloaded artifact #15421351614 and inspected its 60-fps, 1280×800 capture:
 ### Пересечения и тесты
 - До записи проверены все 28 остальных открытых PR (#1–#3, #5–#20, #22, #48, #56–#62) по путям matcher/test/journal: пересечений нет.
 - Production Java и звук-ресурс не менялись. Core parity и NeoForge compile не затрагивались.
-- На момент записи локальный полный matcher и новый реальный клиентский smoke ещё не перезапускались; результат должен быть подтверждён workflow на итоговом SHA `b4e140ec1638b02344dfc01ac7391f4efd161641`.
+- После записи локально повторно прогнан matcher на неизменённых PCM из реального клиента (artifact #46524022200) и оригинальном `crystal.ogg`, извлечённом из JAR успешного Full Port CI #46524021773 с проверенным Git blob SHA: aer 0.3686 PASS, ignis 0.2416 PASS, terra 0.2552 PASS, ordo 0.4540 PASS, perditio attempt 1 0.1819 PASS, perditio attempt 2 0.1927 PASS. Дополнительно локально выполнен расширенный ad-hoc negative control: точный pitched-source positive PASS, низкоуровневый шум-only FAIL как ожидается, высокоуровневый шум-only (RMS≈0.179) также FAIL как ожидается. Это локальная повторная обработка старого игрового артефакта, не новый клиентский запуск; новый GitHub workflow на SHA `b4e140ec1638b02344dfc01ac7391f4efd161641` всё ещё должен дать PASS.
 - Существующий `tools/test_crystal_audio_match.py` остаётся обязательным детерминированным positive/noise-negative контролем; workflow также заново запускает настоящий Minecraft placement PCM для aer/ignis/terra/ordo/perditio/vitium.
 
 ### Прогресс и следующий шаг
