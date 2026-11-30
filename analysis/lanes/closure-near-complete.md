@@ -2950,3 +2950,9 @@ This refinement supersedes the earlier temporary 10% mean-threshold note; no pro
 - Added a required native GameTest to AuraGenerationGameTests: it checks stable same-dimension identity, distinct Nether/End stream identity, verifies the world RNG's next value is unchanged by aura simulation, and checks the exact three shuffle draws plus one BETA26 conversion roll.
 - Code/test commit: pending. Aura/Crystal GameTests and Full Port CI: pending. No real-client test is required for this internal server RNG isolation; no audit point is awarded. Fixed index remains 59/100, M08 5/9, M16 4/6.
 - PR #4 remains OPEN / DRAFT / UNMERGED; main HEAD a4280834adc5a20b6951098af937d30ca4aeca56. No merge or force-push.
+
+### 2026-11-30 — RNG GameTest isolation correction
+
+- First exact-SHA Aura/Crystal run [#46400680672](https://github.com/craftkot/tgaumcraft/actions/runs/46400680672) compiled and executed the new test; it emitted TC_GAMETEST_AURA_DEDICATED_RNG=PASS. The suite then crashed in the existing Flux Rift spawn-registration GameTest, before the aggregate pass summary. The test had seeded the shared Overworld RandomSource, which can perturb concurrently scheduled world tests even though the aura assertions themselves passed.
+- Corrected the test fixture only: run the RNG-consumption assertion in the End dimension (falling back to Nether), use its isolated ServerLevel RandomSource, and reseed that test-only stream after the assertion. Production code remains unchanged. This removes cross-test mutation of the Overworld RNG; rerun required before accepting the M08 change.
+- Test-isolation follow-up commit: pending. No audit point is awarded; fixed index remains 59/100.
