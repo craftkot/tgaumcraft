@@ -296,10 +296,18 @@ public final class AuraGenerationGameTests {
 
         ServerLevel overworld = helper.getLevel();
         BlockPos anchor = helper.absolutePos(new BlockPos(8, 2, 8));
-        int overworldChunkX = anchor.getX() >> 4;
-        int overworldChunkZ = anchor.getZ() >> 4;
-        BlockPos overworldTrigger = new BlockPos(overworldChunkX * 16, 0, overworldChunkZ * 16);
-        long overworldSeed = 0x4245544132365052L;
+        int overworldChunkX = (anchor.getX() >> 4) + 1024;
+        int overworldChunkZ = (anchor.getZ() >> 4) + 1024;
+        ChunkPos overworldChunk = new ChunkPos(overworldChunkX, overworldChunkZ);
+        overworld.getChunkSource().addRegionTicket(
+                FLUX_RIFT_TEST_TICKET, overworldChunk, 2, overworldChunk, true);
+        FakePlayer overworldTickingPlayer = null;
+        try {
+            overworld.getChunk(overworldChunkX, overworldChunkZ);
+            overworldTickingPlayer = spawnChunkTickingPlayer(
+                    overworld, overworldChunkX, overworldChunkZ, "rift-overworld-coordinate-gametest");
+            BlockPos overworldTrigger = new BlockPos(overworldChunkX * 16, 0, overworldChunkZ * 16);
+            long overworldSeed = 0x4245544132365052L;
         RandomSource overworldExpected = RandomSource.create(overworldSeed);
         int expectedOverworldX = overworldTrigger.getX() + overworldExpected.nextInt(16);
         int expectedOverworldZ = overworldTrigger.getZ() + overworldExpected.nextInt(16);
@@ -351,10 +359,17 @@ public final class AuraGenerationGameTests {
                     + " actual=" + overworldActual + " size=" + overworldRift.getRiftSize()
                     + " flux=" + overworldAura.getFlux(overworldSample));
         }
-        overworldRift.discard();
-        System.out.println("TC_GAMETEST_FLUX_RIFT_COORDINATE_OVERWORLD=PASS "
-                + "x=" + expectedOverworldX + " z=" + expectedOverworldZ
-                + " precipitationY=" + (fluidY + 1) + " liquidIncluded=YES");
+            overworldRift.discard();
+            System.out.println("TC_GAMETEST_FLUX_RIFT_COORDINATE_OVERWORLD=PASS "
+                    + "x=" + expectedOverworldX + " z=" + expectedOverworldZ
+                    + " precipitationY=" + (fluidY + 1) + " liquidIncluded=YES");
+        } finally {
+            if (overworldTickingPlayer != null) {
+                overworldTickingPlayer.discard();
+            }
+            overworld.getChunkSource().removeRegionTicket(
+                    FLUX_RIFT_TEST_TICKET, overworldChunk, 2, overworldChunk, true);
+        }
 
         ServerLevel nether = overworld.getServer().getLevel(Level.NETHER);
         if (nether == null || nether.dimensionType().hasSkyLight()) {
