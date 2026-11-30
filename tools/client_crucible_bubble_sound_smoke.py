@@ -84,7 +84,7 @@ body = r'''
 
   # Fill through the real water-bucket interaction; do not write BlockEntity NBT.
   send_chat '/item replace entity @p hotbar.0 with minecraft:water_bucket 1'
-  send_chat '/tp @p 250.5 152 249.5 0 39'
+  # Target the north rim; the BETA26 bowl is hollow and its center is not ray-pickable.\n  send_chat '/tp @p 250.5 152 249.5 0 55'
   xdotool key --clearmodifiers 1
   sleep 0.5
   xdotool click 3

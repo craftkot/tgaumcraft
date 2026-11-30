@@ -17,6 +17,7 @@ body = generated.split("CRUCIBLE_BUBBLE_REAL_WORLD=YES", 1)[1]
 required = (
     "thaumcraft:crucible",
     "minecraft:magma_block",
+    "/tp @p 250.5 152 249.5 0 55",
     "Water:1000",
     "CRUCIBLE_REAL_HEAT_BOILING=PASS",
     "tc_crucible_sink.monitor",
