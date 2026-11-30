@@ -35,18 +35,35 @@ public final class FluxRiftSpawnEvents {
 
     @SubscribeEvent
     public static void onLevelTick(LevelTickEvent.Post event) {
-        if (!(event.getLevel() instanceof ServerLevel level)) return;
+        onLevelTick(event, DIMENSION_CADENCE, null);
+    }
+
+    /**
+     * Shared BETA26 level-tick consumer. The package-private overload lets the
+     * native GameTest supply isolated cadence/aura state while exercising the
+     * exact production decision and spawn path without mutating global state.
+     *
+     * @return the spawned Rift when this due tick consumes a successful trigger; otherwise null
+     */
+    static FluxRiftEntity onLevelTick(
+            LevelTickEvent.Post event,
+            Map<ResourceKey<Level>, LegacyFluxRiftSpawnCadence> cadenceByDimension,
+            ThaumcraftAuraSavedData auraOverride
+    ) {
+        if (!(event.getLevel() instanceof ServerLevel level)) return null;
 
         // BETA26 ServerEvents.tick increments a counter per dimension and only
         // consumes AuraHandler.riftTrigger when that counter is divisible by 20.
         // Advance even before aura data exists so each dimension keeps its own
         // source-era cadence from the first level tick.
-        LegacyFluxRiftSpawnCadence cadence = DIMENSION_CADENCE.computeIfAbsent(
+        LegacyFluxRiftSpawnCadence cadence = cadenceByDimension.computeIfAbsent(
                 level.dimension(), ignored -> new LegacyFluxRiftSpawnCadence());
-        if (!cadence.advanceAndShouldConsume()) return;
+        if (!cadence.advanceAndShouldConsume()) return null;
 
-        ThaumcraftAuraSavedData aura = ThaumcraftAuraSavedData.getIfPresent(level);
-        if (aura != null) consumePendingTrigger(level, aura);
+        ThaumcraftAuraSavedData aura = auraOverride != null
+                ? auraOverride
+                : ThaumcraftAuraSavedData.getIfPresent(level);
+        return aura == null ? null : consumePendingTriggerEntity(level, aura);
     }
 
     @SubscribeEvent
