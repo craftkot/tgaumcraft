@@ -17,9 +17,10 @@ body = generated.split("CRUCIBLE_BUBBLE_REAL_WORLD=YES", 1)[1]
 required = (
     "thaumcraft:crucible",
     "minecraft:magma_block",
-    "/tp @p 250.5 152 249.5 0 55",
+    "/tp @p 250.5 150 248.5 0 0",
     "weapon.mainhand with minecraft:water_bucket",
     "CRUCIBLE_WATER_BUCKET_READY",
+    "CRUCIBLE_WATER_APPROACH_CLEAR",
     "/gamemode survival",
     "CRUCIBLE_WATER_BUCKET_CONSUMED",
     "Water:1000",
@@ -37,9 +38,15 @@ control = body.index("/playsound thaumcraft:bubble block")
 summon = body.index("/summon minecraft:item")
 actual_match = body.rindex("match_crucible_bubble_audio_pcm.py")
 assert control < summon < actual_match
-teleport_line = "send_chat_aimed '/tp @p 250.5 152 249.5 0 55'"
+teleport_line = "send_chat_aimed '/tp @p 250.5 150 248.5 0 0'"
+approach_line = "send_chat '/execute if block 250 151 250 minecraft:air run say CRUCIBLE_WATER_APPROACH_CLEAR'"
+assert approach_line in [line.strip() for line in body.splitlines()], (
+    "The block directly in front of the Crucible must remain air for the bucket ray"
+)
+assert body.index(approach_line) < body.index(teleport_line)
+assert "send_chat '/fill 249 151 248 251 151 250 minecraft:stone'" not in body
 assert teleport_line in [line.strip() for line in body.splitlines()], (
-    "Crucible teleport must be an executable aimed-chat command, not swallowed by a comment"
+    "Crucible must be approached from the lower floor and aimed horizontally at the north wall"
 )
 aimed_call = teleport_line
 move_line = 'xdotool mousemove --sync "$bucket_click_x" "$bucket_click_y"'
