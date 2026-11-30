@@ -41,16 +41,22 @@ teleport_line = "send_chat '/tp @p 250.5 152 249.5 0 55'"
 assert teleport_line in [line.strip() for line in body.splitlines()], (
     "Crucible teleport must be an executable shell line, not swallowed by a comment"
 )
-focus_line = 'xdotool windowfocus --sync "$WIN"'
+aimed_call = "send_chat_aimed '/tp @p 250.5 152 249.5 0 55'"
 move_line = 'xdotool mousemove --sync "$bucket_click_x" "$bucket_click_y"'
 click_line = 'xdotool click --clearmodifiers 3'
-assert focus_line in body
+assert "send_chat_aimed() {" in body
+assert aimed_call in body
 assert move_line in body
 assert click_line in body
 assert "CRUCIBLE_WATER_BUCKET_CLICK=" in body
 assert "CRUCIBLE_WATER_BUCKET_POINTER=" in body
 assert "windowactivate --sync" not in body
-assert body.index(teleport_line) < body.index(focus_line) < body.index(move_line) < body.index(click_line)
+assert "windowfocus --sync" not in body
+aimed_function = body.split("send_chat_aimed() {", 1)[1].split("\n  }\n", 1)[0]
+assert aimed_function.index("xdotool type") < aimed_function.index(move_line)
+assert aimed_function.index(move_line) < aimed_function.index("xdotool key --clearmodifiers Return")
+assert body.index(aimed_call) < body.index(click_line)
+assert move_line not in body[body.index(aimed_call):], "Do not move a captured cursor after teleport"
 survival_line = "send_chat '/gamemode survival'"
 creative_after_fill_line = "send_chat '/gamemode creative'"
 assert survival_line in body
