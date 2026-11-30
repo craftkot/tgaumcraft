@@ -78,7 +78,6 @@ body = r'''
   send_chat '/fill 248 150 248 252 154 253 minecraft:air'
   send_chat '/setblock 250 150 251 minecraft:magma_block'
   send_chat '/setblock 250 151 251 thaumcraft:crucible'
-  send_chat '/fill 249 151 248 251 151 250 minecraft:stone'
   send_chat '/execute if block 250 151 251 thaumcraft:crucible run say CRUCIBLE_BUBBLE_BLOCK_READY'
   assert_log_marker 'CRUCIBLE_BUBBLE_BLOCK_READY'
 
@@ -92,9 +91,9 @@ body = r'''
   send_chat '/data get entity @p SelectedItem'
   send_chat '/execute if items entity @p weapon.mainhand minecraft:water_bucket run say CRUCIBLE_WATER_BUCKET_READY'
   assert_log_marker 'CRUCIBLE_WATER_BUCKET_READY'
-  # Aim at the north wall just below its upper rim; the bowl centre is hollow.
-  # Moving the pointer after the world has grabbed it rotates the camera. Move
-  # to the crosshair while chat has released the cursor, then close chat and click.
+  # Stand on the original lower stone floor, with the approach block directly
+  # north of the player left AIR. This gives an unobstructed horizontal ray to
+  # the Crucible's north wall; the bowl centre itself is hollow.
   send_chat_aimed() {
     local command="$1" window_geometry bucket_click_x bucket_click_y pointer_state
     local X Y WIDTH HEIGHT WINDOW SCREEN
@@ -113,7 +112,9 @@ body = r'''
     xdotool key --clearmodifiers Return
     sleep 4
   }
-  send_chat_aimed '/tp @p 250.5 152 249.5 0 55'
+  send_chat '/execute if block 250 151 250 minecraft:air run say CRUCIBLE_WATER_APPROACH_CLEAR'
+  assert_log_marker 'CRUCIBLE_WATER_APPROACH_CLEAR'
+  send_chat_aimed '/tp @p 250.5 150 248.5 0 0'
   focused_window="$(xdotool getwindowfocus)"
   if [ "$focused_window" != "$WIN" ]; then
     echo "CRUCIBLE_MINECRAFT_WINDOW_NOT_FOCUSED expected=$WIN actual=$focused_window" \
