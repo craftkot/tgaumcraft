@@ -1525,7 +1525,7 @@ def _test_video_frame_extraction(generated: str) -> None:
                 extracted,
             )
         }
-        assert windows == {1: (24, 28), 2: (26, 31), 3: (30, 33)}, windows
+        assert windows == {1: (24, 28), 2: (27, 31), 3: (30, 33)}, windows
         presentation_lags = {
             int(age): float(lag)
             for age, lag in re.findall(

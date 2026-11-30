@@ -999,9 +999,6 @@ def extract_video_frames(status_file: Path, video_file: Path, screenshot_dir: Pa
             frame_indices = [frame[4] for frame in selected]
             if frame_indices != sorted(frame_indices) or len(set(frame_indices)) != 3:
                 raise RuntimeError(f"selected video frame indices are not distinct/increasing: {frame_indices}")
-            frame_indices = [frame[4] for frame in selected]
-            if frame_indices != sorted(frame_indices) or len(set(frame_indices)) != 3:
-                raise RuntimeError(f"selected video frame indices are not distinct/increasing: {frame_indices}")
             capture_markers: list[str] = [
                 f"WISP_ZAP_VIDEO_FIRST_FRAME_MONOTONIC_NS={first_frame_monotonic_ns}",
                 f"WISP_ZAP_VIDEO_FIRST_FRAME_WALL_CLOCK_NS={frame_times_ns[0]}",
