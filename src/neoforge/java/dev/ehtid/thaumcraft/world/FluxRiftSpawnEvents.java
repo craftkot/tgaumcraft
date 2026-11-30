@@ -8,6 +8,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -71,19 +72,25 @@ public final class FluxRiftSpawnEvents {
 
     /** Package-visible for the native GameTest; this is the production spawn transaction. */
     static FluxRiftEntity trySpawnRiftEntity(ServerLevel level, ThaumcraftAuraSavedData aura, BlockPos trigger) {
+        return trySpawnRiftEntity(level, aura, trigger, level.getRandom());
+    }
+
+    /** Deterministic RNG seam for native GameTests; production delegates the level RNG above. */
+    static FluxRiftEntity trySpawnRiftEntity(
+            ServerLevel level, ThaumcraftAuraSavedData aura, BlockPos trigger, RandomSource random) {
         int triggerChunkX = trigger.getX() >> 4;
         int triggerChunkZ = trigger.getZ() >> 4;
         // Never force-load a trigger chunk after its transient request has aged.
         if (level.getChunkSource().getChunkNow(triggerChunkX, triggerChunkZ) == null) return null;
 
-        int x = trigger.getX() + level.getRandom().nextInt(16);
-        int z = trigger.getZ() + level.getRandom().nextInt(16);
+        int x = trigger.getX() + random.nextInt(16);
+        int z = trigger.getZ() + random.nextInt(16);
         BlockPos spawnPos = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING, new BlockPos(x, 0, z));
 
         if (!level.dimensionType().hasSkyLight()) {
             spawnPos = new BlockPos(x, 10, z);
             while (!level.isEmptyBlock(spawnPos)) {
-                int nextY = spawnPos.getY() + level.getRandom().nextInt(5) + 1;
+                int nextY = spawnPos.getY() + random.nextInt(5) + 1;
                 if (nextY > level.getMaxBuildHeight() - 5) return null;
                 spawnPos = new BlockPos(x, nextY, z);
             }
@@ -100,12 +107,12 @@ public final class FluxRiftSpawnEvents {
         if (aura.drainFlux(spawnPos, cost, true) < cost) return null;
 
         FluxRiftEntity rift = new FluxRiftEntity(FluxRiftRegistration.get(), level);
-        rift.setRiftSeed(level.getRandom().nextInt());
+        rift.setRiftSeed(random.nextInt());
         rift.moveTo(
                 spawnPos.getX() + 0.5D,
                 spawnPos.getY() + 0.5D,
                 spawnPos.getZ() + 0.5D,
-                level.getRandom().nextInt(360),
+                random.nextInt(360),
                 0.0F
         );
         // BETA26 only debits Flux after the entity has been accepted by the world.
