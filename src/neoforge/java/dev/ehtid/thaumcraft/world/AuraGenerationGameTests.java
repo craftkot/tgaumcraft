@@ -302,6 +302,7 @@ public final class AuraGenerationGameTests {
         overworld.getChunkSource().addRegionTicket(
                 FLUX_RIFT_TEST_TICKET, overworldChunk, 2, overworldChunk, true);
         FakePlayer overworldTickingPlayer = null;
+        float expectedRemainingFlux = 1000.0F - (float) Math.sqrt(3000.0D);
         try {
             overworld.getChunk(overworldChunkX, overworldChunkZ);
             overworldTickingPlayer = spawnChunkTickingPlayer(
@@ -348,7 +349,6 @@ public final class AuraGenerationGameTests {
             throw new AssertionError("BETA26 Overworld Flux Rift did not spawn above the size threshold");
         }
         BlockPos overworldActual = overworldRift.blockPosition();
-        float expectedRemainingFlux = 1000.0F - (float) Math.sqrt(3000.0D);
         if (overworldActual.getX() != expectedOverworldX
                 || overworldActual.getZ() != expectedOverworldZ
                 || overworldActual.getY() != fluidY + 1
