@@ -3070,3 +3070,41 @@ This refinement supersedes the earlier temporary 10% mean-threshold note; no pro
 - Dedicated server: **Done (8.366s)**. A non-fatal `server.properties` load warning appeared before startup; the server nevertheless reached the normal Done marker.
 - JAR artifact uploaded: [artifact 15407917220](https://github.com/craftkot/tgaumcraft/actions/runs/46482539587/artifacts/15407917220), 3,728,955 bytes.
 - The separate Aura/Crystal native GameTests [#46482539854](https://github.com/craftkot/tgaumcraft/actions/runs/46482539854) are still **queued**. Full Port CI does not substitute for the required GameTest marker; the new LevelTickEvent integration remains unaccepted until that workflow passes.
+
+## 2026-11-30 — M16 Wisp zap: false-negative caused by framebuffer presentation latency
+
+Fresh repository state for this iteration:
+- main HEAD: a4280834adc5a20b6951098af937d30ca4aeca56; current audit blob: 469282b5bebab8a11778bbd9a4a55107a8e9791b.
+- Current parallel workflow instructions: f263b7cbef6722adfe158d43b59a63c66205cff1.
+- Working branch before this journal update: e18047bd7ababfd55f184397356ea755f0ac15d6.
+- PR #4 remains open, draft=true, base=main; no merge performed.
+
+### Verified prior results
+- Aura/Crystal GameTests #46503771215: SUCCESS. Both write and read phases report "All 42 required tests passed"; the runner's required LevelTickEvent/EventBus markers were satisfied.
+- Full Port CI #46503770958: SUCCESS on cd85ba9; NeoForge build completed and the dedicated server logged "Done (7.058s)!"; JAR artifact #15420590475 was uploaded.
+- Full Port CI #46514665949: SUCCESS on parent code/test SHA 123126902ba5b74fc987ae5905202fbc9e17730a.
+- Wisp client smoke #46503771184 failed only at video-frame association: the verifier searched the non-overlapping age-1 window [1336,1338) and did not find the bolt.
+
+### Artifact forensics and root cause
+Downloaded artifact #15421351614 and inspected its 60-fps, 1280×800 capture:
+- The actual additive Aer bolt is pixel-visible at frames 1339, 1341 and 1343.
+- Using the same ROI and detector thresholds, measured integrated Aer signal/length values were approximately 1921.9, 949.5 and 275.1; both successive fade ratios exceed the required 1.2.
+- The after-expiry screenshot contains no bolt.
+- Render callback markers timestamp the draw submission; the X11 capture presents the framebuffer 2.0–3.3 refreshes later. The first visible age-1 frame therefore lands after the next age marker. The previous disjoint-window rule rejected a real, visible effect. This is a verifier timing defect, not evidence of a missing production render.
+
+### Changes
+- Code/test SHA 123126902ba5b74fc987ae5905202fbc9e17730a: tools/verify_wisp_zap_client.py now searches bounded, overlapping four-refresh presentation windows, caches frame analysis, and selects a strictly increasing three-frame triplet that preserves BETA26 age-1 > age-2 > age-3 fade and stops before authoritative expiry. It records per-age presentation lag.
+- The same commit updates tools/test_wisp_zap_client_smoke.py with a 60-fps regression fixture containing a pre-marker bolt, overlapping age windows, stale age-2 output, and a post-expiry frame.
+- The first offline run #46514665933 exposed a fixture-only boundary error: ffprobe's frame 26 PTS is 333 ns before the age-2 marker, so the correct age-2 window begins at frame 27. Corrected in e18047bd7ababfd55f184397356ea755f0ac15d6; also removed a redundant duplicate increasing-index guard.
+- No production Java was changed because the downloaded real-client video proves the existing FXBolt geometry is rendered and fades. Do not describe this iteration as a gameplay renderer fix.
+
+### Validation status
+- Parent full CI #46514665949: PASS.
+- First Wisp workflow #46514665933: FAIL in the offline regression only, on the expected age-2 window start (expected 26, actual 27); no Minecraft client was launched in that failed run.
+- Exact corrected SHA e18047bd7ababfd55f184397356ea755f0ac15d6: Wisp client workflow #46514980678 and Full Port CI #46514980500 are QUEUED. No PASS is claimed for the corrected SHA yet.
+- Path-overlap audit checked all other open PRs #1–#3, #5–#22, #48, #56–#62 for tools/verify_wisp_zap_client.py, tools/test_wisp_zap_client_smoke.py and this lane journal; no overlaps were found. PR #4 is this lane's own PR.
+
+### Progress and next action
+- Permanent audit index remains 59/100. M16 graphics/sound/FX remains 4/6; M08 aura/crystals/world remains 5/9. No point awarded for a test-harness correction.
+- First action next: inspect #46514980678. If its offline contract passes, let the real client run and require the pixel-confirmed three-age fade plus after-expiry absence. If it fails, fix the exact reported boundary/measurement before any new feature work.
+- After Wisp acceptance, return to M16's remaining resource audit (including all seven crystal OBJ variants across six support faces); do not claim the category complete from the Wisp smoke alone.
