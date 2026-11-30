@@ -62,6 +62,7 @@ import java.util.Comparator;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Exercises the production aura population helper against five real
@@ -857,6 +858,84 @@ public final class AuraGenerationGameTests {
                     + damagedPigs + " removedItems=" + removedItems);
         }
         System.out.println("TC_GAMETEST_FLUX_RIFT_SEGMENT_ENTITY_EFFECTS=PASS damaged=YES items=REMOVED");
+    }
+
+
+    /**
+     * Exercises the complete registered event path: the server-tick aura
+     * processor creates the transient BETA26 trigger, then the level-tick
+     * subscriber consumes it and inserts the paid Rift. No event handler or
+     * aura-processing helper is called directly by this test.
+     */
+    @PrefixGameTestTemplate(false)
+    @GameTest(
+            template = "crystal_spread_empty",
+            templateNamespace = ThaumcraftPort.MOD_ID,
+            timeoutTicks = 160,
+            required = true
+    )
+    public static void spawnsFluxRiftThroughRegisteredAuraAndLevelTickEvents(GameTestHelper helper) {
+        if (isColdRestartReadPhase()) {
+            System.out.println("TC_GAMETEST_FLUX_RIFT_EVENT_BUS_SKIPPED_PHASE=read");
+            helper.succeed();
+            return;
+        }
+
+        ServerLevel level = helper.getLevel();
+        BlockPos anchor = helper.absolutePos(new BlockPos(8, 2, 8));
+        ThaumcraftAuraSavedData aura = ThaumcraftAuraSavedData.get(level);
+
+        int chunkX = 0;
+        int chunkZ = 0;
+        BlockPos sample = null;
+        for (int attempt = 0; attempt < 32; attempt++) {
+            int candidateX = (anchor.getX() >> 4) + 4096 + attempt * 256;
+            int candidateZ = (anchor.getZ() >> 4) + 4096 + attempt * 256;
+            BlockPos candidate = new BlockPos(candidateX * 16 + 8, 0, candidateZ * 16 + 8);
+            if (!aura.hasChunk(candidate)) {
+                chunkX = candidateX;
+                chunkZ = candidateZ;
+                sample = candidate;
+                break;
+            }
+        }
+        if (sample == null) {
+            throw new AssertionError("Unable to find an unused persisted aura chunk for the event-bus fixture");
+        }
+
+        final int fixtureChunkX = chunkX;
+        final int fixtureChunkZ = chunkZ;
+        final BlockPos fixtureSample = sample;
+        ChunkPos fixtureChunk = new ChunkPos(fixtureChunkX, fixtureChunkZ);
+        BlockPos trigger = new BlockPos(fixtureChunkX * 16, 0, fixtureChunkZ * 16);
+        if (FluxRiftSpawnEvents.hasNearbyRift(level, trigger)) {
+            throw new AssertionError("Event-bus Flux Rift fixture must start without a nearby Rift");
+        }
+
+        level.getChunkSource().addRegionTicket(
+                FLUX_RIFT_TEST_TICKET, fixtureChunk, 2, fixtureChunk, true);
+        level.getChunk(fixtureChunkX, fixtureChunkZ);
+        FakePlayer tickingPlayer = spawnChunkTickingPlayer(
+                level, fixtureChunkX, fixtureChunkZ, "rift-event-bus-gametest");
+
+        // A 5000-Flux record gives the original strict probability roll a
+        // guaranteed pass (< 1.0) while preserving the source size/debit path.
+        aura.putChunk(fixtureSample, (short) 100, 0.0F, 5000.0F);
+        level.setDayTime(level.getDayTime() + 1L);
+
+        AtomicReference<FluxRiftEntity> spawned = new AtomicReference<>();
+        java.util.function.Consumer<EntityJoinLevelEvent> observer = event -> {
+            if (event.getLevel() == level
+                    && event.getEntity() instanceof FluxRiftEntity rift
+                    && (rift.blockPosition().getX() >> 4) == fixtureChunkX
+                    && (rift.blockPosition().getZ() >> 4) == fixtureChunkZ) {
+                spawned.compareAndSet(null, rift);
+            }
+        };
+        NeoForge.EVENT_BUS.addListener(observer);
+        awaitFluxRiftEventBusAcceptance(
+                helper, level, fixtureChunk, aura, fixtureSample,
+                tickingPlayer, spawned, observer, 80);
     }
 
     @SuppressWarnings("deprecation")
@@ -1978,6 +2057,112 @@ public final class AuraGenerationGameTests {
         System.out.println("TC_GAMETEST_AURA_RIFT_TRIGGER=PASS threshold=75.0 chance=0.016 position=chunk_origin transient=YES loaded_only=YES unloaded_skipped=YES");
     }
 
+
+
+    private static void awaitFluxRiftEventBusAcceptance(
+            GameTestHelper helper,
+            ServerLevel level,
+            ChunkPos fixtureChunk,
+            ThaumcraftAuraSavedData aura,
+            BlockPos sample,
+            FakePlayer tickingPlayer,
+            AtomicReference<FluxRiftEntity> spawned,
+            java.util.function.Consumer<EntityJoinLevelEvent> observer,
+            int remainingTicks
+    ) {
+        helper.runAfterDelay(1L, () -> {
+            // Keep the source-era world-time gate moving even in a test world
+            // whose daylight-cycle gamerule may have been changed by another test.
+            level.setDayTime(level.getDayTime() + 1L);
+            FluxRiftEntity rift = spawned.get();
+            if (rift != null
+                    && level.getEntity(rift.getUUID()) == rift
+                    && !rift.isRemoved()
+                    && rift.tickCount > 0) {
+                try {
+                    int originX = fixtureChunk.x * 16;
+                    int originZ = fixtureChunk.z * 16;
+                    BlockPos spawnPos = rift.blockPosition();
+                    int localX = spawnPos.getX() - originX;
+                    int localZ = spawnPos.getZ() - originZ;
+                    int expectedSize = (int) Math.sqrt(5000.0D * 3.0D);
+                    float expectedFlux = 5000.0F - (float) Math.sqrt(5000.0D * 3.0D);
+                    int expectedY = level.getHeightmapPos(
+                            Heightmap.Types.MOTION_BLOCKING,
+                            new BlockPos(spawnPos.getX(), 0, spawnPos.getZ())
+                    ).getY();
+                    AABB searchArea = new AABB(
+                            originX - 128.0D, level.getMinBuildHeight(), originZ - 128.0D,
+                            originX + 144.0D, level.getMaxBuildHeight(), originZ + 144.0D
+                    );
+                    var matches = level.getEntitiesOfClass(FluxRiftEntity.class, searchArea);
+                    BlockPos pending = aura.peekPendingRiftTrigger();
+                    boolean ownTriggerStillPending = pending != null
+                            && pending.equals(new BlockPos(originX, 0, originZ));
+                    if (localX < 0 || localX >= 16 || localZ < 0 || localZ >= 16
+                            || spawnPos.getY() != expectedY
+                            || rift.getRiftSize() != expectedSize
+                            || Math.abs(aura.getFlux(spawnPos) - expectedFlux) > 0.001F
+                            || matches.size() != 1 || matches.get(0) != rift
+                            || ownTriggerStillPending) {
+                        throw new AssertionError("Registered event path produced an invalid Flux Rift: "
+                                + "pos=" + spawnPos + " local=" + localX + "," + localZ
+                                + " expectedY=" + expectedY + " size=" + rift.getRiftSize()
+                                + " expectedSize=" + expectedSize
+                                + " flux=" + aura.getFlux(spawnPos) + " expectedFlux=" + expectedFlux
+                                + " matches=" + matches.size() + " pending=" + pending);
+                    }
+                    System.out.println(
+                            "TC_GAMETEST_FLUX_RIFT_EVENT_BUS=PASS "
+                                    + "source=ServerTickEvent.Post consumer=LevelTickEvent.Post "
+                                    + "chunk=YES size=122 flux_debit=YES"
+                    );
+                } finally {
+                    cleanupFluxRiftEventBusFixture(
+                            level, fixtureChunk, aura, sample, tickingPlayer, spawned, observer);
+                }
+                helper.succeed();
+                return;
+            }
+
+            if (remainingTicks <= 1) {
+                String details = "Registered ServerTickEvent.Post -> LevelTickEvent.Post path did not "
+                        + "spawn/register a Flux Rift within 80 ticks: captured=" + (rift != null)
+                        + " registered=" + (rift != null && level.getEntity(rift.getUUID()) == rift)
+                        + " removed=" + (rift != null && rift.isRemoved())
+                        + " entityTicks=" + (rift == null ? -1 : rift.tickCount)
+                        + " pending=" + aura.peekPendingRiftTrigger()
+                        + " loaded=" + (level.getChunkSource().getChunkNow(fixtureChunk.x, fixtureChunk.z) != null);
+                cleanupFluxRiftEventBusFixture(
+                        level, fixtureChunk, aura, sample, tickingPlayer, spawned, observer);
+                throw new AssertionError(details);
+            }
+
+            awaitFluxRiftEventBusAcceptance(
+                    helper, level, fixtureChunk, aura, sample,
+                    tickingPlayer, spawned, observer, remainingTicks - 1);
+        });
+    }
+
+    private static void cleanupFluxRiftEventBusFixture(
+            ServerLevel level,
+            ChunkPos fixtureChunk,
+            ThaumcraftAuraSavedData aura,
+            BlockPos sample,
+            FakePlayer tickingPlayer,
+            AtomicReference<FluxRiftEntity> spawned,
+            java.util.function.Consumer<EntityJoinLevelEvent> observer
+    ) {
+        NeoForge.EVENT_BUS.unregister(observer);
+        FluxRiftEntity rift = spawned.get();
+        if (rift != null && !rift.isRemoved()) {
+            rift.discard();
+        }
+        tickingPlayer.discard();
+        aura.removeChunkForGameTest(sample);
+        level.getChunkSource().removeRegionTicket(
+                FLUX_RIFT_TEST_TICKET, fixtureChunk, 2, fixtureChunk, true);
+    }
 
     private static FakePlayer spawnChunkTickingPlayer(
             ServerLevel level, int chunkX, int chunkZ, String profileName) {

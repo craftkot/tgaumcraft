@@ -61,6 +61,25 @@ public final class ThaumcraftAuraSavedData extends SavedData {
         return trigger;
     }
 
+    /** Non-mutating diagnostic view used by the registered event-path GameTest. */
+    BlockPos peekPendingRiftTrigger() {
+        return pendingRiftTrigger;
+    }
+
+    /**
+     * Removes only a GameTest fixture record; production chunk unloads retain
+     * persisted aura records and never call this method.
+     */
+    void removeChunkForGameTest(BlockPos pos) {
+        long chunkKey = key(pos);
+        if (chunks.remove(chunkKey) != null) {
+            setDirty();
+        }
+        if (pendingRiftTrigger != null && key(pendingRiftTrigger) == chunkKey) {
+            pendingRiftTrigger = null;
+        }
+    }
+
     public static ThaumcraftAuraSavedData load(CompoundTag tag, HolderLookup.Provider registries) {
         ThaumcraftAuraSavedData data = new ThaumcraftAuraSavedData();
         ListTag list = tag.getList(TAG_CHUNKS, Tag.TAG_COMPOUND);
