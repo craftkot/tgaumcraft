@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Contract test for the generated Crucible bubble real-client smoke."""
+import re
 import subprocess
 import sys
 
@@ -14,6 +15,10 @@ assert "ALSOFT_DRIVERS=pulse" in generated
 assert 'ALSOFT_LOGFILE="$PWD/client-smoke/openal.log"' in generated
 
 body = generated.split("CRUCIBLE_BUBBLE_REAL_WORLD=YES", 1)[1]
+aspect_key_pattern = re.compile(r"Aspects: \[\{[^]]*key:")
+assert aspect_key_pattern.search('Aspects: [{amount: 15, key: "metallum"}]')
+assert aspect_key_pattern.search('Aspects: [{key: "metallum", amount: 15}]')
+assert not aspect_key_pattern.search("Aspects: []")
 required = (
     "thaumcraft:crucible",
     "minecraft:magma_block",
@@ -28,7 +33,7 @@ required = (
     "tc_crucible_sink.monitor",
     "/playsound thaumcraft:bubble block",
     '/summon minecraft:item 250.5 151.5 251.5 {Item:{id:"minecraft:iron_ingot",count:1}}',
-    "Aspects: \\[\\{key:",
+    "Aspects: \\[\\{[^]]*key:",
     "CRUCIBLE_IRON_ITEM_DISSOLVED",
     "CRUCIBLE_BUBBLE_REAL_CLIENT_ORIGINAL_PCM=PASS",
 )
