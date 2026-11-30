@@ -34,6 +34,15 @@ public final class LegacyCrystalMeshSelection {
     public static List<Face> sourceFaceOrder() { return SOURCE_FACE_ORDER; }
     public static List<String> originalGroups() { return PARTS; }
 
+    /**
+     * BETA26 CrystalModel#getQuads emits no shard quads when all six support
+     * faces are solid; with zero supports there is likewise nothing to draw.
+     */
+    public static boolean shouldRenderForSupports(List<Face> supports) {
+        return supports != null && !supports.isEmpty()
+                && !supports.containsAll(SOURCE_FACE_ORDER);
+    }
+
     /** Keep legacy single-seed selection for existing callers/parity tests. */
     public static List<String> select(int growth, long seed) {
         if (growth < 0 || growth > 3) throw new IllegalArgumentException("growth");
