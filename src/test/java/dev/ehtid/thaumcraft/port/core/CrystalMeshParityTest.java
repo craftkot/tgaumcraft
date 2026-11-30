@@ -1,5 +1,6 @@
 package dev.ehtid.thaumcraft.port.core;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
@@ -34,6 +35,17 @@ public final class CrystalMeshParityTest {
         var faces = LegacyCrystalMeshSelection.sourceFaceOrder()
                 .toArray(LegacyCrystalMeshSelection.Face[]::new);
         eq(6, faces.length);
+        // BETA26 CrystalModel#getQuads emits shards only for a non-empty,
+        // non-fully-enclosed support set. Exhaust all 64 possible face masks.
+        eq(false, LegacyCrystalMeshSelection.shouldRenderForSupports(null));
+        for (int mask = 0; mask < (1 << faces.length); mask++) {
+            ArrayList<LegacyCrystalMeshSelection.Face> supports = new ArrayList<>();
+            for (int faceIndex = 0; faceIndex < faces.length; faceIndex++) {
+                if ((mask & (1 << faceIndex)) != 0) supports.add(faces[faceIndex]);
+            }
+            boolean expected = mask != 0 && mask != (1 << faces.length) - 1;
+            eq(expected, LegacyCrystalMeshSelection.shouldRenderForSupports(supports));
+        }
         for (int faceIndex = 0; faceIndex < faces.length; faceIndex++) {
             var face = faces[faceIndex];
             eq(sourceOffsets[faceIndex], face.seedOffset());
