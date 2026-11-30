@@ -7,10 +7,12 @@ import dev.ehtid.thaumcraft.block.EssentiaMirrorBlock;
 import dev.ehtid.thaumcraft.registry.FluxRiftRegistration;
 import dev.ehtid.thaumcraft.registry.ThaumcraftBlocks;
 import dev.ehtid.thaumcraft.port.core.AuraGenerationLogic;
+import dev.ehtid.thaumcraft.port.core.LegacyFluxRiftSpawnCadence;
 import dev.ehtid.thaumcraft.port.core.LegacyFluxRiftTriggerLogic;
 import dev.ehtid.thaumcraft.port.core.LegacyFluxRiftGeometry;
 import dev.ehtid.thaumcraft.port.core.LegacyModernBiomeCompatibility;
 import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
@@ -43,6 +45,7 @@ import net.minecraft.world.level.chunk.PalettedContainer;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.common.IOUtilities;
 import net.neoforged.neoforge.common.util.FakePlayer;
@@ -50,7 +53,9 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Comparator;
@@ -564,6 +569,7 @@ public final class AuraGenerationGameTests {
     public static void spawnsBETA26FluxRiftFromPendingTrigger(GameTestHelper helper) {
         if (isColdRestartReadPhase()) {
             System.out.println("TC_GAMETEST_FLUX_RIFT_SPAWN_SKIPPED_PHASE=read");
+            System.out.println("TC_GAMETEST_FLUX_RIFT_LEVEL_TICK_SKIPPED_PHASE=read");
             helper.succeed();
             return;
         }
@@ -587,10 +593,33 @@ public final class AuraGenerationGameTests {
         ThaumcraftAuraSavedData successful = new ThaumcraftAuraSavedData();
         successful.putChunk(sample, (short) 100, 0.0F, 1000.0F);
         successful.processAuraChunks(level, 2, bound -> 0, () -> 0.0D);
-        FluxRiftEntity spawnAttempt = FluxRiftSpawnEvents.consumePendingTriggerEntity(level, successful);
-        if (spawnAttempt == null) {
-            throw new AssertionError("BETA26 pending Flux trigger did not create a Rift above the strict size threshold");
+        Map<ResourceKey<Level>, LegacyFluxRiftSpawnCadence> isolatedCadence = new HashMap<>();
+        LevelTickEvent.Post levelTickPost = new LevelTickEvent.Post(() -> true, level);
+        FluxRiftEntity spawnAttempt = null;
+        for (int tick = 0; tick < LegacyFluxRiftSpawnCadence.INTERVAL_TICKS; tick++) {
+            FluxRiftEntity candidate = FluxRiftSpawnEvents.onLevelTick(
+                    levelTickPost, isolatedCadence, successful);
+            if (candidate != null) {
+                if (spawnAttempt != null) {
+                    candidate.discard();
+                    throw new AssertionError("One BETA26 transient trigger spawned more than one Rift");
+                }
+                spawnAttempt = candidate;
+            }
         }
+        if (spawnAttempt == null) {
+            throw new AssertionError("BETA26 LevelTickEvent.Post did not consume the pending Flux trigger");
+        }
+        if (successful.takePendingRiftTrigger() != null) {
+            throw new AssertionError("BETA26 LevelTickEvent.Post left the consumed trigger pending");
+        }
+        for (int tick = 0; tick < LegacyFluxRiftSpawnCadence.INTERVAL_TICKS; tick++) {
+            if (FluxRiftSpawnEvents.onLevelTick(levelTickPost, isolatedCadence, successful) != null) {
+                throw new AssertionError("A consumed BETA26 Flux trigger was replayed on the next cadence boundary");
+            }
+        }
+        System.out.println("TC_GAMETEST_FLUX_RIFT_LEVEL_TICK=PASS "
+                + "source=processAuraChunks event=LevelTickEvent.Post cadence=20 spawned_once=YES no_replay=YES");
 
         AABB successArea = new AABB(
                 chunkX * 16 - 32.0D, level.getMinBuildHeight(), chunkZ * 16 - 32.0D,
