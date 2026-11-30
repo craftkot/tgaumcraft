@@ -3138,3 +3138,11 @@ Downloaded artifact #15421351614 and inspected its 60-fps, 1280×800 capture:
 ### Прогресс и следующий шаг
 - Индекс остаётся 59/100; M16 — 4/6, M08 — 5/9. Балл не начислен.
 - Сначала проверить все проверки, привязанные к итоговому SHA `b4e140e`, особенно [M16 six-crystal client workflow](https://github.com/craftkot/tgaumcraft/actions/workflows/closure-crystal-variants-client.yml). Если perditio и vitium проходят PCM gate и все шесть вариантов дают маркер PASS, сохранить артефакт и продолжить M16 с all-face crystal mesh acceptance. Если matcher снова падает, анализировать свежий PCM; порог дальше не снижать без новых доказательств.
+
+
+### 2026-12-01 — post-commit verification
+- Локальный `python3 -m py_compile` для matcher и его зависимого decoder/test harness: PASS.
+- Git blob оригинального `crystal.ogg`, извлечённого из JAR #46524021773: `f0133f05feb6ea9526a5121c4d389bac1cb1b8a8`, совпадает с закреплённым исходным blob.
+- Повторная обработка реальных PCM артефакта #46524022200 с новым порогом: все доступные записи aer/ignis/terra/ordo и обе записи perditio проходят. Это offline replay, не новая игровая сессия.
+- На кодовом SHA `b4e140ec1638b02344dfc01ac7391f4efd161641` создано 27 GitHub Actions запусков: 25 QUEUED, 2 IN_PROGRESS; CircleCI verify-connection SUCCESS. В частности, six-crystal client #46534220425, Full Port CI #46534220245 и Aura/Crystal GameTests #46534220570 пока QUEUED. Ни один новый NeoForge build, dedicated-server или client smoke PASS пока не заявляется.
+- Текущий PR/ветка HEAD после двух journal-only updates: `57d5895e9e96416ec4f34f453ed266d943e9c43c`; последний кодовый commit остаётся `b4e140e`.
