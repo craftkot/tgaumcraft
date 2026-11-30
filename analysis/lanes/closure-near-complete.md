@@ -3053,3 +3053,10 @@ This refinement supersedes the earlier temporary 10% mean-threshold note; no pro
 - Full Port CI [#46482539587](https://github.com/craftkot/tgaumcraft/actions/runs/46482539587) has started. On its exact code SHA, Core parity and all 18 pre-build source/resource verification steps completed successfully; the NeoForge build step is currently **in progress**. Dedicated-server smoke and JAR upload have not started.
 - Aura/Crystal native GameTests [#46482539854](https://github.com/craftkot/tgaumcraft/actions/runs/46482539854) remain **queued**. Therefore the new LevelTickEvent integration is still not accepted.
 - This is a journal-only update; no Java/test/runner source changed after code SHA `4ca215125eb050137e03ee3a6003de2b00502618`. Keep that SHA as the code-validation target and do not infer a pass from the older `bdcbe1e` baseline.
+
+
+### Exact-SHA compile milestone — code SHA 4ca2151
+
+- Full Port CI [#46482539587](https://github.com/craftkot/tgaumcraft/actions/runs/46482539587): Core parity and all pre-build checks PASS; **NeoForge build step PASS** on code SHA `4ca215125eb050137e03ee3a6003de2b00502618`.
+- Dedicated-server smoke is now **in progress**; JAR upload is pending. Do not call Full Port CI fully successful until both finish.
+- Aura/Crystal native GameTests [#46482539854](https://github.com/craftkot/tgaumcraft/actions/runs/46482539854) remain queued, so the new LevelTickEvent consumer GameTest is not accepted yet.
