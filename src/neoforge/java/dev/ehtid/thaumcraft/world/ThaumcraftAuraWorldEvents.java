@@ -26,6 +26,8 @@ public final class ThaumcraftAuraWorldEvents {
     private ThaumcraftAuraWorldEvents() {}
     private static final int SAMPLE_SPACING = 16;
     private static final Map<ServerLevel, Long> LAST_AURA_WORLD_TIMES = new WeakHashMap<>();
+    // BETA26 AuraThread owns one java.util.Random per dimension; do not consume the shared world RNG.
+    private static final Map<ServerLevel, java.util.Random> AURA_RANDOMS = new WeakHashMap<>();
 
     public static void onServerTick(ServerTickEvent.Post event) {
         if (!shouldProcessAuraWorldTick(event.getServer().getTickCount())) return;
@@ -63,8 +65,13 @@ public final class ThaumcraftAuraWorldEvents {
     }
 
     static int processAuraChunks(ServerLevel level, ThaumcraftAuraSavedData aura, int moonPhase) {
-        var random = level.getRandom();
+        java.util.Random random = auraRandomFor(level);
         return aura.processAuraChunks(level, moonPhase, random::nextInt, random::nextFloat);
+    }
+
+    /** BETA26 AuraThread seeds a dedicated Random for each dimension thread. */
+    static java.util.Random auraRandomFor(ServerLevel level) {
+        return AURA_RANDOMS.computeIfAbsent(level, ignored -> new java.util.Random(System.currentTimeMillis()));
     }
 
     static int regenerateLoadedAuraChunks(ServerLevel level, ThaumcraftAuraSavedData aura, int moonPhase) {

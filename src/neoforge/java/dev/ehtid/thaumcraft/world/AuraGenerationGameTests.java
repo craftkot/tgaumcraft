@@ -1998,4 +1998,72 @@ public final class AuraGenerationGameTests {
         }
         chunk.setUnsaved(true);
     }
+    /**
+     * BETA26 AuraThread owns a per-dimension java.util.Random, separate from
+     * World.rand. Aura simulation must not perturb the 1.21 ServerLevel RNG
+     * used by unrelated world systems.
+     */
+    @PrefixGameTestTemplate(false)
+    @GameTest(
+            template = "crystal_spread_empty",
+            templateNamespace = ThaumcraftPort.MOD_ID,
+            timeoutTicks = 80,
+            required = true
+    )
+    public static void auraSimulationUsesBETA26DedicatedPerDimensionRandom(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerLevel nether = level.getServer().getLevel(Level.NETHER);
+        if (nether == null) {
+            nether = level.getServer().getLevel(Level.END);
+        }
+        if (nether == null) {
+            throw new AssertionError("GameTest server exposes no second dimension for AuraThread RNG isolation");
+        }
+
+        java.util.Random auraRandom = ThaumcraftAuraWorldEvents.auraRandomFor(level);
+        if (auraRandom != ThaumcraftAuraWorldEvents.auraRandomFor(level)
+                || auraRandom == ThaumcraftAuraWorldEvents.auraRandomFor(nether)) {
+            throw new AssertionError("BETA26 AuraThread RNG must be stable per dimension and isolated across dimensions");
+        }
+
+        BlockPos sample = helper.absolutePos(new BlockPos(8, 50, 8));
+        level.getChunk(sample.getX() >> 4, sample.getZ() >> 4); // explicit test-fixture preload
+        ThaumcraftAuraSavedData aura = new ThaumcraftAuraSavedData();
+        aura.putChunk(sample, (short) 100, 126.0F, 0.0F);
+
+        long auraSeed = 0x544341555241L;
+        java.util.Random expectedAura = new java.util.Random(auraSeed);
+        expectedAura.nextInt(4);
+        expectedAura.nextInt(3);
+        expectedAura.nextInt(2);
+        boolean expectedConverted = expectedAura.nextFloat() < 0.1F;
+        int expectedAuraNext = expectedAura.nextInt();
+        auraRandom.setSeed(auraSeed);
+
+        RandomSource worldRandom = level.getRandom();
+        long worldSeed = 0x574F524C44524E47L;
+        worldRandom.setSeed(worldSeed);
+        int expectedWorldNext = worldRandom.nextInt();
+        worldRandom.setSeed(worldSeed);
+
+        ThaumcraftAuraWorldEvents.processAuraChunks(level, aura, 2);
+
+        int actualWorldNext = worldRandom.nextInt();
+        int actualAuraNext = auraRandom.nextInt();
+        float expectedVis = expectedConverted ? 125.85F : 126.0F;
+        float expectedFlux = expectedConverted ? 0.15F : 0.0F;
+        if (actualWorldNext != expectedWorldNext) {
+            throw new AssertionError("BETA26 AuraThread consumed ServerLevel's shared world RNG");
+        }
+        if (actualAuraNext != expectedAuraNext
+                || Math.abs(aura.getVis(sample) - expectedVis) > 0.001F
+                || Math.abs(aura.getFlux(sample) - expectedFlux) > 0.001F) {
+            throw new AssertionError("AuraThread did not use its dedicated RNG for the BETA26 shuffle/conversion"
+                    + " expectedRollConverted=" + expectedConverted
+                    + " vis=" + aura.getVis(sample) + " flux=" + aura.getFlux(sample));
+        }
+        System.out.println("TC_GAMETEST_AURA_DEDICATED_RNG=PASS world_rng=UNTOUCHED per_dimension=YES shuffle=3 conversion_roll=1");
+        helper.succeed();
+    }
+
 }
