@@ -81,8 +81,9 @@ public final class SeededCrystalBakedModel extends BakedModelWrapper<BakedModel>
         if (state == null || !state.hasProperty(CrystalClusterBlock.SIZE)
                 || seed == null || supports == null)
             return originalModel.getQuads(state, side, random, data, renderType);
-        // The original BETA26 CrystalModel emitted only unculled general quads.
-        if (side != null || supports.isEmpty()) return List.of();
+        // BETA26 emits no shards when there are zero supports or all six faces are supported.
+        if (side != null || !LegacyCrystalMeshSelection.shouldRenderForSupports(supports))
+            return List.of();
 
         int size = state.getValue(CrystalClusterBlock.SIZE);
         ArrayList<BakedQuad> quads = new ArrayList<>();
