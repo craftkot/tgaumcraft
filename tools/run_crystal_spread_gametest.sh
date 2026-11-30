@@ -118,6 +118,7 @@ verify_write_phase() {
     require_marker "$file" 'TC_GAMETEST_FLUX_RIFT_NEARBY_GUARD=PASS radius=32 no_spawn=YES no_debit=YES' || return 1
     require_marker "$file" 'TC_GAMETEST_FLUX_RIFT_REJECTED_INSERTION=PASS join_event_cancelled=YES flux=1000_to_1000 no_entity=YES' || return 1
     require_marker "$file" 'TC_GAMETEST_FLUX_RIFT_COORDINATES=PASS overworld=fluid-aware nether=y10-random-ascent chunk_offsets=bounded upper_bound=no_spawn_no_debit' || return 1
+    require_marker "$file" 'TC_GAMETEST_FLUX_RIFT_SUBTHRESHOLD_RNG=PASS size=5 draws=xy,seed,yaw consumed=YES no_spawn=YES no_debit=YES' || return 1
     require_marker "$file" 'TC_GAMETEST_FLUX_RIFT_SPAWN_ACCEPTED=YES' || return 1
     require_marker "$file" 'TC_GAMETEST_FLUX_RIFT_SPAWN=PASS size=54 flux=1000_to_945.23 geometry=38' || return 1
     require_marker "$file" 'TC_GAMETEST_FLUX_RIFT_THRESHOLD=PASS exact_size=5 no_spawn=YES no_debit=YES' || return 1
@@ -158,6 +159,7 @@ verify_read_phase() {
     require_marker "$file" 'TC_GAMETEST_FLUX_RIFT_SPAWN_SKIPPED_PHASE=read' || return 1
     require_marker "$file" 'TC_GAMETEST_FLUX_RIFT_REJECTED_INSERTION_SKIPPED_PHASE=read' || return 1
     require_marker "$file" 'TC_GAMETEST_FLUX_RIFT_COORDINATES_SKIPPED_PHASE=read' || return 1
+    require_marker "$file" 'TC_GAMETEST_FLUX_RIFT_SUBTHRESHOLD_RNG_SKIPPED_PHASE=read' || return 1
     require_marker "$file" 'TC_GAMETEST_FLUX_RIFT_COLLAPSE_SKIPPED_PHASE=read' || return 1
     require_marker "$file" 'TC_GAMETEST_FLUX_RIFT_VOID_SEED_DROPS_SKIPPED_PHASE=read' || return 1
     require_marker "$file" 'TC_GAMETEST_FLUX_RIFT_AMBIENT_SOUND=PASS cadence=300 source=NEUTRAL event=evilportal' || return 1
