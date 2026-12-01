@@ -3184,3 +3184,10 @@ Downloaded artifact #15421351614 and inspected its 60-fps, 1280×800 capture:
 - Фиксированный индекс остаётся 59/100; M16 4/6, M08 5/9. Баллы не начислялись: новый критерий ещё не прошёл exact-SHA клиентскую проверку.
 - Сначала получить exact-7d84c85 smoke: проверить offline contract, bash -n, NeoForge client launch, затем лог TC_SMOKE_CRYSTAL_MESH_ALL_SIX_SUPPORTS=PASS supports=6 quads=0. Если модель не является SeededCrystalBakedModel, проверить baking/registration; если quads не ноль — разбирать production predicate/data, не ослаблять smoke.
 - Отдельно проверить повтор Workbench GUI job 142284177019. PR #4 остаётся агрегированным (2,404 commits ahead; compare API вернул первые 300 файлов), поэтому не готов к merge; merge и force-push не выполнялись.
+
+
+### Post-commit CI poll — 2026-12-01 01:04 CET
+- PR #4 now points to journal HEAD e68986f562fecd6dfeecc179f10379d1c64da3d5; code/test SHA remains 7d84c85c34dcd591de9f2692eb4fe8ef6af37a0f. Main is unchanged.
+- Exact-code-SHA GitHub Actions were subsequently surfaced and are queued: Full Port CI #46542675638, Aura/Crystal GameTests #46542675280, Crystal Outline real-client #46542675600. Related Wisp #46542675462 and crystal placement audio #46542675288 are also queued. CircleCI verify-connection for code SHA 7d84c85 is SUCCESS.
+- The all-six-support probe has not yet run: the Crystal Outline job remains QUEUED. No Core parity, NeoForge, dedicated-server or new client PASS is claimed for 7d84c85.
+- The Workbench GUI retry job 142284177019 remains IN_PROGRESS after successfully starting the actual-client inspection step; the other three locale/scale matrix jobs are SUCCESS.
