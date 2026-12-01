@@ -432,7 +432,8 @@ for marker in (
     "send_chat '/gamerule doDaylightCycle false'",
     "send_chat '/fill 18 63 0 24 63 4 minecraft:stone'",
     "send_chat '/fill 18 64 0 24 72 4 minecraft:air'",
-    "send_chat_fast '/tp @p 22.5 68.5 2.5 90 70'",
+    "send_chat_fast '/tp @p 20.5 67.5 2.5 0 90'",
+    "send_chat_fast '/execute if entity @p[x=20,y=67,z=2,distance=..1] run say TC_CRUCIBLE_CAMERA_READY'",
     "bubble_frame=''",
     "CRUCIBLE_BUBBLE_CAPTURE_BURST=PASS",
     "frames=12 interval_ms=50",
@@ -440,6 +441,17 @@ for marker in (
     "capture crucible-bubble-before",
 ):
     assert marker in runtime_template, marker
+assert "send_chat_fast '/tp @p 22.5 68.5 2.5 90 70'" not in runtime_template, "the old side-on Crucible camera must not return"
+crucible_camera = "send_chat_fast '/tp @p 20.5 67.5 2.5 0 90'"
+crucible_camera_ack = "send_chat_fast '/execute if entity @p[x=20,y=67,z=2,distance=..1] run say TC_CRUCIBLE_CAMERA_READY'"
+assert runtime_template.count(crucible_camera) == 1 and runtime_template.count(crucible_camera_ack) == 1
+camera_index = runtime_template.index(crucible_camera)
+assert (
+    camera_index < runtime_template.index(crucible_camera_ack, camera_index)
+    < runtime_template.index("xdotool key --clearmodifiers F1", camera_index)
+    < runtime_template.index("capture crucible-bubble-before", camera_index)
+), "Crucible camera must be acknowledged before hiding HUD and taking the baseline"
+
 assert (
     runtime_template.index("RIFT_AMBIENT_SOUND_REAL_CLIENT=PASS")
     < runtime_template.index("TC_CRUCIBLE_PRESENT")

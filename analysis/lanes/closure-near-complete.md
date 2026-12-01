@@ -3564,3 +3564,15 @@ Downloaded artifact #15421351614 and inspected its 60-fps, 1280×800 capture:
 - Code/test commit: [`003c6903a6856b8c08ccd732cec574f0aba71510`](https://github.com/craftkot/tgaumcraft/commit/003c6903a6856b8c08ccd732cec574f0aba71510). The exact-head combined Rift workflow must still pass the bubble pixel gate and subsequent froth gate before this runner is accepted.
 - Fixed audit remains **59/100** (M08 **5/9**, M16 **4/6**). No point awarded and no category closed.
 - Next: inspect the exact-`003c690` combined Rift client run; require `RIFT_AMBIENT_SOUND_REAL_CLIENT=PASS`, `CRUCIBLE_BUBBLE_SCREENSHOTS=PASS`, `CRUCIBLE_BUBBLE_REAL_CLIENT=PASS`, and `CRUCIBLE_FROTH_REAL_CLIENT=PASS` on that same SHA.
+
+
+## 2026-12-01 — M16: repair stale combined Rift/Crucible camera expectation
+
+- Fresh main HEAD: `a4280834adc5a20b6951098af937d30ca4aeca56`; pre-change closure branch HEAD: `d9a57733d4ac1a411af37c03adb281d6f6906734`; PR [#4](https://github.com/craftkot/tgaumcraft/pull/4) remains OPEN / DRAFT / UNMERGED.
+- Exact-HEAD Full Port CI [#46701242752](https://github.com/craftkot/tgaumcraft/actions/runs/46701242752) **SUCCESS**: Core parity, NeoForge build, dedicated-server smoke and JAR upload all completed. Exact-HEAD Aura/Crystal GameTests [#46701242497](https://github.com/craftkot/tgaumcraft/actions/runs/46701242497) **SUCCESS**.
+- Exact-HEAD combined Flux Rift real-client workflow [#46701242877](https://github.com/craftkot/tgaumcraft/actions/runs/46701242877) **FAILED BEFORE MINECRAFT LAUNCH** in `Verify original BETA26 asset and generated client driver`. The job log pinpoints `tools/verify_rift_ambient_sound.py:442`: its runtime-template contract still required the old camera command `22.5 68.5 2.5 90 70`, while the generated driver had already been corrected to the proven overhead Crucible camera `20.5 67.5 2.5 0 90`. This was a stale regression expectation, not a production particle failure and not a real-client result.
+- Updated the verifier to require the new camera command and its authoritative `TC_CRUCIBLE_CAMERA_READY` acknowledgement, and to enforce camera → acknowledgement → HUD hide → baseline capture ordering. Added a negative assertion against the old side-on camera. Pixel thresholds and production Java are unchanged.
+- Changed paths: `tools/verify_rift_ambient_sound.py` and this lane journal. All 28 other currently open PRs (#1–#3, #5–#20, #22, #48, #56–#62) were checked for filename overlap with both paths; none overlaps.
+- No new Python/real-client PASS is claimed until the exact-new-SHA Flux Rift workflow passes its preflight and launches Minecraft. The prior failure produced no Minecraft capture. Full Port CI and Aura/Crystal GameTests on parent SHA are valid independent evidence only.
+- Fixed rubric remains **59/100** (M08 **5/9**, M16 **4/6**); no point awarded and no category closed.
+- Next: inspect the exact-new-SHA Flux Rift workflow log; require preflight PASS, then actual Rift PCM and all Crucible bubble/froth markers in the same client run.
