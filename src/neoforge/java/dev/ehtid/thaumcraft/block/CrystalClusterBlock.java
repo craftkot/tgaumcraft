@@ -17,6 +17,9 @@ import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.StairBlock;
+import net.minecraft.world.level.block.state.properties.Half;
+import net.minecraft.world.level.block.state.properties.StairsShape;
 import net.minecraft.sounds.SoundEvent;
 import dev.ehtid.thaumcraft.registry.ThaumcraftSounds;
 import net.minecraft.world.level.block.state.BlockBehaviour;
@@ -129,8 +132,32 @@ public final class CrystalClusterBlock extends Block {
      */
     private static boolean hasCrystalSupportFace(
             BlockGetter level, BlockPos supportPos, Direction supportFace, BlockState support) {
-        return support.is(CRYSTAL_SUPPORTS)
-                && support.isFaceSturdy(level, supportPos, supportFace);
+        if (!support.is(CRYSTAL_SUPPORTS)) return false;
+        // Forge 1.12's Block.isSideSolid has a dedicated BlockStairs branch.
+        // It accepts the stair's facing side and the state-dependent inner-corner
+        // side even when that face is only partially covered. Modern
+        // isFaceSturdy is a full-face test and is not equivalent for stairs.
+        if (support.getBlock() instanceof StairBlock) {
+            return legacyStairSideSolid(support, supportFace);
+        }
+        return support.isFaceSturdy(level, supportPos, supportFace);
+    }
+
+    private static boolean legacyStairSideSolid(BlockState state, Direction side) {
+        Direction facing = state.getValue(StairBlock.FACING);
+        boolean flipped = state.getValue(StairBlock.HALF) == Half.TOP;
+        StairsShape shape = state.getValue(StairBlock.SHAPE);
+        if (side == Direction.UP) return flipped;
+        if (side == Direction.DOWN) return !flipped;
+        if (side == facing) return true;
+        if (flipped) {
+            if (shape == StairsShape.INNER_LEFT) return side == facing.getCounterClockWise();
+            if (shape == StairsShape.INNER_RIGHT) return side == facing.getClockWise();
+        } else {
+            if (shape == StairsShape.INNER_LEFT) return side == facing.getClockWise();
+            if (shape == StairsShape.INNER_RIGHT) return side == facing.getCounterClockWise();
+        }
+        return false;
     }
 
     private static boolean touchesStone(LevelReader level, BlockPos pos) {

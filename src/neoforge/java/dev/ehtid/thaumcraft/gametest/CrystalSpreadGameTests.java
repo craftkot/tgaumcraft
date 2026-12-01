@@ -22,6 +22,9 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.SlabBlock;
+import net.minecraft.world.level.block.StairBlock;
+import net.minecraft.world.level.block.state.properties.Half;
+import net.minecraft.world.level.block.state.properties.StairsShape;
 import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -1123,5 +1126,112 @@ public final class CrystalSpreadGameTests {
         }
     }
 
+
+
+    @PrefixGameTestTemplate(false)
+    @GameTest(
+            template = "crystal_spread_empty",
+            templateNamespace = ThaumcraftPort.MOD_ID,
+            timeoutTicks = 80
+    )
+    public static void legacyStairSupportMatchesForge112SideSolid(GameTestHelper helper) {
+        if ("read".equals(System.getenv("TC_AURA_COLD_RESTART_PHASE"))) {
+            System.out.println("TC_GAMETEST_CRYSTAL_STAIR_SUPPORT_SKIPPED_PHASE=read");
+            helper.succeed();
+            return;
+        }
+
+        ServerLevel level = helper.getLevel();
+        Block[] stairs = {
+                Blocks.STONE_STAIRS,
+                Blocks.BRICK_STAIRS,
+                Blocks.STONE_BRICK_STAIRS,
+                Blocks.NETHER_BRICK_STAIRS,
+                Blocks.SANDSTONE_STAIRS,
+                Blocks.RED_SANDSTONE_STAIRS,
+                Blocks.QUARTZ_STAIRS,
+                Blocks.PURPUR_STAIRS
+        };
+        String[] names = {
+                "stone", "brick", "stone_brick", "nether_brick",
+                "sandstone", "red_sandstone", "quartz", "purpur"
+        };
+        Direction[] facings = {
+                Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST
+        };
+        Half[] halves = Half.values();
+        StairsShape[] shapes = StairsShape.values();
+        BlockPos supportPos = helper.absolutePos(new BlockPos(8, TEST_Y, 8));
+        int faceChecks = 0;
+
+        for (int blockIndex = 0; blockIndex < stairs.length; blockIndex++) {
+            for (Direction facing : facings) {
+                for (Half half : halves) {
+                    for (StairsShape shape : shapes) {
+                        BlockState stairState = stairs[blockIndex].defaultBlockState()
+                                .setValue(StairBlock.FACING, facing)
+                                .setValue(StairBlock.HALF, half)
+                                .setValue(StairBlock.SHAPE, shape);
+                        if (!level.setBlock(supportPos, stairState, 2)
+                                || !level.getBlockState(supportPos).equals(stairState)) {
+                            throw new AssertionError("Could not install exact stair state: "
+                                    + names[blockIndex] + " " + facing + " " + half + " " + shape);
+                        }
+                        for (Direction supportFace : Direction.values()) {
+                            BlockPos crystalPos = supportPos.relative(supportFace);
+                            boolean expected = legacyForge112StairSideSolid(
+                                    facing, half, shape, supportFace);
+                            boolean actual = CrystalClusterBlock.hasCrystalSupport(
+                                    level, crystalPos, supportFace.getOpposite());
+                            if (actual != expected) {
+                                throw new AssertionError("BETA26 stair side-solid mismatch: block="
+                                        + names[blockIndex] + " facing=" + facing + " half=" + half
+                                        + " shape=" + shape + " side=" + supportFace
+                                        + " expected=" + expected + " actual=" + actual);
+                            }
+                            faceChecks++;
+                        }
+                    }
+                }
+            }
+        }
+
+        BlockState sideFacingStair = Blocks.PURPUR_STAIRS.defaultBlockState()
+                .setValue(StairBlock.FACING, Direction.NORTH)
+                .setValue(StairBlock.HALF, Half.BOTTOM)
+                .setValue(StairBlock.SHAPE, StairsShape.STRAIGHT);
+        if (!level.setBlock(supportPos, sideFacingStair, 3)) {
+            throw new AssertionError("Could not install side-facing purpur stair fixture");
+        }
+        BlockPos sideCrystalPos = supportPos.north();
+        BlockState crystalState = ThaumcraftBlocks.CRYSTAL_AER.get().defaultBlockState();
+        if (!CrystalClusterBlock.hasCrystalSupport(level, sideCrystalPos, Direction.SOUTH)
+                || !crystalState.canSurvive(level, sideCrystalPos)
+                || !level.setBlock(sideCrystalPos, crystalState, 3)
+                || !level.getBlockState(sideCrystalPos).is(ThaumcraftBlocks.CRYSTAL_AER.get())) {
+            throw new AssertionError("BETA26 side-solid stair face must accept a real crystal placement");
+        }
+
+        System.out.println("TC_GAMETEST_CRYSTAL_STAIR_SUPPORT_BETA26=PASS"
+                + " blocks=" + stairs.length + " states=" + (stairs.length * facings.length * halves.length * shapes.length)
+                + " faces=" + faceChecks + " side_placement=PASS");
+        helper.succeed();
+    }
+
+    private static boolean legacyForge112StairSideSolid(
+            Direction facing, Half half, StairsShape shape, Direction side) {
+        boolean flipped = half == Half.TOP;
+        if (side == Direction.UP) return flipped;
+        if (side == Direction.DOWN) return !flipped;
+        if (side == facing) return true;
+        if (flipped) {
+            if (shape == StairsShape.INNER_LEFT) return side == facing.getCounterClockWise();
+            if (shape == StairsShape.INNER_RIGHT) return side == facing.getClockWise();
+        } else {
+            if (shape == StairsShape.INNER_LEFT) return side == facing.getClockWise();
+            if (shape == StairsShape.INNER_RIGHT) return side == facing.getCounterClockWise();
+        }
+        return false;
+    }
 
 }
