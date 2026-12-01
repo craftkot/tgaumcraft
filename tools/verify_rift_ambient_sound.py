@@ -172,6 +172,7 @@ assert "send_chat '/execute if entity @p[x=5,y=150,z=12,distance=..1] run say TC
 )
 new_send_block = driver.split('new_send = """', 1)[1].split('"""', 1)[0]
 assert 'sleep 0.5' in new_send_block and 'sleep 0.35' in new_send_block and 'wait_for_server_marker() {' in new_send_block, "generated fast helper must wait for chat and poll server markers"
+assert "wait_for_server_log_after() {" in new_send_block, "generated script must expose fresh server-log acknowledgements"
 assert not any(line.strip() == 'sleep 0.1' for line in new_send_block.splitlines()), "generated fast helper must not regress to the prefix-loss race"
 assert runtime_template.count(high_teleport) == 1 and runtime_template.count(platform_fill) == 1, (
     "the fast setup commands must be unique in the runtime template"
@@ -425,6 +426,10 @@ assert "execute if data block 20 64 2 {Aspects:" not in runtime_template
 for marker in (
     "TC_CRUCIBLE_PRESENT",
     "TC_CRUCIBLE_BASELINE_READY",
+    "wait_for_server_log_after()",
+    "RIFT_SERVER_LOG_ACK=PASS",
+    'camera_log_offset="$(wc -c < run/logs/latest.log)"',
+    "Teleported Dev to 20.500000, 67.500000, 2.500000",
     "TC_CRUCIBLE_ASPECT_READY",
     "TC_SMOKE_CRUCIBLE_BUBBLE_CREATED=YES",
     "TC_SMOKE_CRUCIBLE_BUBBLE_RENDERED=YES",
@@ -433,7 +438,6 @@ for marker in (
     "send_chat '/fill 18 63 0 24 63 4 minecraft:stone'",
     "send_chat '/fill 18 64 0 24 72 4 minecraft:air'",
     "send_chat '/tp @p 20.5 67.5 2.5 0 90'",
-    "send_chat '/execute if entity @p[x=20,y=67,z=2,distance=..1] run say TC_CRUCIBLE_CAMERA_READY'",
     "bubble_frame=''",
     "CRUCIBLE_BUBBLE_CAPTURE_BURST=PASS",
     "frames=12 interval_ms=50",
@@ -443,21 +447,19 @@ for marker in (
     assert marker in runtime_template, marker
 assert "send_chat_fast '/tp @p 22.5 68.5 2.5 90 70'" not in runtime_template, "the old side-on Crucible camera must not return"
 crucible_camera = "send_chat '/tp @p 20.5 67.5 2.5 0 90'"
-crucible_camera_ack = "send_chat '/execute if entity @p[x=20,y=67,z=2,distance=..1] run say TC_CRUCIBLE_CAMERA_READY'"
-fast_crucible_camera = "send_chat_fast '/tp @p 20.5 67.5 2.5 0 90'"
-fast_crucible_camera_ack = "send_chat_fast '/execute if entity @p[x=20,y=67,z=2,distance=..1] run say TC_CRUCIBLE_CAMERA_READY'"
-assert runtime_template.count(crucible_camera) == 1 and runtime_template.count(crucible_camera_ack) == 1
-assert fast_crucible_camera not in runtime_template and fast_crucible_camera_ack not in runtime_template, (
-    "camera teleport and acknowledgement must use the reliable one-second chat-open helper; "
-    "the previous fast helper lost the acknowledgement command after the teleport"
-)
+camera_log_offset = 'camera_log_offset="$(wc -c < run/logs/latest.log)"'
+camera_log_ack = "wait_for_server_log_after 'Teleported Dev to 20.500000, 67.500000, 2.500000' \"$camera_log_offset\""
+fragile_camera_ack = "send_chat '/execute if entity @p[x=20,y=67,z=2,distance=..1] run say TC_CRUCIBLE_CAMERA_READY'"
+assert runtime_template.count(crucible_camera) == 1
+assert runtime_template.count(camera_log_offset) == 1 and runtime_template.count(camera_log_ack) == 1
+assert fragile_camera_ack not in runtime_template and "TC_CRUCIBLE_CAMERA_READY" not in runtime_template
 camera_index = runtime_template.index(crucible_camera)
 assert (
-    camera_index < runtime_template.index(crucible_camera_ack, camera_index)
-    < runtime_template.index("wait_for_server_marker 'TC_CRUCIBLE_CAMERA_READY'", camera_index)
+    runtime_template.index(camera_log_offset) < camera_index
+    < runtime_template.index(camera_log_ack, camera_index)
     < runtime_template.index("xdotool key --clearmodifiers F1", camera_index)
     < runtime_template.index("capture crucible-bubble-before", camera_index)
-), "Crucible camera must be acknowledged by the server before hiding HUD and taking the baseline"
+), "Crucible camera must be acknowledged by a fresh server teleport log before hiding HUD and taking the baseline"
 
 assert (
     runtime_template.index("RIFT_AMBIENT_SOUND_REAL_CLIENT=PASS")
@@ -491,6 +493,37 @@ for fragment in (
     "dark/black screenshots must fail the lit-scene gate",
 ):
     assert fragment in shot_verifier, fragment
+generated_driver = subprocess.run(
+    ["python3", "tools/client_rift_ambient_sound_smoke.py"],
+    check=True, capture_output=True, text=True,
+).stdout
+helper_start = generated_driver.index("  wait_for_server_log_after() {")
+helper_end = generated_driver.index("\n  }", helper_start) + len("\n  }")
+log_ack_helper = generated_driver[helper_start:helper_end]
+camera_log_marker = "Teleported Dev to 20.500000, 67.500000, 2.500000"
+with tempfile.TemporaryDirectory() as directory:
+    latest_log = Path(directory) / "run/logs/latest.log"
+    latest_log.parent.mkdir(parents=True)
+    latest_log.write_text("stale " + camera_log_marker + "\n", encoding="utf-8")
+    offset = latest_log.stat().st_size
+    stale_result = subprocess.run(
+        ["bash", "-e", "-c", log_ack_helper + f"\nwait_for_server_log_after '{camera_log_marker}' '{offset}' 1"],
+        cwd=directory, capture_output=True, text=True,
+    )
+    assert stale_result.returncode != 0 and "RIFT_SERVER_LOG_ACK=FAIL" in stale_result.stdout, (
+        "a pre-existing teleport log line must not acknowledge the current camera command"
+    )
+    with latest_log.open("a", encoding="utf-8") as log:
+        log.write("fresh " + camera_log_marker + "\n")
+    fresh_result = subprocess.run(
+        ["bash", "-e", "-c", log_ack_helper + f"\nwait_for_server_log_after '{camera_log_marker}' '{offset}' 1"],
+        cwd=directory, capture_output=True, text=True,
+    )
+    assert fresh_result.returncode == 0 and "RIFT_SERVER_LOG_ACK=PASS" in fresh_result.stdout, (
+        "a newly appended teleport success line must acknowledge the camera command"
+    )
+print("Rift camera log-ack stale/fresh offset regression: PASS")
+
 shot_test = subprocess.run(
     ["python3", "tools/verify_crucible_bubble_screenshots.py", "--self-test"],
     check=True, capture_output=True, text=True,

@@ -122,6 +122,24 @@ new_send = """  activate_minecraft_client() {
     echo "RIFT_SERVER_MARKER=FAIL missing=$marker" | tee -a client-smoke-status.txt
     tail -100 run/logs/latest.log >&2 || true
     return 1
+  }
+
+  # The vanilla /tp success line is the server acknowledgement for this one-command
+  # camera setup. Search only bytes appended after the command, not an earlier match.
+  wait_for_server_log_after() {
+    local marker="$1"
+    local offset="$2"
+    local attempts="${3:-40}"
+    for _ in $(seq 1 "$attempts"); do
+      if tail -c +$((offset + 1)) run/logs/latest.log | grep -Fq "$marker"; then
+        echo "RIFT_SERVER_LOG_ACK=PASS marker=$marker" | tee -a client-smoke-status.txt
+        return 0
+      fi
+      sleep 0.25
+    done
+    echo "RIFT_SERVER_LOG_ACK=FAIL missing=$marker" | tee -a client-smoke-status.txt
+    tail -100 run/logs/latest.log >&2 || true
+    return 1
   }"""
 if source.count(old_send) != 1:
     raise SystemExit("Shared chat helper changed; refuse unverified command-driver replacement")
@@ -531,10 +549,10 @@ probe = r'''
   # Match the accepted dedicated Crucible smoke: center the camera directly above
   # the hollow bowl, three blocks above its center, so short-lived bubbles are large
   # enough to pass the same pixel gate as the dedicated top-down client fixture.
+  camera_log_offset="$(wc -c < run/logs/latest.log)"
   send_chat '/tp @p 20.5 67.5 2.5 0 90'
-  send_chat '/execute if entity @p[x=20,y=67,z=2,distance=..1] run say TC_CRUCIBLE_CAMERA_READY'
-  if ! wait_for_server_marker 'TC_CRUCIBLE_CAMERA_READY'; then
-    echo 'CRUCIBLE_BUBBLE_REAL_CLIENT=FAIL overhead crucible camera was not acknowledged' | tee -a client-smoke-status.txt
+  if ! wait_for_server_log_after 'Teleported Dev to 20.500000, 67.500000, 2.500000' "$camera_log_offset"; then
+    echo 'CRUCIBLE_BUBBLE_REAL_CLIENT=FAIL overhead crucible camera teleport was not acknowledged' | tee -a client-smoke-status.txt
     exit 1
   fi
   xdotool key --clearmodifiers F1
@@ -775,8 +793,9 @@ fixture_commands = (
     "send_chat '/setblock 20 64 1 minecraft:glowstone'",
     "send_chat_fast '/setblock 20 63 2 minecraft:magma_block'",
     "send_chat_fast '/setblock 20 64 2 minecraft:air'",
+    'camera_log_offset="$(wc -c < run/logs/latest.log)"',
     "send_chat '/tp @p 20.5 67.5 2.5 0 90'",
-    "send_chat '/execute if entity @p[x=20,y=67,z=2,distance=..1] run say TC_CRUCIBLE_CAMERA_READY'",
+    'wait_for_server_log_after \'Teleported Dev to 20.500000, 67.500000, 2.500000\' "$camera_log_offset"',
     "xdotool key --clearmodifiers F1",
     "python3 tools/verify_crucible_bubble_screenshots.py",
 )
@@ -793,8 +812,9 @@ if not (
     < probe.index("send_chat '/setblock 20 64 1 minecraft:glowstone'")
     < probe.index("TC_CRUCIBLE_PRESENT")
     < probe.index("TC_CRUCIBLE_BASELINE_READY")
+    < probe.index('camera_log_offset="$(wc -c < run/logs/latest.log)"')
     < probe.index("send_chat '/tp @p 20.5 67.5 2.5 0 90'")
-    < probe.index("TC_CRUCIBLE_CAMERA_READY")
+    < probe.index("wait_for_server_log_after 'Teleported Dev to 20.500000, 67.500000, 2.500000' \"$camera_log_offset\"")
     < probe.index("xdotool key --clearmodifiers F1")
     < probe.index("capture crucible-bubble-before")
     < probe.index("TC_CRUCIBLE_ASPECT_READY")
@@ -803,9 +823,9 @@ if not (
 ):
     raise SystemExit("Crucible pixel evidence must follow a lit scene, camera confirmation, empty baseline, and aspect-bearing capture")
 if not (
-    probe.index("send_chat '/tp @p 20.5 67.5 2.5 0 90'")
-    < probe.index("send_chat '/execute if entity @p[x=20,y=67,z=2,distance=..1] run say TC_CRUCIBLE_CAMERA_READY'")
-    < probe.index("wait_for_server_marker 'TC_CRUCIBLE_CAMERA_READY'")
+    probe.index('camera_log_offset="$(wc -c < run/logs/latest.log)"')
+    < probe.index("send_chat '/tp @p 20.5 67.5 2.5 0 90'")
+    < probe.index("wait_for_server_log_after 'Teleported Dev to 20.500000, 67.500000, 2.500000' \"$camera_log_offset\"")
     < probe.index("xdotool key --clearmodifiers F1")
     < probe.index("capture crucible-bubble-before")
 ):
