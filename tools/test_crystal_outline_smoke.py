@@ -249,6 +249,23 @@ assert "for (Face face : LegacyCrystalMeshSelection.sourceFaceOrder())" in seede
 assert "List<Face> supports = data.get(SUPPORT_FACES)" in seeded_model_source
 assert "for (Face face : supports)" in seeded_model_source
 assert "LegacyCrystalMeshSelection.shouldRenderForSupports(supports)" in seeded_model_source
+
+probe_source = (
+    Path(__file__).resolve().parents[1]
+    / "src/neoforge/java/dev/ehtid/thaumcraft/client/CrystalMeshSmokeProbe.java"
+).read_text(encoding="utf-8")
+assert "Boolean.getBoolean(\"thaumcraft.crystalOutlineDebug\")" in probe_source
+assert "RenderLevelStageEvent.Stage.AFTER_LEVEL" in probe_source
+assert "supportCount != 6" in probe_source
+assert "model instanceof SeededCrystalBakedModel" in probe_source
+assert "model.getBlockModel(state)" not in probe_source
+assert "minecraft.getBlockRenderer().getBlockModel(state)" in probe_source
+assert "model.getModelData(level, TARGET, state, ModelData.EMPTY)" in probe_source
+assert "RandomSource.create(0L)" in probe_source
+assert "quads.isEmpty()" in probe_source
+assert "TC_SMOKE_CRYSTAL_MESH_ALL_SIX_SUPPORTS=PASS" in probe_source
+assert "TC_SMOKE_CRYSTAL_MESH_ALL_SIX_SUPPORTS=FAIL" in probe_source
+
 mesh_selection_source = (
     Path(__file__).resolve().parents[1]
     / "src/main/java/dev/ehtid/thaumcraft/port/core/LegacyCrystalMeshSelection.java"
@@ -313,6 +330,18 @@ assert "crystal-mesh-$face-before.png" in body
 assert "crystal-mesh-$face-after.png" in body
 assert "size=3,gen=4" in body
 assert "CRYSTAL_MESH_SIX_FACE_VISUAL=PASS" in body
+assert "CRYSTAL_MESH_SETUP_ALL_SIX" in body
+assert "CRYSTAL_MESH_ALL_SIX_SUPPORTS=PASS" in body
+assert "reason=probe-timeout" in body
+for support in (
+    "setblock 250 152 251 minecraft:stone",
+    "setblock 250 150 251 minecraft:stone",
+    "setblock 251 151 251 minecraft:stone",
+    "setblock 249 151 251 minecraft:stone",
+    "setblock 250 151 250 minecraft:stone",
+    "setblock 250 151 252 minecraft:stone",
+):
+    assert support in body, support
 assert "CRYSTAL_OUTLINE_LEGACY_ROCK_SUPPORTS=PASS" in body
 assert 'if [ "$face" = "down" ]' in body
 assert "xdotool key --clearmodifiers space" not in body
