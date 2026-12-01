@@ -70,7 +70,7 @@ public final class CrucibleFrothParticle extends TextureSheetParticle {
                 : LegacyCrucibleFrothRules.SURFACE_ALPHA;
         this.atlas = sprites.get(0, 1);
         this.setSprite(this.atlas);
-        this.hasPhysics = true;
+        this.hasPhysics = LegacyCrucibleFrothRules.usesBlockCollision(overflow);
         this.smokeId = SMOKE_PROBE
                 ? (overflow ? OVERFLOW_CREATED : SURFACE_CREATED).incrementAndGet()
                 : -1;
@@ -79,7 +79,7 @@ public final class CrucibleFrothParticle extends TextureSheetParticle {
                     ? "TC_SMOKE_CRUCIBLE_FROTH_DOWN_CREATED=YES id="
                     : "TC_SMOKE_CRUCIBLE_FROTH_CREATED=YES id=") + smokeId
                     + " frame=" + currentFrame() + " lifetime=" + lifetime
-                    + " scale=" + quadSize + " alpha=" + alpha);
+                    + " scale=" + quadSize + " alpha=" + alpha + " physics=" + hasPhysics);
         }
     }
 
