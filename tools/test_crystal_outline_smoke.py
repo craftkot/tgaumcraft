@@ -347,4 +347,15 @@ assert 'if [ "$face" = "down" ]' in body
 assert "xdotool key --clearmodifiers space" not in body
 assert 'test "$(find client-smoke/screenshots' in body
 assert body.rstrip().endswith("fi")
+
+# The generator itself must remain valid Python and its final shell summary must
+# count all six face cases. This catches accidental truncation/duplication of
+# the embedded shell template before the Minecraft client is launched.
+generator_path = Path(__file__).resolve().parent / "client_crystal_outline_smoke.py"
+generator_source = generator_path.read_text(encoding="utf-8")
+compile(generator_source, str(generator_path), "exec")
+assert generator_source.count('if __name__ == "__main__":') == 1
+assert generator_source.rstrip().endswith("sys.stdout.write(build_script())")
+assert body.count("  test \"$(grep -c '^CRYSTAL_OUTLINE_FACE_.*=PASS' client-smoke-status.txt)\" -eq 6") == 1
+
 print("Crystal outline client-smoke contract: PASS (6 faces + multi-face; source-mesh pixels)")

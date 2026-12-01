@@ -397,51 +397,7 @@ PY
   fi
   echo 'CRYSTAL_MESH_ALL_SIX_SUPPORTS=PASS' | tee -a client-smoke-status.txt
 
-  test "$(grep -c '^CRYSTAL_OUTLINE_FACE_.*=PASS
-  test "$(grep -c '^CRYSTAL_OUTLINE_SUPPORT_north=minecraft:sandstone$' client-smoke-status.txt)" -eq 1
-  test "$(grep -c '^CRYSTAL_OUTLINE_SUPPORT_south=minecraft:nether_bricks$' client-smoke-status.txt)" -eq 1
-  echo 'CRYSTAL_OUTLINE_LEGACY_ROCK_SUPPORTS=PASS' | tee -a client-smoke-status.txt
-  test "$(find client-smoke/screenshots -maxdepth 1 -name 'crystal-outline-*.png' | wc -l)" -eq 13
-  test "$(find client-smoke/screenshots -maxdepth 1 -name 'crystal-mesh-*.png' | wc -l)" -eq 12
-  test "$(grep -c '^CRYSTAL_MESH_PIXELS=PASS ' client-smoke-status.txt)" -eq 6
-  echo 'CRYSTAL_MESH_SIX_FACE_VISUAL=PASS' | tee -a client-smoke-status.txt
-  if grep -Eiq 'Minecraft has crashed|Mod loading has failed|Exception in thread "Render thread"' client-smoke/client.log; then
-    echo 'CRYSTAL_OUTLINE_CLIENT_CRASH=YES' | tee -a client-smoke-status.txt
-    exit 1
-  fi
-  echo 'CRYSTAL_OUTLINE_REAL_CLIENT_RAY_PICK=PASS (six faces + multi-face full cube)' | tee -a client-smoke-status.txt
-  exit 0
-fi
-"""
-    multi_yaw, multi_pitch = rotation_for_ray(MULTI_FACE_PLAYER, MULTI_FACE_AIM)
-    multi_probe = ray_probe_point(MULTI_FACE_PLAYER, MULTI_FACE_AIM)
-    multi_values = (*MULTI_FACE_PLAYER, multi_yaw, multi_pitch)
-    multi_command = "  send_chat '/tp @p " + " ".join(shell_number(v) for v in multi_values) + "'"
-    multi_distance = ray_probe_distance(MULTI_FACE_PLAYER, MULTI_FACE_AIM)
-    multi_args = " ".join(shell_number(v) for v in (
-        multi_yaw, multi_pitch, *MULTI_FACE_PLAYER, multi_distance
-    ))
-    body = replace_once(body, "  send_chat '__MULTI_FACE_TP__'", multi_command)
-    body = replace_once(body, "__MULTI_FACE_ARGS__", multi_args)
-    return body
-
-
-def replace_once(source: str, old: str, new: str) -> str:
-    if source.count(old) != 1:
-        raise SystemExit(f"Expected one template marker, found {source.count(old)}")
-    return source.replace(old, new)
-
-
-def build_script() -> str:
-    source = Path("tools/client_smoke.sh").read_text(encoding="utf-8")
-    if source.count(ANCHOR) != 1:
-        raise SystemExit("Client smoke anchor changed; refuse blind injection")
-    return source.split(ANCHOR, 1)[0] + build_body()
-
-
-if __name__ == "__main__":
-    sys.stdout.write(build_script())
- client-smoke-status.txt)" -eq 6
+  test "$(grep -c '^CRYSTAL_OUTLINE_FACE_.*=PASS' client-smoke-status.txt)" -eq 6
   test "$(grep -c '^CRYSTAL_OUTLINE_SUPPORT_north=minecraft:sandstone$' client-smoke-status.txt)" -eq 1
   test "$(grep -c '^CRYSTAL_OUTLINE_SUPPORT_south=minecraft:nether_bricks$' client-smoke-status.txt)" -eq 1
   echo 'CRYSTAL_OUTLINE_LEGACY_ROCK_SUPPORTS=PASS' | tee -a client-smoke-status.txt

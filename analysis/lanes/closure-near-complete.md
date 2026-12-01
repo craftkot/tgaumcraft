@@ -3191,3 +3191,24 @@ Downloaded artifact #15421351614 and inspected its 60-fps, 1280×800 capture:
 - Exact-code-SHA GitHub Actions were subsequently surfaced and are queued: Full Port CI #46542675638, Aura/Crystal GameTests #46542675280, Crystal Outline real-client #46542675600. Related Wisp #46542675462 and crystal placement audio #46542675288 are also queued. CircleCI verify-connection for code SHA 7d84c85 is SUCCESS.
 - The all-six-support probe has not yet run: the Crystal Outline job remains QUEUED. No Core parity, NeoForge, dedicated-server or new client PASS is claimed for 7d84c85.
 - The Workbench GUI retry job 142284177019 remains IN_PROGRESS after successfully starting the actual-client inspection step; the other three locale/scale matrix jobs are SUCCESS.
+
+
+## 2026-12-01 — M16: repair Crystal Outline smoke generator before client launch
+
+### Fresh state and failure evidence
+- Re-read current main `AGENTS.md`, `ROADMAP_RU.md`, `analysis/PARALLEL_WORKFLOW_RU.md`, and `analysis/PROGRESS_AUDIT_2026_10_16.md`. Main HEAD remains `a4280834adc5a20b6951098af937d30ca4aeca56`; fixed rubric remains 59/100, M16 4/6, M08 5/9.
+- Current lane branch before repair: `3ea10df93a218a7b3002b398a2e5f2d8ac466501`; PR #4 remains OPEN / DRAFT / UNMERGED.
+- Exact-head Full Port CI [#46542963815](https://github.com/craftkot/tgaumcraft/actions/runs/46542963815) passed; Aura/Crystal GameTests [#46542963984](https://github.com/craftkot/tgaumcraft/actions/runs/46542963984) passed; six-variant placement audio [#46542963907](https://github.com/craftkot/tgaumcraft/actions/runs/46542963907) and Wisp client [#46542964110](https://github.com/craftkot/tgaumcraft/actions/runs/46542964110) passed.
+- Crystal Outline real-client [#46542963886](https://github.com/craftkot/tgaumcraft/actions/runs/46542963886) failed in step 7, **before NeoForge compilation or Minecraft launch**. The job log reports `IndentationError: unindent does not match any outer indentation level` at line 444 of `tools/client_crystal_outline_smoke.py`. The source had a truncated shell assertion at line 400 and a duplicated shell-template tail after the Python `__main__` guard. This is a test-generator defect; no conclusion about the BakedModel probe or gameplay can be drawn from that run.
+- Before editing, checked all 28 other currently open PRs (#1–#3, #5–#20, #22, #48, #56–#62) for changed-path overlap with `tools/client_crystal_outline_smoke.py`, `tools/test_crystal_outline_smoke.py`, and this lane journal. No overlaps were found.
+
+### Change
+- Repaired the final six-face shell summary assertion to count exactly six `CRYSTAL_OUTLINE_FACE_*=PASS` markers.
+- Removed the duplicated shell-template tail after the sole Python `__main__` guard.
+- Extended `tools/test_crystal_outline_smoke.py` to compile the generator source, require exactly one main guard, require the expected final Python statement, and pin the six-face summary assertion in generated shell.
+- No production Java, BakedModel logic, resource, registry, Gradle, or workflow configuration changed.
+
+### Validation and next gate
+- The previous exact-SHA Crystal Outline attempt did not reach Minecraft. Its failure is classified as a Python generator syntax error, not a game/rendering failure.
+- The repaired offline contract and `bash -n` must run on the new exact SHA before a new client launch is accepted. Then the client log must contain `TC_SMOKE_CRYSTAL_MESH_ALL_SIX_SUPPORTS=PASS supports=6 quads=0`; screenshots alone cannot prove this fully enclosed case.
+- No progress point is awarded. M16 remains 4/6; overall fixed audit remains 59/100. PR #4 is still a very large aggregate diff (406 files / 2,406 commits ahead at this checkpoint) and is not safe to merge as a unit. No merge or force-push.
