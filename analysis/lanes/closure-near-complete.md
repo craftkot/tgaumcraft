@@ -1,3 +1,19 @@
+## 2026-12-01 — M16 combined Rift/Crucible camera handshake reliability
+
+- Fresh `main` HEAD: `a4280834adc5a20b6951098af937d30ca4aeca56`. Own branch before this change: `9e2ac170bcd2943b5dfb18efa86766d4c3e8462c`; PR [#4](https://github.com/craftkot/tgaumcraft/pull/4) is OPEN / DRAFT / UNMERGED.
+- Re-read `AGENTS.md`, `ROADMAP_RU.md`, `analysis/PARALLEL_WORKFLOW_RU.md`, the fixed audit, and this lane journal. M16 remains 4/6 and M08 5/9; no score change.
+- Exact-SHA run [#46712275442](https://github.com/craftkot/tgaumcraft/actions/runs/46712275442) proves the real Rift audio path reached `RIFT_EVILPORTAL_ORIGINAL_PCM=PASS correlation=0.7123 pitch=0.6600` and `RIFT_AMBIENT_SOUND_REAL_CLIENT=PASS`, then failed only at the combined Crucible camera handshake: `RIFT_SERVER_MARKER=FAIL missing=TC_CRUCIBLE_CAMERA_READY`.
+- The same log shows the server accepted the teleport to `20.5 67.5 2.5`, but no subsequent `TC_CRUCIBLE_CAMERA_READY` command appeared in the authoritative server log. The runtime template used the fast chat helper for both consecutive commands; that helper waits only 0.5s after opening chat. The slow helper already used for other reliable commands waits 1s before typing and 4s after submission.
+- Corrected `tools/client_rift_ambient_sound_smoke.py` to use the reliable `send_chat` helper for both the Crucible camera teleport and its server-side selector acknowledgement. Kept the exact camera coordinates, selector, server-marker wait, HUD-hide order, and strict screenshot/pixel threshold unchanged.
+- Strengthened `tools/verify_rift_ambient_sound.py` so preflight requires both reliable commands, rejects either fast-helper variant, and verifies that the explicit server acknowledgement is awaited before F1 and the baseline capture.
+- No production Java, renderer, sound asset, Gradle, workflow, registry, or global localization files changed. The actual Rift PCM match on the previous SHA remains valid; Crucible bubbles are still unaccepted until the next exact-SHA real-client run.
+- Other exact-SHA results on `9e2ac170`: Full Port CI [#46712275488](https://github.com/craftkot/tgaumcraft/actions/runs/46712275488) SUCCESS; six crystal placement sounds [#46712275386](https://github.com/craftkot/tgaumcraft/actions/runs/46712275386) SUCCESS; separate Crucible client [#46712275708](https://github.com/craftkot/tgaumcraft/actions/runs/46712275708) failed before Minecraft due an Ubuntu mirror timeout; Aura/Crystal GameTests [#46712276094](https://github.com/craftkot/tgaumcraft/actions/runs/46712276094) exposed an independent Flux Rift entity-registration/ticking failure; Workbench GUI [#46712275968](https://github.com/craftkot/tgaumcraft/actions/runs/46712275968) passed RU and scale-2 cases but EN scale-3 OCR gate failed. These are kept separate; none is silently reclassified as a pass.
+- Checked all 28 other open PRs (#1–#3, #5–#20, #22, #48, #56–#62) for overlap with the two modified tool paths and this journal; no path overlap.
+- This is a test-fixture correction, not a production feature completion. Fixed rubric remains **59/100**. No point awarded; M16 and M08 remain open.
+- Next: require the next exact-SHA combined client run to show `TC_CRUCIBLE_CAMERA_READY`, actual bubble-created/rendered markers, a visible aspect-colored bubble in the same frame burst, and original PCM match. If it passes, continue the M16 visual audit; separately diagnose the real Flux Rift ticking failure before accepting the M08 suite.
+
+---
+
 ## 2026-11-30 — M16 Crucible water-bucket ray fixture correction
 
 - Fresh main HEAD: `a4280834adc5a20b6951098af937d30ca4aeca56`. PR [#4](https://github.com/craftkot/tgaumcraft/pull/4) remains OPEN / DRAFT / UNMERGED; exact head before this iteration was `e368243241c89cf0fb0cb021fc3e596ca7782176`.

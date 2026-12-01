@@ -531,8 +531,8 @@ probe = r'''
   # Match the accepted dedicated Crucible smoke: center the camera directly above
   # the hollow bowl, three blocks above its center, so short-lived bubbles are large
   # enough to pass the same pixel gate as the dedicated top-down client fixture.
-  send_chat_fast '/tp @p 20.5 67.5 2.5 0 90'
-  send_chat_fast '/execute if entity @p[x=20,y=67,z=2,distance=..1] run say TC_CRUCIBLE_CAMERA_READY'
+  send_chat '/tp @p 20.5 67.5 2.5 0 90'
+  send_chat '/execute if entity @p[x=20,y=67,z=2,distance=..1] run say TC_CRUCIBLE_CAMERA_READY'
   if ! wait_for_server_marker 'TC_CRUCIBLE_CAMERA_READY'; then
     echo 'CRUCIBLE_BUBBLE_REAL_CLIENT=FAIL overhead crucible camera was not acknowledged' | tee -a client-smoke-status.txt
     exit 1
@@ -775,8 +775,8 @@ fixture_commands = (
     "send_chat '/setblock 20 64 1 minecraft:glowstone'",
     "send_chat_fast '/setblock 20 63 2 minecraft:magma_block'",
     "send_chat_fast '/setblock 20 64 2 minecraft:air'",
-    "send_chat_fast '/tp @p 20.5 67.5 2.5 0 90'",
-    "send_chat_fast '/execute if entity @p[x=20,y=67,z=2,distance=..1] run say TC_CRUCIBLE_CAMERA_READY'",
+    "send_chat '/tp @p 20.5 67.5 2.5 0 90'",
+    "send_chat '/execute if entity @p[x=20,y=67,z=2,distance=..1] run say TC_CRUCIBLE_CAMERA_READY'",
     "xdotool key --clearmodifiers F1",
     "python3 tools/verify_crucible_bubble_screenshots.py",
 )
@@ -793,7 +793,7 @@ if not (
     < probe.index("send_chat '/setblock 20 64 1 minecraft:glowstone'")
     < probe.index("TC_CRUCIBLE_PRESENT")
     < probe.index("TC_CRUCIBLE_BASELINE_READY")
-    < probe.index("send_chat_fast '/tp @p 20.5 67.5 2.5 0 90'")
+    < probe.index("send_chat '/tp @p 20.5 67.5 2.5 0 90'")
     < probe.index("TC_CRUCIBLE_CAMERA_READY")
     < probe.index("xdotool key --clearmodifiers F1")
     < probe.index("capture crucible-bubble-before")
@@ -802,5 +802,13 @@ if not (
     < probe.index("python3 tools/verify_crucible_bubble_screenshots.py")
 ):
     raise SystemExit("Crucible pixel evidence must follow a lit scene, camera confirmation, empty baseline, and aspect-bearing capture")
+if not (
+    probe.index("send_chat '/tp @p 20.5 67.5 2.5 0 90'")
+    < probe.index("send_chat '/execute if entity @p[x=20,y=67,z=2,distance=..1] run say TC_CRUCIBLE_CAMERA_READY'")
+    < probe.index("wait_for_server_marker 'TC_CRUCIBLE_CAMERA_READY'")
+    < probe.index("xdotool key --clearmodifiers F1")
+    < probe.index("capture crucible-bubble-before")
+):
+    raise SystemExit("Crucible camera must be server-acknowledged before HUD hide and baseline capture")
 print(generated_script)
 
