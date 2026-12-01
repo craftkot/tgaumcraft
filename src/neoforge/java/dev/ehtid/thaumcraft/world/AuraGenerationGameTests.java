@@ -1174,6 +1174,7 @@ public final class AuraGenerationGameTests {
         }
         System.out.println("TC_GAMETEST_AURA_NO_FORCE_LOAD=YES");
         assertDeepFrozenOceanAuraProjection(level, aura, center, chunkX, chunkZ, plains, desert);
+        assertCherryGroveAuraProjection(level, aura, center, chunkX, chunkZ, plains, desert);
         System.out.println("TC_GAMETEST_AURA_GENERATION_ACCEPTED=YES");
         helper.succeed();
     }
@@ -1235,6 +1236,68 @@ public final class AuraGenerationGameTests {
         } finally {
             // Restore the original persisted fixture so this extra projection
             // assertion cannot perturb later aura simulation or restart tests.
+            aura.removeChunkForGameTest(center);
+            aura.putChunk(center, previous.base(), previous.vis(), previous.flux());
+            setBiomeLayers(level, center, plains, desert);
+        }
+    }
+
+    /**
+     * Cherry Grove is a modern mountain-slope/plateau forest with no BETA26
+     * biome constant. Project it to the nearest source-era mountain forest:
+     * EXTREME_HILLS_WITH_TREES (MOUNTAIN + FOREST + SPARSE), not the generic
+     * 0.5 unknown-biome fallback.
+     */
+    private static void assertCherryGroveAuraProjection(
+            ServerLevel level,
+            ThaumcraftAuraSavedData aura,
+            BlockPos center,
+            int chunkX,
+            int chunkZ,
+            Holder<Biome> plains,
+            Holder<Biome> desert
+    ) {
+        var biomes = level.registryAccess().lookupOrThrow(Registries.BIOME);
+        Holder<Biome> cherryGrove = biomes.getOrThrow(Biomes.CHERRY_GROVE);
+        ThaumcraftAuraSavedData.AuraChunk previous = aura.getChunk(center);
+        if (previous == null) {
+            throw new AssertionError("Cherry Grove projection fixture requires the persisted aura record");
+        }
+
+        try {
+            setBiomeLayers(level, center, cherryGrove, desert);
+            assertBiome(level, center, "minecraft:cherry_grove");
+            if (!"EXTREME_HILLS_WITH_TREES".equals(
+                    LegacyModernBiomeCompatibility.originalConstant("minecraft:cherry_grove"))) {
+                throw new AssertionError("Cherry Grove lost the BETA26 mountain-forest projection");
+            }
+
+            int expectedBase = AuraGenerationLogic.generatedBase(
+                    LegacyModernBiomeCompatibility.auraModifier("minecraft:cherry_grove"),
+                    LegacyModernBiomeCompatibility.auraModifier("minecraft:desert"),
+                    LegacyModernBiomeCompatibility.auraModifier("minecraft:forest"),
+                    LegacyModernBiomeCompatibility.auraModifier("minecraft:ocean"),
+                    LegacyModernBiomeCompatibility.auraModifier("minecraft:swamp"),
+                    0.0D
+            );
+            if (expectedBase != 184) {
+                throw new AssertionError("Unexpected BETA26 Cherry Grove five-biome base: " + expectedBase);
+            }
+
+            aura.removeChunkForGameTest(center);
+            boolean initialized = ThaumcraftAuraWorldEvents.initializeChunkIfReady(
+                    level, aura, chunkX, chunkZ, () -> 0.0D);
+            if (!initialized
+                    || aura.getBase(center) != expectedBase
+                    || aura.getVis(center) != expectedBase
+                    || aura.getFlux(center) != 0.0F) {
+                throw new AssertionError("Production Cherry Grove aura projection mismatch: initialized="
+                        + initialized + " base=" + aura.getBase(center)
+                        + " vis=" + aura.getVis(center) + " flux=" + aura.getFlux(center));
+            }
+            System.out.println(
+                    "TC_GAMETEST_AURA_CHERRY_GROVE_PROJECTION=PASS source=EXTREME_HILLS_WITH_TREES base=184");
+        } finally {
             aura.removeChunkForGameTest(center);
             aura.putChunk(center, previous.base(), previous.vis(), previous.flux());
             setBiomeLayers(level, center, plains, desert);

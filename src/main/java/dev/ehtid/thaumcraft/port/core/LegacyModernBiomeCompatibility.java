@@ -50,7 +50,7 @@ public final class LegacyModernBiomeCompatibility {
             case "ice_spikes" -> "MUTATED_ICE_FLATS";
             case "windswept_hills", "stony_peaks", "jagged_peaks" -> "EXTREME_HILLS";
             case "windswept_gravelly_hills" -> "MUTATED_EXTREME_HILLS";
-            case "windswept_forest" -> "EXTREME_HILLS_WITH_TREES";
+            case "windswept_forest", "cherry_grove" -> "EXTREME_HILLS_WITH_TREES";
             case "snowy_slopes", "frozen_peaks" -> "ICE_MOUNTAINS";
             case "grove" -> "COLD_TAIGA";
             case "meadow" -> "PLAINS";

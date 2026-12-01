@@ -3338,3 +3338,15 @@ Downloaded artifact #15421351614 and inspected its 60-fps, 1280×800 capture:
 - This is a bounded modern-biome compatibility correction, not proof of exact 1.12 world generation for all modern biomes. No M08 point or category closure is claimed. The new code/test SHA still needs exact-SHA Core parity, NeoForge build, both GameTest restart phases and dedicated-server smoke.
 - Before this change, all 28 other open PRs (#1–#3, #5–#20, #22, #48, #56–#62) were checked for the five changed paths; none overlaps. PR #4 remains this lane's own OPEN/DRAFT PR; no foreign branch was changed.
 - Next: inspect the new exact-SHA Full Port CI and Aura/Crystal GameTests first. Require the new deep-frozen marker in the write log, the existing aura-generation skip marker in the read log, All 42 required tests passed in both JVMs, and dedicated-server Done. If any fails, fix the exact source/test discrepancy before choosing another M08 behavior.
+
+
+## 2026-12-01 — M08: Cherry Grove aura projection
+
+- Fresh main HEAD: `a4280834adc5a20b6951098af937d30ca4aeca56`; feature branch parent HEAD before this change: `5ff5c387e695d3bd673c0f3dc2581c1c32af9237`.
+- BETA26 source `BiomeHandler.registerBiomes()` defines `EXTREME_HILLS_WITH_TREES` through the source-era `MOUNTAIN`, `FOREST`, and `SPARSE` types (modifiers 0.3, 0.5, 0.2). Minecraft 1.21.1's `cherry_grove` is a mountain-slope/plateau biome with cherry trees, but BETA26 has no cherry-grove constant. The bounded nearest projection is therefore `EXTREME_HILLS_WITH_TREES`; this is explicitly an approximation, not an exact legacy biome identity.
+- `LegacyModernBiomeCompatibility` now maps both `windswept_forest` and `cherry_grove` to `EXTREME_HILLS_WITH_TREES`. The resulting aura modifier is (1/3), instead of silently treating this known vanilla biome as an unknown 0.5 fallback. Unmapped cave biomes and modded biome IDs remain on the original 0.5 fallback.
+- Added a native NeoForge GameTest that sets the actual `Biomes.CHERRY_GROVE` at the BETA26 Y=50 sample, invokes production `initializeChunkIfReady`, and requires base/Vis 184 with Flux 0. The GameTest runner requires the exact `TC_GAMETEST_AURA_CHERRY_GROVE_PROJECTION` marker in the write phase.
+- `CoreParityTest.java` was deliberately not changed: open PRs #1 and #6 both touch that shared file. The production mapping is asserted inside the native GameTest instead.
+- Changed paths were checked against all 28 other open PRs: no overlap for the compatibility class, native GameTest, GameTest runner, or this lane journal. No common registry, Gradle, CI workflow, or global localization was changed.
+- This is one explicit modern-vanilla aura projection correction, not completion of M08. No audit point is awarded before broader gameplay acceptance.
+- Code/test commit and exact-SHA CI results are recorded below after the run.
