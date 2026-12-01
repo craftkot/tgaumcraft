@@ -26,6 +26,15 @@ public final class LegacyCrucibleFrothRules {
 
     private LegacyCrucibleFrothRules() {}
 
+    /**
+     * BETA26 FXGeneric particles collide with blocks by default. The
+     * crucibleFrothDown path explicitly calls setNoClip(false), which writes
+     * canCollide=false; surface froth leaves the default enabled.
+     */
+    public static boolean usesBlockCollision(boolean overflow) {
+        return !overflow;
+    }
+
     /** BETA26 draws one surface froth every client tick while the tank has water and heat > 150. */
     public static boolean shouldSpawnSurface(int heat, int waterMb) {
         return waterMb > 0 && heat > 150;
