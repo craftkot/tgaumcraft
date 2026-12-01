@@ -59,7 +59,7 @@ verify_write_phase() {
     require_marker "$file" 'TC_GAMETEST_CRYSTAL_SPREAD_ACCEPTED=YES' || return 1
     require_marker "$file" 'TC_GAMETEST_CRUCIBLE_BUBBLE_SOUND=PASS source=BLOCKS volume=0.2 pitch=1.0..1.4 clips=4' || return 1
     require_marker "$file" 'TC_GAMETEST_CRUCIBLE_BUBBLE_SOUND_COLD_REJECT=PASS no_sound=YES item_preserved=YES' || return 1
-    require_marker "$file" 'TC_GAMETEST_CRYSTAL_WORLDGEN_BORDER_SUPPORT=PASS no_force_load=YES deferred=1 resumed=1 crystal_placed=YES' || return 1
+    require_marker "$file" 'TC_GAMETEST_CRYSTAL_WORLDGEN_BORDER_SUPPORT=PASS no_force_load=YES deferred=1 retained_after=1201 resumed=1 crystal_placed=YES' || return 1
     require_marker "$file" 'TC_GAMETEST_WORKBENCH_HELD_ITEM_OPEN=PASS item_preserved=YES' || return 1
     require_marker "$file" 'TC_GAMETEST_SALIS_PACKET_RECIPIENT=PASS connections=2 broadcast=2 actor_only=YES' || return 1
     require_marker "$file" 'TC_GAMETEST_CRYSTAL_LEGACY_ROCK_VARIANTS=PASS count=27 faces=164' || return 1
@@ -175,7 +175,7 @@ verify_read_phase() {
     require_marker "$file" 'TC_GAMETEST_FLUX_RIFT_VOID_SEED_DROPS_SKIPPED_PHASE=read' || return 1
     require_marker "$file" 'TC_GAMETEST_FLUX_RIFT_AMBIENT_SOUND=PASS cadence=300 source=NEUTRAL event=evilportal' || return 1
     require_marker "$file" 'TC_GAMETEST_AURA_CHUNK_QUEUE_SKIPPED_PHASE=read' || return 1
-    require_marker "$file" 'TC_GAMETEST_CRYSTAL_WORLDGEN_BORDER_SUPPORT=PASS no_force_load=YES deferred=1 resumed=1 crystal_placed=YES' || return 1
+    require_marker "$file" 'TC_GAMETEST_CRYSTAL_WORLDGEN_BORDER_SUPPORT=PASS no_force_load=YES deferred=1 retained_after=1201 resumed=1 crystal_placed=YES' || return 1
     require_marker "$file" 'TC_GAMETEST_AURA_COLD_RESTART_RESTORED pid=' || return 1
     require_marker "$file" 'TC_GAMETEST_AURA_COLD_RESTART_QUEUE_SKIP=PASS existing_record_preserved=YES gaussian=0 local_target_pending=NO' || return 1
     required_test_pass_summary_seen "$file" || { echo "Missing positive-count required GameTest pass summary in $file" >&2; return 1; }
