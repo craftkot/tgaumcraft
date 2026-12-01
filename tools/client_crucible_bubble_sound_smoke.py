@@ -207,6 +207,27 @@ body = r'''
   fi
   echo 'CRUCIBLE_BUBBLE_REAL_CLIENT_ORIGINAL_PCM=PASS' | tee -a client-smoke-status.txt
   echo 'CRUCIBLE_BUBBLE_REAL_CLIENT=PASS' | tee -a client-smoke-status.txt
+
+  # BETA26 FXDispatcher.crucibleFrothDown calls setNoClip(false): unlike
+  # surface froth, overflow froth must not collide with crucible/block faces.
+  # A real 64-stack of nether stars adds >500 Vis through entityInside/dissolve;
+  # no block-entity NBT is injected by this fixture.
+  send_chat '/summon minecraft:item 250.5 151.5 251.5 {Item:{id:"minecraft:nether_star",count:64}}'
+  sleep 3
+  send_chat '/data get block 250 151 251'
+  assert_log_marker 'TC_SMOKE_CRUCIBLE_FROTH_CREATED=YES'
+  assert_log_marker 'TC_SMOKE_CRUCIBLE_FROTH_RENDERED=YES'
+  assert_log_marker 'TC_SMOKE_CRUCIBLE_FROTH_DOWN_CREATED=YES'
+  assert_log_marker 'TC_SMOKE_CRUCIBLE_FROTH_DOWN_RENDERED=YES'
+  if ! grep -F 'TC_SMOKE_CRUCIBLE_FROTH_CREATED=YES' run/logs/latest.log client-smoke/client.log 2>/dev/null | grep -Fq 'physics=true'; then
+    echo 'CRUCIBLE_SURFACE_FROTH_COLLISION_MISMATCH=YES' | tee -a client-smoke-status.txt
+    exit 1
+  fi
+  if ! grep -F 'TC_SMOKE_CRUCIBLE_FROTH_DOWN_CREATED=YES' run/logs/latest.log client-smoke/client.log 2>/dev/null | grep -Fq 'physics=false'; then
+    echo 'CRUCIBLE_OVERFLOW_FROTH_COLLISION_MISMATCH=YES' | tee -a client-smoke-status.txt
+    exit 1
+  fi
+  echo 'CRUCIBLE_BETA26_FROTH_COLLISION_CLIENT=PASS' | tee -a client-smoke-status.txt
 fi
 '''
 sys.stdout.write(head + body)
