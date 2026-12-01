@@ -143,6 +143,15 @@ body = r'''
     exit 1
   fi
   echo 'CRUCIBLE_REAL_HEAT_BOILING=PASS' | tee -a client-smoke-status.txt
+
+  # Bubble particles spawn just above the water surface INSIDE the hollow
+  # Crucible. A horizontal side view is occluded by the near bowl wall, so
+  # aim down through the open top for both pixel-comparison frames.
+  send_chat '/tp @p 250.5 154.5 248.5 0 55'
+  echo 'CRUCIBLE_BUBBLE_CAMERA=OVERHEAD' | tee -a client-smoke-status.txt
+  xdotool key --clearmodifiers F1
+  sleep 1
+
   # Baseline is captured with real water and heat, before any aspect is dissolved.
   # Surface froth may be present; the verifier distinguishes it from the logged aspect tint.
   capture 09a-crucible-water-baseline
