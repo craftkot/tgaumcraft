@@ -921,12 +921,11 @@ public final class CrystalSpreadGameTests {
 
 
     /**
-     * BETA26 BlockShulkerBox is Material.ROCK. Its face shape is dynamic:
-     * CLOSED => all six faces solid; OPENING/CLOSING => none; OPENED =>
-     * only the two faces on the FACING axis are solid.
-     *
-     * Exercise every vanilla color and orientation through the real 1.21.1
-     * block entity animation and the production crystal-support predicate.
+     * BETA26 BlockCrystal.drawAt requires Material.ROCK AND Forge isSideSolid.
+     * The 1.12.2 BlockShulkerBox is Material.ROCK but isFullCube=false and
+     * inherits the non-full-cube isSideSolid result. It is not a crystal support
+     * in any animation phase. Cover all 16 dyed variants and the modern undyed
+     * base block, which is an additional 1.21.1 registry entry.
      */
     @SuppressWarnings("deprecation")
     @PrefixGameTestTemplate(false)
@@ -935,134 +934,110 @@ public final class CrystalSpreadGameTests {
             templateNamespace = ThaumcraftPort.MOD_ID,
             timeoutTicks = 40
     )
-    public static void shulkerBoxesMatchBETA26DynamicCrystalSupport(GameTestHelper helper) {
+    public static void shulkerBoxesAreNotBETA26CrystalSupports(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos shulkerPos = helper.absolutePos(new BlockPos(8, TEST_Y, 8));
         Player opener = helper.makeMockPlayer(GameType.CREATIVE);
-        CrystalClusterBlock crystal = ThaumcraftBlocks.CRYSTAL_AER.get();
-        BlockState crystalState = crystal.defaultBlockState()
-                .setValue(CrystalClusterBlock.SIZE, 0)
-                .setValue(CrystalClusterBlock.GENERATION, 3);
 
-        int colorsChecked = 0;
-        int orientationsChecked = 0;
+        int variantsChecked = 0;
         for (DyeColor color : DyeColor.values()) {
             Block candidate = ShulkerBoxBlock.getBlockByColor(color);
             if (!(candidate instanceof ShulkerBoxBlock shulker)
                     || shulker.getColor() != color) {
                 throw new AssertionError("Missing or mismatched vanilla shulker color: " + color);
             }
-
-            for (Direction facing : Direction.values()) {
-                BlockState shulkerState = shulker.defaultBlockState()
-                        .setValue(ShulkerBoxBlock.FACING, facing);
-                if (!level.setBlock(shulkerPos, shulkerState, 3)) {
-                    throw new AssertionError("Could not place shulker box: color=" + color
-                            + " facing=" + facing);
-                }
-                if (!(level.getBlockEntity(shulkerPos) instanceof ShulkerBoxBlockEntity box)) {
-                    throw new AssertionError("Shulker box did not create its block entity: "
-                            + color + " " + facing);
-                }
-                if (box.getAnimationStatus() != ShulkerBoxBlockEntity.AnimationStatus.CLOSED) {
-                    throw new AssertionError("New shulker box must start CLOSED: " + color + " " + facing);
-                }
-                assertShulkerFaceMatrix(level, shulkerPos, facing,
-                        ShulkerBoxBlockEntity.AnimationStatus.CLOSED, color.name());
-
-                boolean exerciseCrystal = color == DyeColor.PURPLE && facing == Direction.NORTH;
-                BlockPos crystalPos = shulkerPos.above();
-                if (exerciseCrystal) {
-                    if (!crystalState.canSurvive(level, crystalPos)
-                            || !level.setBlock(crystalPos, crystalState, 3)
-                            || !level.getBlockState(crystalPos).equals(crystalState)) {
-                        throw new AssertionError("Closed purple shulker must support an actual crystal above it");
-                    }
-                }
-
-                box.startOpen(opener);
-                // Level.blockEvent is queued by the server; deliver the same
-                // block-entity event synchronously so the test can inspect
-                // OPENING before advancing the production animation ticker.
-                if (!box.triggerEvent(1, 1)) {
-                    throw new AssertionError("Shulker block entity rejected its OPENING event: " + color + " " + facing);
-                }
-                if (box.getAnimationStatus() != ShulkerBoxBlockEntity.AnimationStatus.OPENING) {
-                    throw new AssertionError("startOpen must enter OPENING: " + color + " " + facing
-                            + " status=" + box.getAnimationStatus());
-                }
-                assertShulkerFaceMatrix(level, shulkerPos, facing,
-                        ShulkerBoxBlockEntity.AnimationStatus.OPENING, color.name());
-
-                for (int tick = 0; tick < 20
-                        && box.getAnimationStatus() != ShulkerBoxBlockEntity.AnimationStatus.OPENED; tick++) {
-                    ShulkerBoxBlockEntity.tick(level, shulkerPos, level.getBlockState(shulkerPos), box);
-                }
-                if (box.getAnimationStatus() != ShulkerBoxBlockEntity.AnimationStatus.OPENED) {
-                    throw new AssertionError("Shulker animation did not reach OPENED: " + color + " " + facing);
-                }
-                assertShulkerFaceMatrix(level, shulkerPos, facing,
-                        ShulkerBoxBlockEntity.AnimationStatus.OPENED, color.name());
-
-                if (exerciseCrystal) {
-                    if (CrystalClusterBlock.hasCrystalSupport(level, crystalPos, Direction.DOWN)
-                            || crystalState.canSurvive(level, crystalPos)) {
-                        throw new AssertionError("Opened north-facing shulker must not support a crystal above");
-                    }
-                    // Exercise the production unsupported-crystal tick after the dynamic support face vanishes.
-                    if (!level.getBlockState(crystalPos).isAir()) {
-                        crystal.tick(crystalState, level, crystalPos, RandomSource.create(0L));
-                    }
-                    if (!level.getBlockState(crystalPos).isAir()) {
-                        throw new AssertionError("Crystal remained after its shulker support face became non-solid");
-                    }
-                }
-
-                box.stopOpen(opener);
-                if (!box.triggerEvent(1, 0)) {
-                    throw new AssertionError("Shulker block entity rejected its CLOSING event: " + color + " " + facing);
-                }
-                if (box.getAnimationStatus() != ShulkerBoxBlockEntity.AnimationStatus.CLOSING) {
-                    throw new AssertionError("stopOpen must enter CLOSING: " + color + " " + facing
-                            + " status=" + box.getAnimationStatus());
-                }
-                assertShulkerFaceMatrix(level, shulkerPos, facing,
-                        ShulkerBoxBlockEntity.AnimationStatus.CLOSING, color.name());
-
-                for (int tick = 0; tick < 20
-                        && box.getAnimationStatus() != ShulkerBoxBlockEntity.AnimationStatus.CLOSED; tick++) {
-                    ShulkerBoxBlockEntity.tick(level, shulkerPos, level.getBlockState(shulkerPos), box);
-                }
-                if (box.getAnimationStatus() != ShulkerBoxBlockEntity.AnimationStatus.CLOSED) {
-                    throw new AssertionError("Shulker animation did not return to CLOSED: " + color + " " + facing);
-                }
-                assertShulkerFaceMatrix(level, shulkerPos, facing,
-                        ShulkerBoxBlockEntity.AnimationStatus.CLOSED, color.name());
-
-                if (exerciseCrystal) {
-                    if (!crystalState.canSurvive(level, crystalPos)
-                            || !level.setBlock(crystalPos, crystalState, 3)
-                            || !level.getBlockState(crystalPos).equals(crystalState)) {
-                        throw new AssertionError("Closing the shulker must restore crystal support");
-                    }
-                    level.removeBlock(crystalPos, false);
-                }
-
-                level.removeBlock(shulkerPos, false);
-                orientationsChecked++;
-            }
-            colorsChecked++;
+            verifyShulkerVariantIsNotCrystalSupport(level, shulkerPos, shulker, opener, color.name());
+            variantsChecked++;
         }
 
-        if (colorsChecked != 16 || orientationsChecked != 96) {
-            throw new AssertionError("Incomplete shulker matrix: colors=" + colorsChecked
-                    + " orientations=" + orientationsChecked);
+        Block undyedCandidate = Blocks.SHULKER_BOX;
+        if (!(undyedCandidate instanceof ShulkerBoxBlock undyed)) {
+            throw new AssertionError("minecraft:shulker_box is not a ShulkerBoxBlock");
+        }
+        for (DyeColor color : DyeColor.values()) {
+            if (ShulkerBoxBlock.getBlockByColor(color) == undyedCandidate) {
+                throw new AssertionError("The undyed shulker must be distinct from the 16 dyed variants");
+            }
+        }
+        verifyShulkerVariantIsNotCrystalSupport(level, shulkerPos, undyed, opener, "undyed");
+        variantsChecked++;
+
+        if (variantsChecked != 17) {
+            throw new AssertionError("Incomplete BETA26 shulker support matrix: variants=" + variantsChecked);
         }
         System.out.println("TC_GAMETEST_CRYSTAL_SHULKER_BETA26_SUPPORT=PASS"
-                + " colors=" + colorsChecked + " facings=" + Direction.values().length
-                + " states=CLOSED,OPENING,OPENED,CLOSING"
-                + " crystal_open_reject=CLOSED_restore=YES");
+                + " variants=" + variantsChecked + " facings=6"
+                + " states=CLOSED,OPENING,OPENED,CLOSING supportedFaces=0 placement=REJECTED");
         helper.succeed();
+    }
+
+    private static void verifyShulkerVariantIsNotCrystalSupport(
+            ServerLevel level,
+            BlockPos shulkerPos,
+            ShulkerBoxBlock shulker,
+            Player opener,
+            String variant
+    ) {
+        for (Direction facing : Direction.values()) {
+            BlockState shulkerState = shulker.defaultBlockState()
+                    .setValue(ShulkerBoxBlock.FACING, facing);
+            if (!level.setBlock(shulkerPos, shulkerState, 3)) {
+                throw new AssertionError("Could not place shulker box: variant=" + variant
+                        + " facing=" + facing);
+            }
+            if (!(level.getBlockEntity(shulkerPos) instanceof ShulkerBoxBlockEntity box)) {
+                throw new AssertionError("Shulker box did not create its block entity: "
+                        + variant + " " + facing);
+            }
+            if (box.getAnimationStatus() != ShulkerBoxBlockEntity.AnimationStatus.CLOSED) {
+                throw new AssertionError("New shulker box must start CLOSED: " + variant + " " + facing);
+            }
+            assertShulkerFaceMatrix(level, shulkerPos, facing,
+                    ShulkerBoxBlockEntity.AnimationStatus.CLOSED, variant);
+
+            box.startOpen(opener);
+            if (!box.triggerEvent(1, 1)) {
+                throw new AssertionError("Shulker block entity rejected its OPENING event: "
+                        + variant + " " + facing);
+            }
+            if (box.getAnimationStatus() != ShulkerBoxBlockEntity.AnimationStatus.OPENING) {
+                throw new AssertionError("startOpen must enter OPENING: " + variant + " " + facing);
+            }
+            assertShulkerFaceMatrix(level, shulkerPos, facing,
+                    ShulkerBoxBlockEntity.AnimationStatus.OPENING, variant);
+
+            for (int tick = 0; tick < 20
+                    && box.getAnimationStatus() != ShulkerBoxBlockEntity.AnimationStatus.OPENED; tick++) {
+                ShulkerBoxBlockEntity.tick(level, shulkerPos, level.getBlockState(shulkerPos), box);
+            }
+            if (box.getAnimationStatus() != ShulkerBoxBlockEntity.AnimationStatus.OPENED) {
+                throw new AssertionError("Shulker animation did not reach OPENED: " + variant + " " + facing);
+            }
+            assertShulkerFaceMatrix(level, shulkerPos, facing,
+                    ShulkerBoxBlockEntity.AnimationStatus.OPENED, variant);
+
+            box.stopOpen(opener);
+            if (!box.triggerEvent(1, 0)) {
+                throw new AssertionError("Shulker block entity rejected its CLOSING event: "
+                        + variant + " " + facing);
+            }
+            if (box.getAnimationStatus() != ShulkerBoxBlockEntity.AnimationStatus.CLOSING) {
+                throw new AssertionError("stopOpen must enter CLOSING: " + variant + " " + facing);
+            }
+            assertShulkerFaceMatrix(level, shulkerPos, facing,
+                    ShulkerBoxBlockEntity.AnimationStatus.CLOSING, variant);
+
+            for (int tick = 0; tick < 20
+                    && box.getAnimationStatus() != ShulkerBoxBlockEntity.AnimationStatus.CLOSED; tick++) {
+                ShulkerBoxBlockEntity.tick(level, shulkerPos, level.getBlockState(shulkerPos), box);
+            }
+            if (box.getAnimationStatus() != ShulkerBoxBlockEntity.AnimationStatus.CLOSED) {
+                throw new AssertionError("Shulker animation did not return to CLOSED: " + variant + " " + facing);
+            }
+            assertShulkerFaceMatrix(level, shulkerPos, facing,
+                    ShulkerBoxBlockEntity.AnimationStatus.CLOSED, variant);
+            level.removeBlock(shulkerPos, false);
+        }
     }
 
     private static void assertShulkerFaceMatrix(
@@ -1070,43 +1045,31 @@ public final class CrystalSpreadGameTests {
             BlockPos shulkerPos,
             Direction facing,
             ShulkerBoxBlockEntity.AnimationStatus status,
-            String color
+            String variant
     ) {
         BlockState support = level.getBlockState(shulkerPos);
         int supportedFaces = 0;
+        CrystalClusterBlock crystal = ThaumcraftBlocks.CRYSTAL_AER.get();
+        BlockState crystalState = crystal.defaultBlockState()
+                .setValue(CrystalClusterBlock.SIZE, 0)
+                .setValue(CrystalClusterBlock.GENERATION, 3);
         for (Direction supportFace : Direction.values()) {
-            boolean expected = switch (status) {
-                case CLOSED -> true;
-                case OPENED -> supportFace == facing || supportFace == facing.getOpposite();
-                case OPENING, CLOSING -> false;
-            };
-            // Modern isFaceSturdy is static for this block entity and is diagnostic only;
-            // BETA26's face-shape contract depends on the live Shulker animation status.
             boolean modernSturdy = support.isFaceSturdy(level, shulkerPos, supportFace);
             BlockPos crystalPos = shulkerPos.relative(supportFace);
             boolean accepted = CrystalClusterBlock.hasCrystalSupport(
                     level, crystalPos, supportFace.getOpposite());
-            if (accepted != expected) {
-                throw new AssertionError("Shulker face parity mismatch: color=" + color
+            if (accepted || crystalState.canSurvive(level, crystalPos)) {
+                throw new AssertionError("BETA26 must reject ShulkerBox crystal support: variant=" + variant
                         + " facing=" + facing + " status=" + status
                         + " supportFace=" + supportFace
                         + " modernSturdy=" + modernSturdy
-                        + " crystalSupport=" + accepted
-                        + " expected=" + expected);
+                        + " accepted=" + accepted);
             }
-            if (expected) {
-                supportedFaces++;
-            }
+            if (accepted) supportedFaces++;
         }
-        int expectedCount = switch (status) {
-            case CLOSED -> 6;
-            case OPENED -> 2;
-            case OPENING, CLOSING -> 0;
-        };
-        if (supportedFaces != expectedCount) {
-            throw new AssertionError("Unexpected shulker support-face count: color=" + color
-                    + " facing=" + facing + " status=" + status
-                    + " faces=" + supportedFaces + " expected=" + expectedCount);
+        if (supportedFaces != 0) {
+            throw new AssertionError("Unexpected ShulkerBox support faces: variant=" + variant
+                    + " facing=" + facing + " status=" + status + " faces=" + supportedFaces);
         }
     }
 
