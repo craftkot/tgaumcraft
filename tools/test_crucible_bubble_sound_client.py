@@ -46,6 +46,11 @@ required = (
     "physics=true",
     "physics=false",
     "CRUCIBLE_BETA26_FROTH_COLLISION_CLIENT=PASS",
+    "capture 09a-crucible-water-baseline",
+    "capture 10-crucible-bubble-after",
+    "verify_crucible_bubble_screenshots.py",
+    "CRUCIBLE_BUBBLE_VISIBLE_PIXELS=PASS",
+    "capture 11-crucible-froth-after",
 )
 missing = [fragment for fragment in required if fragment not in body]
 assert not missing, f"generated client scenario is missing: {missing}"
@@ -91,6 +96,10 @@ assert body.index("CRUCIBLE_WATER_FILLED") < body.rindex(creative_after_fill_lin
 assert body.count("match_crucible_bubble_audio_pcm.py") == 2
 froth_fixture = '/summon minecraft:item 250.5 151.5 251.5 {Item:{id:"minecraft:nether_star",count:64}}'
 assert body.index("CRUCIBLE_BUBBLE_REAL_CLIENT=PASS") < body.index(froth_fixture)
+assert body.index("capture 09a-crucible-water-baseline") < control
+assert body.index("capture 10-crucible-bubble-after") > body.index("CRUCIBLE_REAL_IRON_DISSOLUTION=PASS")
+assert body.index("CRUCIBLE_BUBBLE_VISIBLE_PIXELS=PASS") < body.index("CRUCIBLE_BUBBLE_REAL_CLIENT_ORIGINAL_PCM=PASS")
+assert body.index("capture 11-crucible-froth-after") > body.index("CRUCIBLE_BETA26_FROTH_COLLISION_CLIENT=PASS")
 assert body.index(froth_fixture) < body.index("CRUCIBLE_BETA26_FROTH_COLLISION_CLIENT=PASS")
 assert "/data merge block" not in body, "the smoke must use the real bucket and heat lifecycle"
 root = Path(__file__).resolve().parents[1]
@@ -109,4 +118,6 @@ with tempfile.TemporaryDirectory(prefix="tc-crucible-froth-") as output:
         check=True,
     )
 
-print("Crucible real-client driver contract: PASS (real bucket, real heat, dropped item, isolated PCM, froth collision parity and no synthetic NBT)")
+subprocess.run([sys.executable, "tools/verify_crucible_bubble_screenshots.py", "--self-test"], check=True)
+
+print("Crucible real-client driver contract: PASS (real bucket, real heat, dropped item, original PCM, visible aspect-colored bubble pixels, froth collision parity and no synthetic NBT)")

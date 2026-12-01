@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Fail-closed pixel check for the real-client Crucible Bubble smoke."""
+"""Verify a real client screenshot contains the logged BETA26 Crucible bubble color."""
 from __future__ import annotations
 
+import re
 import sys
 from collections import deque
 from pathlib import Path
@@ -23,11 +24,7 @@ def center_pixels(image: Image.Image) -> np.ndarray:
 
 
 def crucible_pixels(image: Image.Image) -> tuple[np.ndarray, tuple[int, int, int, int]]:
-    """Crop only the water cavity in the fixed 1024x768 native-client fixture.
-
-    The current Xvfb desktop is 1280x800 while the Minecraft window is 1024x768.
-    The glowstone beside the Crucible is deliberately outside this ROI.
-    """
+    """Crop the water cavity in the fixed 1024x768 native-client fixture."""
     rgb = image.convert("RGB")
     width, height = rgb.size
     viewport_width = min(width, 1024)
@@ -55,19 +52,22 @@ def metrics(pixels: np.ndarray) -> dict[str, float | int]:
     }
 
 
-def yellow_mask(pixels: np.ndarray) -> np.ndarray:
-    rgb = pixels.astype(np.int16)
-    return (
-        (rgb[:, :, 0] >= 150)
-        & (rgb[:, :, 1] >= 150)
-        & (rgb[:, :, 2] <= 180)
-        & (rgb[:, :, 0] - rgb[:, :, 2] >= 40)
-        & (rgb[:, :, 1] - rgb[:, :, 2] >= 40)
-    )
+def expected_color_delta_mask(
+    before: np.ndarray, after: np.ndarray, expected_rgb: tuple[float, float, float]
+) -> np.ndarray:
+    """Find additive pixels whose RGB delta matches the actual particle's logged tint."""
+    delta = after.astype(np.int16) - before.astype(np.int16)
+    positive = np.maximum(delta, 0).astype(np.float32)
+    total = positive.sum(axis=2)
+    observed = positive / np.maximum(total[:, :, None], 1.0)
+    expected = np.asarray(expected_rgb, dtype=np.float32)
+    expected /= expected.sum()
+    error = np.max(np.abs(observed - expected[None, None, :]), axis=2)
+    return (total >= 12.0) & (np.min(positive, axis=2) >= 1.0) & (error <= 0.045)
 
 
 def component_sizes(mask: np.ndarray) -> list[int]:
-    """Return 8-connected component sizes without adding SciPy/OpenCV dependencies."""
+    """Return 8-connected component sizes without SciPy/OpenCV dependencies."""
     height, width = mask.shape
     visited = np.zeros(mask.shape, dtype=bool)
     sizes: list[int] = []
@@ -95,14 +95,20 @@ def component_sizes(mask: np.ndarray) -> list[int]:
     return sorted(sizes, reverse=True)
 
 
-def verify_images(before: Image.Image, after: Image.Image) -> dict[str, float | int]:
+def verify_images(
+    before: Image.Image, after: Image.Image, expected_rgb: tuple[float, float, float]
+) -> dict[str, float | int | str]:
     if before.size != after.size:
         raise ValueError(f"before/after dimensions differ: {before.size} vs {after.size}")
+    if len(expected_rgb) != 3 or any(
+        not np.isfinite(c) or c <= 0.0 or c > 1.0 for c in expected_rgb
+    ):
+        raise ValueError(f"invalid expected bubble RGB: {expected_rgb}")
+
     before_scene = center_pixels(before)
     after_scene = center_pixels(after)
     before_stats = metrics(before_scene)
     after_stats = metrics(after_scene)
-
     for label, stats in (("before", before_stats), ("after", after_stats)):
         if stats["mean_luma"] < 18.0 or stats["std_luma"] < 6.0 or stats["unique_colors"] < 20:
             raise ValueError(
@@ -115,32 +121,27 @@ def verify_images(before: Image.Image, after: Image.Image) -> dict[str, float | 
     after_bowl, after_bounds = crucible_pixels(after)
     if bounds != after_bounds:
         raise ValueError(f"Crucible ROI geometry differs: {bounds} vs {after_bounds}")
-    before_yellow = yellow_mask(before_bowl)
-    after_yellow = yellow_mask(after_bowl)
+    bubble_mask = expected_color_delta_mask(before_bowl, after_bowl, expected_rgb)
 
     x0, y0, viewport_width, viewport_height = bounds
-    yy, xx = np.mgrid[0:after_yellow.shape[0], 0:after_yellow.shape[1]]
+    yy, xx = np.mgrid[0:bubble_mask.shape[0], 0:bubble_mask.shape[1]]
     absolute_x = xx + x0
     absolute_y = yy + y0
-    # The vanilla crosshair is fixed at the center of the 1024x768 game window.
     crosshair = (
         (absolute_x - viewport_width / 2) ** 2
         + (absolute_y - viewport_height / 2) ** 2
         <= 8 ** 2
     )
-    new_bubble_pixels = after_yellow & ~before_yellow & ~crosshair
-    components = component_sizes(new_bubble_pixels)
-    visible_components = [size for size in components if size >= 3]
-    bubble_pixel_count = int(new_bubble_pixels.sum())
-
-    # Do not count the adjacent animated glowstone or the crosshair. Require
-    # one spatially connected new yellow cluster inside the Crucible bowl.
-    if bubble_pixel_count < 6 or not visible_components:
+    bubble_mask &= ~crosshair
+    components = component_sizes(bubble_mask)
+    visible_components = [size for size in components if size >= 2]
+    bubble_pixel_count = int(bubble_mask.sum())
+    if bubble_pixel_count < 4 or not visible_components:
         raise ValueError(
-            "no visible Aer bubble cluster in the Crucible water ROI: "
-            f"new_yellow_pixels={bubble_pixel_count} "
-            f"components_ge_3px={len(visible_components)} "
-            f"largest_components={visible_components[:5]}"
+            "no visible Crucible bubble cluster matching the logged aspect RGB: "
+            f"new_tinted_pixels={bubble_pixel_count} "
+            f"components_ge_2px={len(visible_components)} "
+            f"largest_components={visible_components[:5]} expected_rgb={expected_rgb}"
         )
 
     return {
@@ -151,62 +152,89 @@ def verify_images(before: Image.Image, after: Image.Image) -> dict[str, float | 
         "new_bubble_pixels": bubble_pixel_count,
         "new_bubble_components": len(visible_components),
         "largest_bubble_components": ",".join(map(str, visible_components[:5])),
+        "expected_rgb": ",".join(f"{c:.4f}" for c in expected_rgb),
     }
 
 
+def expected_rgb_from_log(path: Path) -> tuple[float, float, float]:
+    log = path.read_text(encoding="utf-8", errors="replace")
+    if "TC_SMOKE_CRUCIBLE_BUBBLE_SPAWN=YES" not in log:
+        raise ValueError("client log has no actual Crucible bubble spawn marker")
+    if "TC_SMOKE_CRUCIBLE_BUBBLE_RENDERED=YES" not in log:
+        raise ValueError("client log has no actual Crucible bubble render marker")
+    match = re.search(
+        r"TC_SMOKE_CRUCIBLE_BUBBLE_CREATED=YES id=\d+ .*?rgb=([0-9.]+),([0-9.]+),([0-9.]+)",
+        log,
+    )
+    if not match:
+        raise ValueError("client log has no actual TC_SMOKE_CRUCIBLE_BUBBLE_CREATED RGB marker")
+    return tuple(float(match.group(i)) for i in range(1, 4))
+
+
 def self_test() -> None:
+    expected = (0.7098039216, 0.7098039216, 0.8039215686)
     yy, xx = np.mgrid[0:800, 0:1280]
     pixels = np.empty((800, 1280, 3), dtype=np.uint8)
     pixels[:, :, 0] = 28 + (xx % 83)
     pixels[:, :, 1] = 34 + (yy % 79)
     pixels[:, :, 2] = 38 + ((xx + yy) % 91)
     before = Image.fromarray(pixels, mode="RGB")
-    draw = ImageDraw.Draw(before)
-    draw.rectangle((471, 315, 562, 400), fill=(42, 48, 48))
-    draw.rectangle((470, 310, 564, 405), outline=(90, 92, 82), width=4)
+    ImageDraw.Draw(before).rectangle((471, 315, 562, 399), fill=(24, 24, 28))
+
     after = before.copy()
-    draw_after = ImageDraw.Draw(after)
-    draw_after.ellipse((496, 337, 503, 344), fill=(255, 255, 126))
-    result = verify_images(before, after)
-    if result["new_bubble_pixels"] < 6 or result["new_bubble_components"] < 1:
-        raise AssertionError(f"synthetic visible-particle case was not detected: {result}")
+    base = np.array((24, 24, 28), dtype=np.float32)
+    tint = np.array(expected, dtype=np.float32)
+    bubble = tuple(np.clip(np.round(base + tint * 110.0), 0, 255).astype(np.uint8))
+    ImageDraw.Draw(after).ellipse((498, 336, 506, 344), fill=bubble)
+    result = verify_images(before, after, expected)
+    if result["new_bubble_pixels"] < 4 or result["new_bubble_components"] < 1:
+        raise AssertionError(f"synthetic tinted bubble was not detected: {result}")
 
+    for label, candidate in (
+        ("identical", before.copy()),
+        ("outside ROI", before.copy()),
+    ):
+        if label == "outside ROI":
+            ImageDraw.Draw(candidate).ellipse((800, 300, 820, 320), fill=bubble)
+        try:
+            verify_images(before, candidate, expected)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError(f"{label} screenshot must fail closed")
+
+    single = before.copy()
+    ImageDraw.Draw(single).point((500, 340), fill=bubble)
     try:
-        verify_images(before, before.copy())
+        verify_images(before, single, expected)
     except ValueError:
         pass
     else:
-        raise AssertionError("identical before/after images must fail closed")
+        raise AssertionError("one pixel must not pass as a bubble")
 
-    unrelated = before.copy()
-    ImageDraw.Draw(unrelated).ellipse((800, 300, 820, 320), fill=(255, 255, 126))
+    froth = before.copy()
+    froth_rgb = np.array((0.5, 0.5, 0.7), dtype=np.float32)
+    froth_pixel = tuple(np.clip(np.round(base + froth_rgb * 110.0), 0, 255).astype(np.uint8))
+    ImageDraw.Draw(froth).ellipse((498, 336, 506, 344), fill=froth_pixel)
     try:
-        verify_images(before, unrelated)
+        verify_images(before, froth, expected)
     except ValueError:
         pass
     else:
-        raise AssertionError("yellow pixels outside the Crucible ROI must not pass")
-
-    single_pixel = before.copy()
-    ImageDraw.Draw(single_pixel).point((500, 340), fill=(255, 255, 126))
-    try:
-        verify_images(before, single_pixel)
-    except ValueError:
-        pass
-    else:
-        raise AssertionError("one yellow pixel must not pass as a bubble")
+        raise AssertionError("surface froth tint must not pass as an aspect-colored bubble")
 
     dark = Image.new("RGB", before.size, (8, 8, 8))
     try:
-        verify_images(dark, dark.copy())
+        verify_images(dark, dark.copy(), expected)
     except ValueError:
         pass
     else:
         raise AssertionError("dark/black screenshots must fail the lit-scene gate")
 
     print(
-        "Crucible screenshot verifier self-test: PASS "
-        "(one bowl bubble cluster, no-change, outside-ROI, single-pixel and dark-scene rejection)"
+        "Crucible bubble screenshot verifier self-test: PASS "
+        "(logged tint, ROI, connected pixels, no-change, outside-ROI, single-pixel, "
+        "froth-color and dark-scene rejection)"
     )
 
 
@@ -214,22 +242,24 @@ def main(argv: list[str]) -> int:
     if argv == ["--self-test"]:
         self_test()
         return 0
-    if len(argv) != 2:
+    if len(argv) != 3:
         print(
-            "usage: verify_crucible_bubble_screenshots.py BEFORE.png AFTER.png | --self-test",
+            "usage: verify_crucible_bubble_screenshots.py BEFORE.png AFTER.png CLIENT.LOG | --self-test",
             file=sys.stderr,
         )
         return 2
-    before_path, after_path = map(Path, argv)
+    before_path, after_path, log_path = map(Path, argv)
+    expected = expected_rgb_from_log(log_path)
     with Image.open(before_path) as before, Image.open(after_path) as after:
-        result = verify_images(before, after)
+        result = verify_images(before, after, expected)
     print(
         "CRUCIBLE_BUBBLE_SCREENSHOTS=PASS "
         f"before_luma={result['before_luma']} after_luma={result['after_luma']} "
         f"before_unique={result['before_unique']} after_unique={result['after_unique']} "
         f"new_bubble_pixels={result['new_bubble_pixels']} "
         f"new_bubble_components={result['new_bubble_components']} "
-        f"largest_bubble_components={result['largest_bubble_components']}"
+        f"largest_bubble_components={result['largest_bubble_components']} "
+        f"expected_rgb={result['expected_rgb']}"
     )
     return 0
 

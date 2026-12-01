@@ -143,6 +143,9 @@ body = r'''
     exit 1
   fi
   echo 'CRUCIBLE_REAL_HEAT_BOILING=PASS' | tee -a client-smoke-status.txt
+  # Baseline is captured with real water and heat, before any aspect is dissolved.
+  # Surface froth may be present; the verifier distinguishes it from the logged aspect tint.
+  capture 09a-crucible-water-baseline
 
   # Diagnostic positive control validates PulseAudio capture and the random
   # four-clip event. It is recorded separately and never used as gameplay proof.
@@ -194,6 +197,15 @@ body = r'''
   assert_log_marker 'CRUCIBLE_IRON_ITEM_DISSOLVED'
   echo 'CRUCIBLE_REAL_IRON_DISSOLUTION=PASS' | tee -a client-smoke-status.txt
 
+  # Capture the actual in-world aspect-colored bubble after the iron item dissolved.
+  # The baseline above has the same camera, filled Crucible and heat, but no aspects.
+  capture 10-crucible-bubble-after
+  python3 tools/verify_crucible_bubble_screenshots.py \
+    client-smoke/screenshots/09a-crucible-water-baseline.png \
+    client-smoke/screenshots/10-crucible-bubble-after.png \
+    client-smoke/client.log | tee client-smoke/bubble-visual-match.txt
+  echo 'CRUCIBLE_BUBBLE_VISIBLE_PIXELS=PASS' | tee -a client-smoke-status.txt
+
   # This is the acceptance capture: unlike the positive control above, it
   # contains no /playsound command. It must match one original OGG clip.
   python3 tools/match_crucible_bubble_audio_pcm.py \
@@ -228,6 +240,7 @@ body = r'''
     exit 1
   fi
   echo 'CRUCIBLE_BETA26_FROTH_COLLISION_CLIENT=PASS' | tee -a client-smoke-status.txt
+  capture 11-crucible-froth-after
 fi
 '''
 sys.stdout.write(head + body)
