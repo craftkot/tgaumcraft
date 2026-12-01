@@ -3362,3 +3362,30 @@ Downloaded artifact #15421351614 and inspected its 60-fps, 1280×800 capture:
 - Two unrelated M16 real-client jobs on the same SHA failed before Minecraft launch because Maven Central returned HTTP 429 while resolving Gson 2.10.1: Salis/Nitor [#46578839402](https://github.com/craftkot/tgaumcraft/actions/runs/46578839402) and Thaumometer scan sound [#46578839525](https://github.com/craftkot/tgaumcraft/actions/runs/46578839525). These are dependency-rate-limit failures, not gameplay results; do not alter Gradle or infer a game defect.
 - Exact-SHA Core/Full Port CI must now pass on the new commit before claiming the Cherry Grove change fully green across Core + NeoForge + dedicated server. Fixed audit remains **59/100** (M08 **5/9**, M16 **4/6**); no point awarded and no category closed.
 - Next: inspect the new exact-SHA Full Port CI and Aura/Crystal GameTests. Require Core parity, NeoForge build, dedicated-server smoke, the Cherry Grove marker in the write phase, and cold-restart read phase to pass on one SHA. Then retry the two M16 client workflows only if their failure remains a transient Maven 429.
+
+
+## 2026-12-01 — M08: BETA26 stone metadata variants retain crystal support
+
+### Fresh validation before this change
+- Main HEAD: `a4280834adc5a20b6951098af937d30ca4aeca56`.
+- Feature HEAD: `6618b00547fbbbf0d7e3fcf34885597f6d5d0dfe`.
+- Full Port CI [#46590528713](https://github.com/craftkot/tgaumcraft/actions/runs/46590528713) **SUCCESS**: Core parity, all source/resource gates, NeoForge build, dedicated-server smoke and JAR upload passed.
+- Aura/Crystal GameTests [#46590528662](https://github.com/craftkot/tgaumcraft/actions/runs/46590528662) **SUCCESS**.
+- Crystal Outline real-client [#46590528677](https://github.com/craftkot/tgaumcraft/actions/runs/46590528677) **SUCCESS**. Inspected artifact [15460669575](https://github.com/craftkot/tgaumcraft/actions/runs/46590528677/artifacts/15460669575): exactly 42 variant/face PASS records, zero FAIL records, aggregate `cases=42 variants=7 faces=6`, all-six `supports=6 quads=0`, six directional ray-pick hit/miss pairs and the multi-face full-cube hit. Seven variant screenshots were produced; the Aer capture visibly contains the four shard groups.
+
+### Source-backed gap
+- Pinned BETA26 `BlockCrystal.canPlaceBlockAt` calls `BlockUtils.isBlockTouching(world, pos, Material.ROCK, true)`. The source helper requires both exact `Material.ROCK` and a solid face.
+- In 1.12.2, chiseled/smooth sandstone, chiseled/smooth red sandstone and chiseled-quartz/quartz-pillar are metadata variants of their base ROCK blocks. In 1.21.1 they are separate block IDs. The modern `thaumcraft:crystal_supports` tag contained the base blocks but omitted those six split IDs, so crystals could not attach to valid legacy-equivalent faces.
+- This is a bounded compatibility correction, not a change to the original support predicate.
+
+### Change
+- Added six split modern IDs to `src/main/resources/data/thaumcraft/tags/block/crystal_supports.json`.
+- Added native NeoForge GameTest `legacyMetadataRockVariantsRemainCrystalSupports` in `CrystalSpreadGameTests.java`; it checks all six directions for each of the six blocks through the production `hasCrystalSupport` and `canSurvive` paths (36 face checks).
+- Updated both write-phase and cold-restart read-phase requirements in `tools/run_crystal_spread_gametest.sh` for `TC_GAMETEST_CRYSTAL_LEGACY_METADATA_VARIANTS=PASS blocks=6 faces=36`.
+- Changed paths were checked against every other open PR (#1–#3, #5–#22, #48, #56–#62); no overlap was found. No common registry, Gradle, CI workflow, or global localization changed.
+
+### Validation boundary
+- The previous exact-SHA CI/client evidence above belongs to parent `6618b005`; it does not validate this new tag/test change.
+- New exact-SHA Full Port CI and Aura/Crystal GameTests must pass, with the new marker in both cold-restart phases, before this correction is called verified.
+- Fixed rubric remains **59/100** (M08 **5/9**, M16 **4/6**). This is one compatibility correction; no point awarded and no category closed.
+- PR #4 remains OPEN / DRAFT / UNMERGED; it is an oversized aggregate and must not be merged as a unit. No merge or force-push.

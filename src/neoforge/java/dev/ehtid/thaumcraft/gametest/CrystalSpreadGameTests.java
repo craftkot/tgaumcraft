@@ -448,6 +448,56 @@ public final class CrystalSpreadGameTests {
     }
 
 
+    /**
+     * BETA26 sandstone, red-sandstone and quartz metadata variants all share
+     * Material.ROCK with their base block. Modern 1.21.1 splits those variants
+     * into separate block IDs, so each ID must remain in the crystal support tag.
+     */
+    @PrefixGameTestTemplate(false)
+    @GameTest(
+            template = "crystal_spread_empty",
+            templateNamespace = ThaumcraftPort.MOD_ID,
+            timeoutTicks = 40
+    )
+    public static void legacyMetadataRockVariantsRemainCrystalSupports(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        CrystalClusterBlock crystal = ThaumcraftBlocks.CRYSTAL_AER.get();
+        BlockState[] supports = {
+                Blocks.CHISELED_SANDSTONE.defaultBlockState(),
+                Blocks.SMOOTH_SANDSTONE.defaultBlockState(),
+                Blocks.CHISELED_RED_SANDSTONE.defaultBlockState(),
+                Blocks.SMOOTH_RED_SANDSTONE.defaultBlockState(),
+                Blocks.CHISELED_QUARTZ_BLOCK.defaultBlockState(),
+                Blocks.QUARTZ_PILLAR.defaultBlockState()
+        };
+        String[] names = {
+                "chiseled sandstone", "smooth sandstone",
+                "chiseled red sandstone", "smooth red sandstone",
+                "chiseled quartz", "quartz pillar"
+        };
+        if (supports.length != names.length) {
+            throw new AssertionError("Legacy metadata support names do not match block states");
+        }
+
+        BlockState crystalState = crystal.defaultBlockState()
+                .setValue(CrystalClusterBlock.SIZE, 0)
+                .setValue(CrystalClusterBlock.GENERATION, 3);
+        BlockPos crystalPos = helper.absolutePos(new BlockPos(8, TEST_Y, 8));
+        int faceChecks = 0;
+        for (int i = 0; i < supports.length; i++) {
+            for (Direction direction : Direction.values()) {
+                assertCrystalSupport(level, crystalPos, crystalState, supports[i], direction, names[i]);
+                faceChecks++;
+            }
+        }
+        if (faceChecks != 36) {
+            throw new AssertionError("Expected 36 BETA26 metadata-variant face checks, got " + faceChecks);
+        }
+        System.out.println("TC_GAMETEST_CRYSTAL_LEGACY_METADATA_VARIANTS=PASS blocks=6 faces=36");
+        helper.succeed();
+    }
+
+
     private static void verifyCrystalClusterWorldGen(ServerLevel level, GameTestHelper helper) {
         BlockPos center = helper.absolutePos(new BlockPos(8, 4, 8));
         // A 5x5x5 stone shell creates a supported 3x3x3 cavity, like the

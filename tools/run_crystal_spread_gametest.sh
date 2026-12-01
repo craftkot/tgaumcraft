@@ -63,6 +63,7 @@ verify_write_phase() {
     require_marker "$file" 'TC_GAMETEST_WORKBENCH_HELD_ITEM_OPEN=PASS item_preserved=YES' || return 1
     require_marker "$file" 'TC_GAMETEST_SALIS_PACKET_RECIPIENT=PASS connections=2 broadcast=2 actor_only=YES' || return 1
     require_marker "$file" 'TC_GAMETEST_CRYSTAL_LEGACY_ROCK_VARIANTS=PASS count=27 faces=164' || return 1
+    require_marker "$file" 'TC_GAMETEST_CRYSTAL_LEGACY_METADATA_VARIANTS=PASS blocks=6 faces=36' || return 1
     require_marker "$file" 'TC_GAMETEST_CRYSTAL_SHULKER_BETA26_SUPPORT=PASS variants=17 facings=6 states=CLOSED,OPENING,OPENED,CLOSING supportedFaces=0 placement=REJECTED' || return 1
     require_marker "$file" 'TC_GAMETEST_CRYSTAL_STARVATION_AER_MISSING_AURA=PASS size=2' || return 1
     require_marker "$file" 'TC_GAMETEST_CRYSTAL_STARVATION_VITIUM_MISSING_AURA=PASS size=2' || return 1
@@ -160,6 +161,7 @@ verify_read_phase() {
     require_marker "$file" 'TC_GAMETEST_MIRROR_FACE_BOUNDS=PASS facings=6 thickness=2/16 collision=YES' || return 1
     require_marker "$file" 'TC_GAMETEST_WORKBENCH_HELD_ITEM_OPEN=PASS item_preserved=YES' || return 1
     require_marker "$file" 'TC_GAMETEST_CRYSTAL_LEGACY_ROCK_VARIANTS=PASS count=27 faces=164' || return 1
+    require_marker "$file" 'TC_GAMETEST_CRYSTAL_LEGACY_METADATA_VARIANTS=PASS blocks=6 faces=36' || return 1
     require_marker "$file" 'TC_GAMETEST_CRYSTAL_SHULKER_BETA26_SUPPORT=PASS variants=17 facings=6 states=CLOSED,OPENING,OPENED,CLOSING supportedFaces=0 placement=REJECTED' || return 1
     require_marker "$file" 'TC_GAMETEST_CRYSTAL_STARVATION_SKIPPED_PHASE=read' || return 1
     require_marker "$file" 'TC_GAMETEST_AURA_GENERATION_SKIPPED_PHASE=read' || return 1
