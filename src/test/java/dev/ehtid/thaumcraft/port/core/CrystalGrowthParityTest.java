@@ -57,7 +57,9 @@ public final class CrystalGrowthParityTest {
         LegacyModernBiomeCompatibility.auraModifier("minecraft:forest"),
         LegacyModernBiomeCompatibility.auraModifier("minecraft:ocean"),
         LegacyModernBiomeCompatibility.auraModifier("minecraft:swamp"), 0.0D));
-    eq(null, LegacyModernBiomeCompatibility.originalConstant("minecraft:cherry_grove"));
+    eq("EXTREME_HILLS_WITH_TREES", LegacyModernBiomeCompatibility.originalConstant("minecraft:cherry_grove"));
+    eq(LegacyVanillaBiomeTypes.auraModifier("EXTREME_HILLS_WITH_TREES"),
+        LegacyModernBiomeCompatibility.auraModifier("minecraft:cherry_grove"));
     eq(null, LegacyModernBiomeCompatibility.originalConstant("modded:forest"));
     eq(0.5F, LegacyModernBiomeCompatibility.auraModifier("modded:forest"));
     eq(LegacyVanillaBiomeTypes.auraModifier("PLAINS"),
