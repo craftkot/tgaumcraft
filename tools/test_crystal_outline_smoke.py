@@ -358,4 +358,66 @@ assert generator_source.count('if __name__ == "__main__":') == 1
 assert generator_source.rstrip().endswith("sys.stdout.write(build_script())")
 assert body.count("  test \"$(grep -c '^CRYSTAL_OUTLINE_FACE_.*=PASS' client-smoke-status.txt)\" -eq 6") == 1
 
-print("Crystal outline client-smoke contract: PASS (6 faces + multi-face; source-mesh pixels)")
+# The BETA26 OBJ has eight independently selectable groups, each containing
+# twelve source faces. The client matrix checks their selected geometry on all
+# six source support directions for all seven crystal block variants.
+obj_path = (
+    Path(__file__).resolve().parents[1]
+    / "src/main/resources/assets/thaumcraft/models/block/crystal_source.obj"
+)
+obj_groups = {}
+current_group = None
+for line in obj_path.read_text(encoding="utf-8").splitlines():
+    if line.startswith("g "):
+        current_group = line.split()[1]
+        obj_groups[current_group] = 0
+    elif line.startswith("f ") and current_group is not None:
+        obj_groups[current_group] += 1
+assert set(obj_groups) == {"s014", "s015", "s016", "s017", "s018", "s019", "s024", "s026"}
+assert all(face_count == 12 for face_count in obj_groups.values()), obj_groups
+
+events_source = (
+    Path(__file__).resolve().parents[1]
+    / "src/neoforge/java/dev/ehtid/thaumcraft/client/CrystalModelEvents.java"
+).read_text(encoding="utf-8")
+for block in (
+    "CRYSTAL_AER", "CRYSTAL_IGNIS", "CRYSTAL_AQUA", "CRYSTAL_TERRA",
+    "CRYSTAL_ORDO", "CRYSTAL_PERDITIO", "CRYSTAL_VITIUM",
+):
+    assert block in events_source, block
+assert "for (int size = 0; size <= 3; size++)" in events_source
+assert "for (int generation = 1; generation <= 4; generation++)" in events_source
+
+probe_source = (
+    Path(__file__).resolve().parents[1]
+    / "src/neoforge/java/dev/ehtid/thaumcraft/client/CrystalMeshSmokeProbe.java"
+).read_text(encoding="utf-8")
+assert "TC_SMOKE_CRYSTAL_VARIANT_FACE=PASS" in probe_source
+assert "TC_SMOKE_CRYSTAL_VARIANT_FACE=FAIL" in probe_source
+assert "TC_SMOKE_CRYSTAL_VARIANT_FACE_MATRIX=PASS" in probe_source
+assert "expectedQuadSignatures" in probe_source
+assert "quadSignature(quad, face, true)" in probe_source
+assert "boundsMatchFace(bounds, face)" in probe_source
+assert "REPORTED_CASES.size() != expected" in probe_source
+assert 'List.of("aer", "ignis", "aqua", "terra", "ordo", "perditio", "vitium")' in probe_source
+
+assert "for variant in aer ignis aqua terra ordo perditio vitium; do" in body
+assert "for face in up down east west north south; do" in body
+assert 'setup_marker="CRYSTAL_VARIANT_FACE_SETUP_${variant}_${face}"' in body
+assert 'pass_marker="TC_SMOKE_CRYSTAL_VARIANT_FACE=PASS variant=${variant} face=${face}"' in body
+assert 'fail_marker="TC_SMOKE_CRYSTAL_VARIANT_FACE=FAIL variant=${variant} face=${face}"' in body
+assert 'capture_outline "crystal-variant-$variant-down"' in body
+assert "TC_SMOKE_CRYSTAL_VARIANT_FACE_MATRIX=PASS cases=42 variants=7 faces=6" in body
+for support_setup in (
+    "up)    sx=250; sy=152; sz=251 ;;",
+    "down)  sx=250; sy=150; sz=251 ;;",
+    "east)  sx=251; sy=151; sz=251 ;;",
+    "west)  sx=249; sy=151; sz=251 ;;",
+    "north) sx=250; sy=151; sz=250 ;;",
+    "south) sx=250; sy=151; sz=252 ;;",
+):
+    assert support_setup in body, support_setup
+assert "name 'crystal-variant-*-down.png'" in body
+assert "grep -c '^TC_SMOKE_CRYSTAL_VARIANT_FACE=PASS '" in body
+
+print("Crystal outline client-smoke contract: PASS (six-face picking, all-six suppression, 42 variant/face BakedModel cases)")

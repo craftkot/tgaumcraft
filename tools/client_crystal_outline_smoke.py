@@ -397,6 +397,70 @@ PY
   fi
   echo 'CRYSTAL_MESH_ALL_SIX_SUPPORTS=PASS' | tee -a client-smoke-status.txt
 
+  # Exercise every source BETA26 OBJ variant on each independent support face.
+  # The render-thread probe compares the live model quads with the selected
+  # original group models and checks the expected half-block orientation.
+  for variant in aer ignis aqua terra ordo perditio vitium; do
+    for face in up down east west north south; do
+      send_chat '/fill 249 150 250 251 152 252 minecraft:air'
+      case "$face" in
+        up)    sx=250; sy=152; sz=251 ;;
+        down)  sx=250; sy=150; sz=251 ;;
+        east)  sx=251; sy=151; sz=251 ;;
+        west)  sx=249; sy=151; sz=251 ;;
+        north) sx=250; sy=151; sz=250 ;;
+        south) sx=250; sy=151; sz=252 ;;
+        *) echo "CRYSTAL_VARIANT_FACE_UNKNOWN=$face"; exit 1 ;;
+      esac
+      send_chat "/setblock $sx $sy $sz minecraft:stone"
+      send_chat "/setblock 250 151 251 thaumcraft:crystal_$variant[size=3,gen=4]"
+      setup_marker="CRYSTAL_VARIANT_FACE_SETUP_${variant}_${face}"
+      send_chat "/execute if block $sx $sy $sz minecraft:stone if block 250 151 251 thaumcraft:crystal_$variant[size=3,gen=4] run say $setup_marker"
+      assert_outline_marker "$setup_marker"
+
+      pass_marker="TC_SMOKE_CRYSTAL_VARIANT_FACE=PASS variant=${variant} face=${face}"
+      fail_marker="TC_SMOKE_CRYSTAL_VARIANT_FACE=FAIL variant=${variant} face=${face}"
+      for _ in $(seq 1 80); do
+        if grep -Fq "$fail_marker" client-smoke/client.log; then
+          echo "CRYSTAL_VARIANT_FACE_MATRIX=FAIL case=$variant/$face" | tee -a client-smoke-status.txt
+          tail -100 client-smoke/client.log >&2
+          exit 1
+        fi
+        if grep -Fq "$pass_marker" client-smoke/client.log; then
+          break
+        fi
+        sleep 0.25
+      done
+      if ! grep -Fq "$pass_marker" client-smoke/client.log; then
+        echo "CRYSTAL_VARIANT_FACE_MATRIX=FAIL reason=probe-timeout case=$variant/$face" | tee -a client-smoke-status.txt
+        tail -100 client-smoke/client.log >&2
+        exit 1
+      fi
+
+      # One rendered view per variant plus the existing six-face Aqua views;
+      # all 42 cases are independently checked against the live BakedModel.
+      if [ "$face" = "down" ]; then
+        send_chat '/tp @p 250.5 154 251.5 0 90'
+        sleep 0.5
+        capture_outline "crystal-variant-$variant-down"
+      fi
+    done
+  done
+
+  if grep -Fq 'TC_SMOKE_CRYSTAL_VARIANT_FACE=FAIL ' client-smoke/client.log; then
+    echo 'CRYSTAL_VARIANT_FACE_MATRIX=FAIL' | tee -a client-smoke-status.txt
+    tail -100 client-smoke/client.log >&2
+    exit 1
+  fi
+  if ! grep -Fq 'TC_SMOKE_CRYSTAL_VARIANT_FACE_MATRIX=PASS cases=42 variants=7 faces=6' client-smoke/client.log; then
+    echo 'CRYSTAL_VARIANT_FACE_MATRIX=FAIL reason=summary-marker-missing' | tee -a client-smoke-status.txt
+    tail -100 client-smoke/client.log >&2
+    exit 1
+  fi
+  test "$(grep -c '^TC_SMOKE_CRYSTAL_VARIANT_FACE=PASS ' client-smoke/client.log)" -eq 42
+  test "$(find client-smoke/screenshots -maxdepth 1 -name 'crystal-variant-*-down.png' | wc -l)" -eq 7
+  echo 'CRYSTAL_VARIANT_FACE_MATRIX=PASS cases=42 variants=7 faces=6' | tee -a client-smoke-status.txt
+
   test "$(grep -c '^CRYSTAL_OUTLINE_FACE_.*=PASS' client-smoke-status.txt)" -eq 6
   test "$(grep -c '^CRYSTAL_OUTLINE_SUPPORT_north=minecraft:sandstone$' client-smoke-status.txt)" -eq 1
   test "$(grep -c '^CRYSTAL_OUTLINE_SUPPORT_south=minecraft:nether_bricks$' client-smoke-status.txt)" -eq 1

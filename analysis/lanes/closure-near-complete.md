@@ -3240,3 +3240,28 @@ Downloaded artifact #15421351614 and inspected its 60-fps, 1280×800 capture:
 - Fixed rubric remains 59/100; M16 4/6 and M08 5/9. No score awarded and neither category is closed.
 - Next M16 task: inspect the pinned BETA26 OBJ/model variants and add an actual-client matrix covering all seven crystal block variants across the six independent support faces (42 variant/face cases), verifying visible shard groups and correct face orientation. Keep the existing all-six-support zero-quad probe as a separate assertion. Before editing, re-check open-PR path overlap for the selected runner/probe paths.
 - PR #4 remains OPEN / DRAFT / UNMERGED, 406 changed files, 2,407 commits ahead of main. It is not safe to merge as one aggregate change. No merge or force-push.
+
+
+## 2026-12-01 — M16: exact-SHA 7×6 crystal OBJ variant/support-face matrix
+
+### Fresh state and source parity
+- Re-read current main `AGENTS.md`, `ROADMAP_RU.md`, `analysis/PARALLEL_WORKFLOW_RU.md`, and `analysis/PROGRESS_AUDIT_2026_10_16.md`. Main HEAD: `a4280834adc5a20b6951098af937d30ca4aeca56`; closure lane HEAD before this change: `02a9602b583660456eeb63ad83ee66eebb58d045`.
+- Re-read the current lane status and all exact-SHA workflows for `02a9602b583660456eeb63ad83ee66eebb58d045`: 27 GitHub Actions workflows completed SUCCESS. Full Port CI #46560023970, Aura/Crystal GameTests #46560023621 and real Crystal Outline client #46560024007 all passed.
+- Downloaded and inspected Crystal Outline artifact [15447005891](https://github.com/craftkot/tgaumcraft/actions/runs/46560024007/artifacts/15447005891). Its actual `client-smoke/client.log` contains `TC_SMOKE_CRYSTAL_MESH_ALL_SIX_SUPPORTS=PASS supports=6 quads=0 model=SeededCrystalBakedModel`; six single-face ray-pick and screenshot pixel markers are also present.
+- Re-read pinned BETA26 `CrystalModel#getQuads` at source commit `954022bb777b7546281fb36df8522f0ba6b43f81`. It selects `growth+1` of the eight OBJ groups independently for each support face with seeds `rand + 0,5,10,15,20,25`, and applies the six source-specific rotations/translations. The current OBJ has exactly groups `s014,s015,s016,s017,s018,s019,s024,s026`, each with 12 faces. `CrystalModelEvents` already wraps all seven variants across all 4 sizes × 4 generations.
+- Open-PR changed-file checks covered all other 28 open PRs, including paginated files for PRs #1/#3/#6/#7 (>100 files). No overlap was found for the four paths below.
+
+### Change
+- Expanded `CrystalMeshSmokeProbe` from the single all-six-support probe to a render-thread 42-case matrix: seven variants (`aer, ignis, aqua, terra, ordo, perditio, vitium`) × six single-support faces.
+- For every case the probe requires the actual registered `SeededCrystalBakedModel`, obtains live ModelData, calls production `getQuads`, derives the expected `growth+1` source OBJ groups using the BETA26 face seed, and compares canonical vertex/normal/direction signatures against those original baked group models.
+- Added per-face half-cube bounds checks (including the original ±0.0031 OBJ base tolerance), non-empty shard checks, tint index 0, per-case PASS/FAIL markers and one aggregate `cases=42 variants=7 faces=6` marker.
+- Extended the existing real-client runner to place each of the 42 variant/face combinations at the same isolated target with exactly one stone support. It waits fail-closed for every probe marker and captures one down-facing real-client screenshot per variant; existing six-face Aqua screenshots and all-six zero-quad probe remain mandatory.
+- Extended the offline smoke contract to validate all eight source OBJ groups and their 12 faces each, all seven wrapped block variants, all 42 setup cases, expected orientation checks and screenshot markers.
+- Changed only: `src/neoforge/java/dev/ehtid/thaumcraft/client/CrystalMeshSmokeProbe.java`, `tools/client_crystal_outline_smoke.py`, `tools/test_crystal_outline_smoke.py`, and this lane journal. No production crystal model, registries, Gradle, shared workflow, or global resources changed.
+
+### Validation boundary
+- Exact-SHA validation for the new matrix is pending the workflow triggered by the smoke script/test changes. No local Python, NeoForge compile, or new Minecraft run is claimed for this commit.
+- The previous exact-SHA all-six-support client result is confirmed from the downloaded artifact above; it is not being reused as evidence for the new 42-case matrix.
+- Fixed rubric remains **59/100**, M16 **4/6**, M08 **5/9**. This iteration adds acceptance coverage, not a new player-facing mechanic; no point awarded and no category closed.
+- PR #4 remains OPEN / DRAFT / UNMERGED and is an oversized aggregate diff; no merge or force-push. Next: inspect the new exact-SHA client workflow, require all 42 per-case markers plus aggregate PASS, then inspect the seven screenshots and verify Full Port CI/NeoForge build on the same code SHA.
+
