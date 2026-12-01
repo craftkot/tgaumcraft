@@ -3389,3 +3389,15 @@ Downloaded artifact #15421351614 and inspected its 60-fps, 1280×800 capture:
 - New exact-SHA Full Port CI and Aura/Crystal GameTests must pass, with the new marker in both cold-restart phases, before this correction is called verified.
 - Fixed rubric remains **59/100** (M08 **5/9**, M16 **4/6**). This is one compatibility correction; no point awarded and no category closed.
 - PR #4 remains OPEN / DRAFT / UNMERGED; it is an oversized aggregate and must not be merged as a unit. No merge or force-push.
+
+
+### Exact-SHA validation — 2026-12-01 (code/test SHA 3adeeb8)
+
+- Full Port CI [#46596407783](https://github.com/craftkot/tgaumcraft/actions/runs/46596407783) **SUCCESS**. The job completed Core parity, all source/resource gates, NeoForge build, dedicated-server smoke and JAR upload.
+- Aura/Crystal GameTests [#46596407649](https://github.com/craftkot/tgaumcraft/actions/runs/46596407649) **SUCCESS**. Downloaded artifact [15461721982](https://github.com/craftkot/tgaumcraft/actions/runs/46596407649/artifacts/15461721982) and inspected `aura-cold-restart.log`: the new `TC_GAMETEST_CRYSTAL_LEGACY_METADATA_VARIANTS=PASS blocks=6 faces=36` marker appears in both phases; all **43 required tests passed** in the write JVM (PID 2924) and again in a separate cold-restart read JVM (PID 3369). Both phases saved the world and exited their server processes.
+- The six support variants passed all 36 face checks through production `hasCrystalSupport` and `canSurvive`; the runner's write/read assertions were active, not merely logged diagnostics.
+- No local Gradle/Java run is claimed; the authoritative compile/server/GameTest evidence is the exact-SHA GitHub Actions result above.
+- The previous exact-SHA real-client Crystal Outline evidence remains on parent `6618b005`; this change is support-tag/GameTest-only and does not alter rendering.
+- PR #4 now points to `3adeeb895ed8184d55e1252f1908f13e26572c7a`, remains OPEN / DRAFT / UNMERGED, and is still an oversized aggregate (2,424 commits ahead, 407 changed files). No merge or force-push.
+- Fixed rubric remains **59/100** (M08 **5/9**, M16 **4/6**). This narrow compatibility correction is accepted by exact-SHA server tests but does not close M08 or earn a point.
+- Next: continue the near-complete M16 lane by auditing the next unverified original visual/audio asset against BETA26, without touching shared registries or global resources until path overlap is checked.
