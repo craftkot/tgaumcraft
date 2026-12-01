@@ -3276,3 +3276,31 @@ Downloaded artifact #15421351614 and inspected its 60-fps, 1280×800 capture:
 ### Second smoke-contract correction — 2026-12-01
 - Re-run [#46568038687](https://github.com/craftkot/tgaumcraft/actions/runs/46568038687) reached the same offline contract step and failed at line 259. The legacy assertion still expected the old one-purpose probe condition `supportCount != 6`; the new probe branches explicitly on `supportCount == 6` for the all-six case and `supportCount != 1` for the matrix cases.
 - Updated the static contract to assert both new branches. The client and NeoForge build were again skipped; no 42-case result exists yet. The next exact-SHA run must get past step 7 before any gameplay conclusion.
+
+
+## 2026-12-01 — M16: repair and harden the 7×6 crystal client smoke contract
+
+### Fresh state
+- Main HEAD: `a4280834adc5a20b6951098af937d30ca4aeca56`.
+- Code/test commit: `aa4125dae64040a5c909d97a6860a1e79460fb55` ([commit](https://github.com/craftkot/tgaumcraft/commit/aa4125dae64040a5c909d97a6860a1e79460fb55)).
+- The preceding exact-SHA Crystal Outline run [#46568259131](https://github.com/craftkot/tgaumcraft/actions/runs/46568259131) failed before NeoForge/client launch at the static contract: the generated runner now contains two single-quoted `send_chat '/tp @p` commands (the pre-existing multi-face teleport plus one per-variant screenshot teleport), while the test still expected one. This was a smoke-test expectation defect, not a rendering failure.
+
+### Change
+- Changed only `tools/test_crystal_outline_smoke.py`.
+- Updated the expected teleport-command count from 1 to 2.
+- Added explicit contract assertions for the seven variant loop × six support-face loop, per-case setup/pass/fail markers, exact 42-pass count, seven per-variant screenshots, all seven variants in the production probe, source OBJ group selection, quad signature/orientation and bounds checks, tint index, and the aggregate fail-closed matrix marker.
+- The previous support-count assertion was already corrected on parent `77dd5b1e749df615e2c62599c16a1fbfef86ee99`; the new commit adds the missing matrix contract and fixes the next stale command-count assertion.
+- Changed paths were checked against all other open PRs (#1–#3, #5–#20, #22, #48, #56–#62); no overlap with this test path or the existing probe/runner/journal was found.
+
+### Exact-SHA validation
+- Crystal Outline [#46570023584](https://github.com/craftkot/tgaumcraft/actions/runs/46570023584): offline Python contract and generated Bash syntax step **PASS**. NeoForge build and actual Minecraft client launch were still **IN_PROGRESS** at the last poll; no 42-case gameplay result is claimed yet.
+- Aura/Crystal native GameTests [#46570023645](https://github.com/craftkot/tgaumcraft/actions/runs/46570023645): **PASS**, all 42 required tests in write and cold-restart read phases; logs show two separate server JVM processes and `All 42 required tests passed` in each phase.
+- Full Port CI [#46570023796](https://github.com/craftkot/tgaumcraft/actions/runs/46570023796): **QUEUED** at the last poll.
+- CircleCI `verify-connection`: **SUCCESS** for this SHA.
+- The prior #46568259131 client run and its predecessor #46568038687 never reached Minecraft; both failed in the offline contract step and provide no client evidence.
+
+### Acceptance boundary
+- This is a test-contract correction and stronger acceptance coverage, not a new player-facing mechanic.
+- Fixed audit remains **59/100**, M16 **4/6**, M08 **5/9**. No point awarded; no category closed.
+- PR #4 remains OPEN / DRAFT / UNMERGED and is still an oversized aggregate (2,412 commits ahead of main; 406 changed files). It is not safe to merge as a unit. No merge or force-push.
+- Next: poll #46570023584 to completion; require all 42 per-case PASS markers, the aggregate `cases=42 variants=7 faces=6` marker, seven screenshots and the all-six `supports=6 quads=0` marker in the uploaded client log. Then verify Full Port CI on the same code SHA.
