@@ -159,6 +159,23 @@ def verify_images(
     }
 
 
+def verify_burst(
+    before: Image.Image,
+    candidates: list[tuple[str, Image.Image]],
+    expected_rgb: tuple[float, float, float],
+) -> tuple[str, dict[str, float | int | str]]:
+    """Accept the first real frame that contains the logged aspect-colored particle."""
+    failures: list[str] = []
+    for label, after in candidates:
+        try:
+            return label, verify_images(before, after, expected_rgb)
+        except ValueError as error:
+            failures.append(f"{label}: {error}")
+    if not candidates:
+        raise ValueError("no Crucible bubble screenshots were supplied")
+    raise ValueError("no captured frame contains a visible Crucible bubble; " + " | ".join(failures))
+
+
 def expected_rgb_from_log(path: Path) -> tuple[float, float, float]:
     log = path.read_text(encoding="utf-8", errors="replace")
     if "TC_SMOKE_CRUCIBLE_BUBBLE_SPAWN=YES" not in log:
@@ -192,6 +209,11 @@ def self_test() -> None:
     result = verify_images(before, after, expected)
     if result["new_bubble_pixels"] < 4 or result["new_bubble_components"] < 1:
         raise AssertionError(f"synthetic tinted bubble was not detected: {result}")
+    selected, burst_result = verify_burst(
+        before, [("expired-frame", before.copy()), ("visible-frame", after.copy())], expected
+    )
+    if selected != "visible-frame" or burst_result["new_bubble_pixels"] < 4:
+        raise AssertionError(f"burst verifier did not select the visible frame: {selected} {burst_result}")
 
     for label, candidate in (
         ("identical", before.copy()),
@@ -236,8 +258,8 @@ def self_test() -> None:
 
     print(
         "Crucible bubble screenshot verifier self-test: PASS "
-        "(logged tint, ROI, connected pixels, no-change, outside-ROI, single-pixel, "
-        "froth-color and dark-scene rejection)"
+        "(logged tint, ROI, connected pixels, first-hit burst selection, no-change, "
+        "outside-ROI, single-pixel, froth-color and dark-scene rejection)"
     )
 
 
@@ -245,18 +267,35 @@ def main(argv: list[str]) -> int:
     if argv == ["--self-test"]:
         self_test()
         return 0
-    if len(argv) != 3:
+    if len(argv) < 3:
         print(
-            "usage: verify_crucible_bubble_screenshots.py BEFORE.png AFTER.png CLIENT.LOG | --self-test",
+            "usage: verify_crucible_bubble_screenshots.py BEFORE.png AFTER1.png [AFTER2.png ...] CLIENT.LOG | --self-test",
             file=sys.stderr,
         )
         return 2
-    before_path, after_path, log_path = map(Path, argv)
+    before_path = Path(argv[0])
+    after_paths = [Path(value) for value in argv[1:-1]]
+    log_path = Path(argv[-1])
     expected = expected_rgb_from_log(log_path)
-    with Image.open(before_path) as before, Image.open(after_path) as after:
-        result = verify_images(before, after, expected)
+    failures: list[str] = []
+    selected_path: Path | None = None
+    result: dict[str, float | int | str] | None = None
+    with Image.open(before_path) as before:
+        for after_path in after_paths:
+            try:
+                with Image.open(after_path) as after:
+                    candidate_result = verify_images(before, after, expected)
+            except ValueError as error:
+                failures.append(f"{after_path.name}: {error}")
+                continue
+            selected_path = after_path
+            result = candidate_result
+            break
+    if result is None or selected_path is None:
+        raise ValueError("no captured frame contains a visible Crucible bubble; " + " | ".join(failures))
     print(
         "CRUCIBLE_BUBBLE_SCREENSHOTS=PASS "
+        f"selected_frame={selected_path.name} "
         f"before_luma={result['before_luma']} after_luma={result['after_luma']} "
         f"before_unique={result['before_unique']} after_unique={result['after_unique']} "
         f"new_bubble_pixels={result['new_bubble_pixels']} "

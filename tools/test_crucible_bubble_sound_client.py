@@ -32,8 +32,12 @@ required = (
     "CRUCIBLE_WATER_BUCKET_CONSUMED",
     "Water:1000",
     "CRUCIBLE_REAL_HEAT_BOILING=PASS",
-    "CRUCIBLE_BUBBLE_CAMERA=OVERHEAD",
-    "/tp @p 250.5 154.5 248.5 0 55",
+    "CRUCIBLE_BUBBLE_CAMERA=TOP_DOWN",
+    "CRUCIBLE_BUBBLE_CAPTURE_BURST=8",
+    "send_chat_fast",
+    "capture_bubble_burst",
+    "10-crucible-bubble-after-*.png",
+    "/tp @p 250.5 154.5 251.5 0 90",
     "xdotool key --clearmodifiers F1",
     "tc_crucible_sink.monitor",
     "/playsound thaumcraft:bubble block",
@@ -99,7 +103,7 @@ assert body.index("CRUCIBLE_WATER_FILLED") < body.rindex(creative_after_fill_lin
 assert body.count("match_crucible_bubble_audio_pcm.py") == 2
 froth_fixture = '/summon minecraft:item 250.5 151.5 251.5 {Item:{id:"minecraft:nether_star",count:64}}'
 assert body.index("CRUCIBLE_BUBBLE_REAL_CLIENT=PASS") < body.index(froth_fixture)
-overhead_line = "send_chat '/tp @p 250.5 154.5 248.5 0 55'"
+overhead_line = "send_chat '/tp @p 250.5 154.5 251.5 0 90'"
 assert overhead_line in [line.strip() for line in body.splitlines()]
 assert body.index("CRUCIBLE_REAL_HEAT_BOILING=PASS") < body.index(overhead_line)
 assert body.index(overhead_line) < body.index("xdotool key --clearmodifiers F1")
@@ -107,7 +111,16 @@ assert body.index("xdotool key --clearmodifiers F1") < body.index("capture 09a-c
 verifier_source = Path("tools/verify_crucible_bubble_screenshots.py").read_text(encoding="utf-8")
 assert "CRUCIBLE_ROI_FRACTIONS = (0.37, 0.63, 0.30, 0.70)" in verifier_source
 assert body.index("capture 09a-crucible-water-baseline") < control
-assert body.index("capture 10-crucible-bubble-after") > body.index("CRUCIBLE_REAL_IRON_DISSOLUTION=PASS")
+fast_summon = """send_chat_fast '/summon minecraft:item 250.5 151.5 251.5 {Item:{id:"minecraft:iron_ingot",count:1}}'"""
+assert fast_summon in body
+burst_call = body.index("capture_bubble_burst", body.index(fast_summon))
+pcm_wait = body.index('wait "$event_capture_pid"', body.index(fast_summon))
+assert body.index(fast_summon) < burst_call < pcm_wait, (
+    "transient bubble screenshots must be captured before the PCM recorder wait"
+)
+fast_helper = body.split("send_chat_fast() {", 1)[1].split("\n  }", 1)[0]
+assert "--delay 1" in fast_helper and "sleep 4" not in fast_helper
+assert body.index("CRUCIBLE_REAL_IRON_DISSOLUTION=PASS") < body.index("CRUCIBLE_BUBBLE_VISIBLE_PIXELS=PASS")
 assert body.index("CRUCIBLE_BUBBLE_VISIBLE_PIXELS=PASS") < body.index("CRUCIBLE_BUBBLE_REAL_CLIENT_ORIGINAL_PCM=PASS")
 assert body.index("capture 11-crucible-froth-after") > body.index("CRUCIBLE_BETA26_FROTH_COLLISION_CLIENT=PASS")
 assert body.index(froth_fixture) < body.index("CRUCIBLE_BETA26_FROTH_COLLISION_CLIENT=PASS")

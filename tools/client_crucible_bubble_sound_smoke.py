@@ -68,6 +68,26 @@ body = r'''
     echo "CRUCIBLE_SERVER_MARKER_CONFIRMED=$marker" | tee -a client-smoke-status.txt
   }
 
+  send_chat_fast() {
+    local command="$1"
+    xdotool key --clearmodifiers t
+    sleep 0.12
+    xdotool type --clearmodifiers --delay 1 "$command"
+    xdotool key --clearmodifiers Return
+    sleep 0.12
+  }
+
+  capture_bubble_burst() {
+    local frame
+    for frame in 00 01 02 03 04 05 06 07; do
+      import -display :99 -window root -silent \
+        "client-smoke/screenshots/10-crucible-bubble-after-${frame}.png"
+      test -s "client-smoke/screenshots/10-crucible-bubble-after-${frame}.png"
+      sleep 0.05
+    done
+    echo 'CRUCIBLE_BUBBLE_CAPTURE_BURST=8' | tee -a client-smoke-status.txt
+  }
+
   send_chat '/time set noon'
   send_chat '/weather clear'
   send_chat '/gamerule doDaylightCycle false'
@@ -147,8 +167,8 @@ body = r'''
   # Bubble particles spawn just above the water surface INSIDE the hollow
   # Crucible. A horizontal side view is occluded by the near bowl wall, so
   # aim down through the open top for both pixel-comparison frames.
-  send_chat '/tp @p 250.5 154.5 248.5 0 55'
-  echo 'CRUCIBLE_BUBBLE_CAMERA=OVERHEAD' | tee -a client-smoke-status.txt
+  send_chat '/tp @p 250.5 154.5 251.5 0 90'
+  echo 'CRUCIBLE_BUBBLE_CAMERA=TOP_DOWN' | tee -a client-smoke-status.txt
   xdotool key --clearmodifiers F1
   sleep 1
 
@@ -191,7 +211,11 @@ body = r'''
     > client-smoke/bubble-event.pcm &
   event_capture_pid=$!
   sleep 0.6
-  send_chat '/summon minecraft:item 250.5 151.5 251.5 {Item:{id:"minecraft:iron_ingot",count:1}}'
+  send_chat_fast '/summon minecraft:item 250.5 151.5 251.5 {Item:{id:"minecraft:iron_ingot",count:1}}'
+  # The source bubble lifetime is only 15..24 client ticks. Capture immediately
+  # while the five-second PCM recorder is still running; the shared send_chat()
+  # helper's four-second tail would miss every real bubble frame.
+  capture_bubble_burst
   wait "$event_capture_pid" || test "$?" -eq 124
   test -s client-smoke/bubble-baseline.pcm
   test -s client-smoke/bubble-event.pcm
@@ -211,7 +235,7 @@ body = r'''
   capture 10-crucible-bubble-after
   python3 tools/verify_crucible_bubble_screenshots.py \
     client-smoke/screenshots/09a-crucible-water-baseline.png \
-    client-smoke/screenshots/10-crucible-bubble-after.png \
+    client-smoke/screenshots/10-crucible-bubble-after-*.png \
     client-smoke/client.log | tee client-smoke/bubble-visual-match.txt
   echo 'CRUCIBLE_BUBBLE_VISIBLE_PIXELS=PASS' | tee -a client-smoke-status.txt
 
