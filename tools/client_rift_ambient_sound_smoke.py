@@ -565,12 +565,13 @@ probe = r'''
   fi
 
   crucible_log_offset="$(wc -c < "$probe_log")"
+  # Pin this combined visual probe to the source-era metallum RGB used by the calibrated BETA26 pixel gate.
   # The source FXGeneric lifetime is only 15..24 client ticks (0.75..1.2s).
   # Use the verified fast chat path for both state mutation and its NBT ack;
   # the normal send_chat helper sleeps four seconds and expires every bubble.
-  send_chat_fast '/data merge block 20 64 2 {Aspects:[{key:"aer",amount:1}]}'
+  send_chat_fast '/data merge block 20 64 2 {Aspects:[{key:"metallum",amount:1}]}'
   # Match the compound with an NBT list-filter path without a four-second delay.
-  send_chat_fast '/execute if data block 20 64 2 Aspects[{key:"aer",amount:1}] run say TC_CRUCIBLE_ASPECT_READY'
+  send_chat_fast '/execute if data block 20 64 2 Aspects[{key:"metallum",amount:1}] run say TC_CRUCIBLE_ASPECT_READY'
   if ! wait_for_server_marker 'TC_CRUCIBLE_ASPECT_READY'; then
     echo 'CRUCIBLE_BUBBLE_REAL_CLIENT=FAIL aspect payload was not accepted by the server' | tee -a client-smoke-status.txt
     exit 1
@@ -734,7 +735,7 @@ crucible_set_command = "send_chat_fast '/setblock 20 64 2 thaumcraft:crucible'"
 crucible_baseline_command = "send_chat '/data merge block 20 64 2 {Heat:151s,Water:1000,Aspects:[]}'"
 crucible_baseline_probe = """send_chat '/execute if data block 20 64 2 Heat if data block 20 64 2 Water if data block 20 64 2 Aspects unless data block 20 64 2 Aspects[0] run say TC_CRUCIBLE_BASELINE_READY'"""
 crucible_aspects_command = "send_chat_fast '/data merge block 20 64 2 {Aspects:[{key:\"aer\",amount:1}]}'"
-crucible_aspects_probe = """send_chat_fast '/execute if data block 20 64 2 Aspects[{key:"aer",amount:1}] run say TC_CRUCIBLE_ASPECT_READY'"""
+crucible_aspects_probe = """send_chat_fast '/execute if data block 20 64 2 Aspects[{key:"metallum",amount:1}] run say TC_CRUCIBLE_ASPECT_READY'"""
 crucible_froth_heater_command = "send_chat_fast '/setblock 20 63 2 minecraft:magma_block'"
 crucible_froth_aspects_command = "send_chat_fast '/data merge block 20 64 2 {Heat:200s,Water:1000,Aspects:[{key:\"aer\",amount:2000}]}'"
 crucible_froth_aspects_probe = """send_chat_fast '/execute if data block 20 64 2 Aspects[{key:"aer",amount:2000}] run say TC_CRUCIBLE_FROTH_ASPECT_READY'"""
