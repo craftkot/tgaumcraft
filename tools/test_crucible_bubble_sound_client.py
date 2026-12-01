@@ -36,6 +36,14 @@ required = (
     "Aspects: \\[\\{[^]]*key:",
     "CRUCIBLE_IRON_ITEM_DISSOLVED",
     "CRUCIBLE_BUBBLE_REAL_CLIENT_ORIGINAL_PCM=PASS",
+    '/summon minecraft:item 250.5 151.5 251.5 {Item:{id:"minecraft:nether_star",count:64}}',
+    "TC_SMOKE_CRUCIBLE_FROTH_CREATED=YES",
+    "TC_SMOKE_CRUCIBLE_FROTH_RENDERED=YES",
+    "TC_SMOKE_CRUCIBLE_FROTH_DOWN_CREATED=YES",
+    "TC_SMOKE_CRUCIBLE_FROTH_DOWN_RENDERED=YES",
+    "physics=true",
+    "physics=false",
+    "CRUCIBLE_BETA26_FROTH_COLLISION_CLIENT=PASS",
 )
 missing = [fragment for fragment in required if fragment not in body]
 assert not missing, f"generated client scenario is missing: {missing}"
@@ -79,5 +87,8 @@ assert body.index(click_line) < body.index("CRUCIBLE_WATER_BUCKET_CONSUMED")
 assert body.index("CRUCIBLE_WATER_BUCKET_CONSUMED") < body.index("CRUCIBLE_WATER_FILLED")
 assert body.index("CRUCIBLE_WATER_FILLED") < body.rindex(creative_after_fill_line)
 assert body.count("match_crucible_bubble_audio_pcm.py") == 2
+froth_fixture = '/summon minecraft:item 250.5 151.5 251.5 {Item:{id:"minecraft:nether_star",count:64}}'
+assert body.index("CRUCIBLE_BUBBLE_REAL_CLIENT=PASS") < body.index(froth_fixture)
+assert body.index(froth_fixture) < body.index("CRUCIBLE_BETA26_FROTH_COLLISION_CLIENT=PASS")
 assert "/data merge block" not in body, "the smoke must use the real bucket and heat lifecycle"
 print("Crucible real-client driver contract: PASS (real bucket, real heat, dropped item, isolated PCM and no synthetic NBT)")
