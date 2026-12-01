@@ -3,6 +3,8 @@
 import re
 import subprocess
 import sys
+import tempfile
+from pathlib import Path
 
 generated = subprocess.run(
     [sys.executable, "tools/client_crucible_bubble_sound_smoke.py"],
@@ -91,4 +93,20 @@ froth_fixture = '/summon minecraft:item 250.5 151.5 251.5 {Item:{id:"minecraft:n
 assert body.index("CRUCIBLE_BUBBLE_REAL_CLIENT=PASS") < body.index(froth_fixture)
 assert body.index(froth_fixture) < body.index("CRUCIBLE_BETA26_FROTH_COLLISION_CLIENT=PASS")
 assert "/data merge block" not in body, "the smoke must use the real bucket and heat lifecycle"
-print("Crucible real-client driver contract: PASS (real bucket, real heat, dropped item, isolated PCM and no synthetic NBT)")
+root = Path(__file__).resolve().parents[1]
+with tempfile.TemporaryDirectory(prefix="tc-crucible-froth-") as output:
+    java_sources = [
+        root / "src/main/java/dev/ehtid/thaumcraft/port/core/visual/LegacyCrucibleBubbleRules.java",
+        root / "src/main/java/dev/ehtid/thaumcraft/port/core/visual/LegacyCrucibleFrothRules.java",
+        root / "src/test/java/dev/ehtid/thaumcraft/port/core/LegacyCrucibleFrothRulesTest.java",
+    ]
+    subprocess.run(
+        ["javac", "--release", "21", "-d", output, *map(str, java_sources)],
+        check=True,
+    )
+    subprocess.run(
+        ["java", "-cp", output, "dev.ehtid.thaumcraft.port.core.LegacyCrucibleFrothRulesTest"],
+        check=True,
+    )
+
+print("Crucible real-client driver contract: PASS (real bucket, real heat, dropped item, isolated PCM, froth collision parity and no synthetic NBT)")
