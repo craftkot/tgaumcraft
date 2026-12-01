@@ -3265,3 +3265,9 @@ Downloaded artifact #15421351614 and inspected its 60-fps, 1280×800 capture:
 - Fixed rubric remains **59/100**, M16 **4/6**, M08 **5/9**. This iteration adds acceptance coverage, not a new player-facing mechanic; no point awarded and no category closed.
 - PR #4 remains OPEN / DRAFT / UNMERGED and is an oversized aggregate diff; no merge or force-push. Next: inspect the new exact-SHA client workflow, require all 42 per-case markers plus aggregate PASS, then inspect the seven screenshots and verify Full Port CI/NeoForge build on the same code SHA.
 
+
+
+### Post-commit validation correction — 2026-12-01
+- Exact-SHA Crystal Outline run [#46567799732](https://github.com/craftkot/tgaumcraft/actions/runs/46567799732) failed in step 7, `Verify smoke contract and generated shell`; NeoForge compilation and Minecraft launch were skipped. The new static contract expected the Java `List.of(...)` declaration on one line, while the actual source deliberately formats the seven variant strings across two lines.
+- Corrected only the source-text assertion to match the actual multiline declaration. This is a test-contract defect, not evidence of a model or renderer failure. Re-run the exact-SHA smoke before making any gameplay claim.
+- The 42-case matrix remains unverified; no point awarded. Fixed audit remains 59/100, M16 4/6, M08 5/9.

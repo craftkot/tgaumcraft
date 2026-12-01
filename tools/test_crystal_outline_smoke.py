@@ -399,7 +399,7 @@ assert "expectedQuadSignatures" in probe_source
 assert "quadSignature(quad, face, true)" in probe_source
 assert "boundsMatchFace(bounds, face)" in probe_source
 assert "REPORTED_CASES.size() != expected" in probe_source
-assert 'List.of("aer", "ignis", "aqua", "terra", "ordo", "perditio", "vitium")' in probe_source
+assert '"aer", "ignis", "aqua", "terra", "ordo", "perditio", "vitium"' in probe_source
 
 assert "for variant in aer ignis aqua terra ordo perditio vitium; do" in body
 assert "for face in up down east west north south; do" in body
