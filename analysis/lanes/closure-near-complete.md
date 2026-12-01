@@ -3271,3 +3271,8 @@ Downloaded artifact #15421351614 and inspected its 60-fps, 1280×800 capture:
 - Exact-SHA Crystal Outline run [#46567799732](https://github.com/craftkot/tgaumcraft/actions/runs/46567799732) failed in step 7, `Verify smoke contract and generated shell`; NeoForge compilation and Minecraft launch were skipped. The new static contract expected the Java `List.of(...)` declaration on one line, while the actual source deliberately formats the seven variant strings across two lines.
 - Corrected only the source-text assertion to match the actual multiline declaration. This is a test-contract defect, not evidence of a model or renderer failure. Re-run the exact-SHA smoke before making any gameplay claim.
 - The 42-case matrix remains unverified; no point awarded. Fixed audit remains 59/100, M16 4/6, M08 5/9.
+
+
+### Second smoke-contract correction — 2026-12-01
+- Re-run [#46568038687](https://github.com/craftkot/tgaumcraft/actions/runs/46568038687) reached the same offline contract step and failed at line 259. The legacy assertion still expected the old one-purpose probe condition `supportCount != 6`; the new probe branches explicitly on `supportCount == 6` for the all-six case and `supportCount != 1` for the matrix cases.
+- Updated the static contract to assert both new branches. The client and NeoForge build were again skipped; no 42-case result exists yet. The next exact-SHA run must get past step 7 before any gameplay conclusion.

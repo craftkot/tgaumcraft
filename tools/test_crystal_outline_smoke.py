@@ -256,7 +256,8 @@ probe_source = (
 ).read_text(encoding="utf-8")
 assert "Boolean.getBoolean(\"thaumcraft.crystalOutlineDebug\")" in probe_source
 assert "RenderLevelStageEvent.Stage.AFTER_LEVEL" in probe_source
-assert "supportCount != 6" in probe_source
+assert "supportCount == 6" in probe_source
+assert "supportCount != 1" in probe_source
 assert "model instanceof SeededCrystalBakedModel" in probe_source
 assert "model.getBlockModel(state)" not in probe_source
 assert "minecraft.getBlockRenderer().getBlockModel(state)" in probe_source
