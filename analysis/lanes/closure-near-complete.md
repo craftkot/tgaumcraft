@@ -3150,3 +3150,37 @@ Downloaded artifact #15421351614 and inspected its 60-fps, 1280×800 capture:
 
 ### Интеграционное ограничение
 - После этой итерации PR #4 остаётся OPEN / DRAFT / UNMERGED, но его агрегированный diff велик: 405 файлов, +48 266 / −191 строк, 2 400 коммитов впереди main (main HEAD `a4280834`). Это не готовый к интеграции небольшой PR. Не выполнять merge; до интеграции требуется отдельная безопасная декомпозиция/сверка истории и содержимого с владельцем репозитория. Текущая итерация затронула только matcher и lane journal; чужие PR/ветки не менялись.
+
+
+## 2026-12-01 — M16: прямая клиентская проверка полностью окружённого кристалла
+
+### Fresh-read и выбор итерации
+- Перечитаны main:AGENTS.md, ROADMAP_RU.md, analysis/PARALLEL_WORKFLOW_RU.md и analysis/PROGRESS_AUDIT_2026_10_16.md; main HEAD остаётся a4280834adc5a20b6951098af937d30ca4aeca56.
+- Main фиксирует 59/100, M16 4/6 и M08 5/9. M02/M03 закрыты; исследовательские изменения M07 принадлежат отдельной ветке и не дублировались.
+- PR #4 до этой итерации имел head 57d5895e9e96416ec4f34f453ed266d943e9c43c. PR #4 остаётся OPEN / DRAFT / UNMERGED.
+- Предыдущий клиентский smoke проверял шесть одиночных граней и пару UP+EAST, но не мог наблюдать полностью закрытый кристалл: шесть каменных соседей физически закрывают его от камеры. Поэтому выбран прямой render-thread запрос к фактической зарегистрированной BakedModel, а не новый screenshot-порог.
+
+### Изменения
+- Добавлен src/neoforge/java/dev/ehtid/thaumcraft/client/CrystalMeshSmokeProbe.java: только при -Dthaumcraft.crystalOutlineDebug=true, на RenderLevelStageEvent.AFTER_LEVEL, проверяет шесть реальных поддерживающих граней вокруг smoke-позиции, требует именно SeededCrystalBakedModel, получает актуальный ModelData из мира и вызывает производственный getQuads. PASS выдаётся только при 6 поддержках и 0 quad; неожиданный model или непустая геометрия дают FAIL.
+- tools/client_crystal_outline_smoke.py теперь создаёт все шесть каменных опор вокруг thaumcraft:crystal_aqua[size=3,gen=4], дожидается результата probe, отклоняет FAIL/timeout и сохраняет отдельный smoke-маркер.
+- tools/test_crystal_outline_smoke.py проверяет контракт probe и наличие всех шести setup-команд в реальном клиентском сценарии.
+- Workflow уже запускается при изменении этих двух Python-файлов; отдельный CI YAML не менялся.
+
+### Коммиты
+- a8ca63749ba2a8fa5dcdf60741737a1b24c15d79 — новый клиентский probe.
+- edcb58da82c067ff0fd7045ed71df029da0bca34 — setup и ожидание all-six-support marker.
+- 7d84c85c34dcd591de9f2692eb4fe8ef6af37a0f — offline smoke-contract regression.
+- Текущий PR #4 head на момент записи: 7d84c85c34dcd591de9f2692eb4fe8ef6af37a0f.
+
+### Пересечения и CI
+- До записи проверены все 28 остальных открытых PR (#1–#3, #5–#20, #22, #48, #56–#62) по новому Java path, обоим smoke paths и lane journal; пересечений нет.
+- На родительском SHA 57d5895 exact-head Full Port CI #46534511005 SUCCESS: Core parity, NeoForge build, dedicated-server smoke и JAR upload.
+- На том же SHA Aura/Crystal GameTests #46534511169 SUCCESS; Crystal Outline real-client #46534511194 SUCCESS; six-variant placement audio #46534510989 SUCCESS; Wisp real-client #46534511171 SUCCESS.
+- Workbench GUI #46534511101 имел один отказ en_us scale 2 до запуска Minecraft: Maven Central вернул HTTP 429 для Gson 2.10.1. Это инфраструктурный отказ, не GUI-дефект. Неудачная job перезапущена; повторный job 142284177019 был IN_PROGRESS при последней проверке.
+- Для нового head 7d84c85 GitHub Actions exact-SHA runs ещё не были доступны через commit-workflow lookup; combined status показал только CircleCI verify-connection=PENDING. Локальный git checkout/запуск заблокирован DNS: Could not resolve host: github.com. Поэтому ни offline Python, ни Bash generation, ни новый NeoForge build, ни all-six-support client acceptance для 7d84c85 пока не объявляются прошедшими.
+- Ранее на промежуточном SHA b4e140e были падения Aura/GameTest и Thaumometer rune smoke; последующий SHA 57d5895 дал PASS для Aura/GameTests и Full Port, но это не доказывает текущий all-six probe.
+
+### Оценка и следующее действие
+- Фиксированный индекс остаётся 59/100; M16 4/6, M08 5/9. Баллы не начислялись: новый критерий ещё не прошёл exact-SHA клиентскую проверку.
+- Сначала получить exact-7d84c85 smoke: проверить offline contract, bash -n, NeoForge client launch, затем лог TC_SMOKE_CRYSTAL_MESH_ALL_SIX_SUPPORTS=PASS supports=6 quads=0. Если модель не является SeededCrystalBakedModel, проверить baking/registration; если quads не ноль — разбирать production predicate/data, не ослаблять smoke.
+- Отдельно проверить повтор Workbench GUI job 142284177019. PR #4 остаётся агрегированным (2,404 commits ahead; compare API вернул первые 300 файлов), поэтому не готов к merge; merge и force-push не выполнялись.
