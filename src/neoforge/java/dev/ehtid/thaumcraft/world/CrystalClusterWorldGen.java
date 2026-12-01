@@ -22,6 +22,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.function.BiConsumer;
 
@@ -54,6 +55,39 @@ public final class CrystalClusterWorldGen {
         void enqueue(Pending pending) {
             PendingKey key = new PendingKey(pending.level(), pending.chunkPos());
             if (queued.add(key)) entries.addLast(pending);
+        }
+
+        void restore(
+                MinecraftServer server,
+                Iterable<ThaumcraftCrystalWorldGenSavedData.PendingChunk> persisted
+        ) {
+            for (var stored : persisted) {
+                ServerLevel level = server.getLevel(stored.dimension());
+                if (level != null) {
+                    enqueue(new Pending(level, new ChunkPos(stored.x(), stored.z())));
+                }
+            }
+        }
+
+        Set<ThaumcraftCrystalWorldGenSavedData.PendingChunk> snapshot() {
+            Set<ThaumcraftCrystalWorldGenSavedData.PendingChunk> snapshot = new LinkedHashSet<>();
+            for (Pending pending : entries) {
+                snapshot.add(new ThaumcraftCrystalWorldGenSavedData.PendingChunk(
+                        pending.level().dimension(), pending.chunkPos().x, pending.chunkPos().z));
+            }
+            return snapshot;
+        }
+
+        boolean contains(ServerLevel level, ChunkPos chunkPos) {
+            return queued.contains(new PendingKey(level, chunkPos));
+        }
+
+        void remove(ServerLevel level, ChunkPos chunkPos) {
+            PendingKey key = new PendingKey(level, chunkPos);
+            if (queued.remove(key)) {
+                entries.removeIf(pending -> pending.level() == level
+                        && pending.chunkPos().equals(chunkPos));
+            }
         }
 
         int process(
@@ -90,8 +124,11 @@ public final class CrystalClusterWorldGen {
                 try {
                     generator.accept(level, chunkPos);
                     processed++;
-                } finally {
                     queued.remove(key);
+                } catch (RuntimeException | Error failure) {
+                    // Do not lose a persisted generation request if its callback fails.
+                    entries.addLast(pending);
+                    throw failure;
                 }
             }
             return processed;
@@ -125,12 +162,38 @@ public final class CrystalClusterWorldGen {
     @SubscribeEvent
     public static void onServerTick(ServerTickEvent.Post event) {
         MinecraftServer server = event.getServer();
+        restorePending(server);
         PENDING.process(
                 server,
                 MAX_CHUNKS_PER_TICK,
                 (level, chunkPos) -> generateChunk(
                         level, chunkPos, RandomSource.create(chunkSeed(level, chunkPos)))
         );
+        savePending(server);
+    }
+
+    /** Rehydrates dimension/chunk keys after startup; no chunk is requested or loaded. */
+    static void restorePending(MinecraftServer server) {
+        ThaumcraftCrystalWorldGenSavedData saved = ThaumcraftCrystalWorldGenSavedData.getIfPresent(server);
+        if (saved != null) PENDING.restore(server, saved.pendingChunks());
+    }
+
+    /**
+     * Mirrors the in-memory queue into Overworld SavedData. Entries for dimensions
+     * that are not currently registered remain on disk instead of being discarded.
+     */
+    static void savePending(MinecraftServer server) {
+        ThaumcraftCrystalWorldGenSavedData saved = ThaumcraftCrystalWorldGenSavedData.getIfPresent(server);
+        Set<ThaumcraftCrystalWorldGenSavedData.PendingChunk> next =
+                new LinkedHashSet<>(PENDING.snapshot());
+        if (saved != null) {
+            for (var previous : saved.pendingChunks()) {
+                if (server.getLevel(previous.dimension()) == null) next.add(previous);
+            }
+        }
+        if (saved == null && next.isEmpty()) return;
+        if (saved == null) saved = ThaumcraftCrystalWorldGenSavedData.get(server);
+        saved.replacePending(next);
     }
 
     @SubscribeEvent

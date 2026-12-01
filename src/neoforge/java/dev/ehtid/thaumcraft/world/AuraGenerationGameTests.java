@@ -1335,20 +1335,43 @@ public final class AuraGenerationGameTests {
                 throw new AssertionError("Cold-restart fixture chunk already contains aura data");
             }
             aura.putChunk(persistentChunk, (short) 137, 91.25F, 12.5F);
+
+            // Persist a genuinely deferred new-chunk request: its center is loaded,
+            // but at least one cardinal support chunk is not. The second JVM must
+            // restore this request without relying on ChunkEvent.Load firing again.
+            ChunkPos pendingCrystalChunk = findCrystalWorldgenColdRestartChunk(
+                    level, helper.absolutePos(new BlockPos(8, 2, 8)));
+            CrystalClusterWorldGen.PENDING.enqueue(
+                    new CrystalClusterWorldGen.Pending(level, pendingCrystalChunk));
+            CrystalClusterWorldGen.savePending(level.getServer());
+            ThaumcraftCrystalWorldGenSavedData crystalWorldgen =
+                    ThaumcraftCrystalWorldGenSavedData.getIfPresent(level.getServer());
+            if (crystalWorldgen == null
+                    || !crystalWorldgen.contains(level.dimension(), pendingCrystalChunk)
+                    || level.getChunkSource().getChunkNow(pendingCrystalChunk.x - 1, pendingCrystalChunk.z) != null) {
+                throw new AssertionError("Cold-restart fixture did not persist a deferred crystal request");
+            }
+
             level.getDataStorage().save();
             IOUtilities.waitUntilIOWorkerComplete();
 
             Path auraFile = level.getServer().getWorldPath(LevelResource.ROOT)
                     .resolve("data").resolve("thaumcraft_aura.dat");
+            Path crystalWorldgenFile = level.getServer().getWorldPath(LevelResource.ROOT)
+                    .resolve("data").resolve("thaumcraft_crystal_worldgen.dat");
             try {
                 if (!Files.isRegularFile(auraFile) || Files.size(auraFile) <= 0L) {
                     throw new AssertionError("Cold-restart write did not flush thaumcraft_aura.dat");
+                }
+                if (!Files.isRegularFile(crystalWorldgenFile) || Files.size(crystalWorldgenFile) <= 0L) {
+                    throw new AssertionError("Cold-restart write did not flush thaumcraft_crystal_worldgen.dat");
                 }
                 if (marker.getParent() != null) {
                     Files.createDirectories(marker.getParent());
                 }
                 Files.writeString(marker, currentPid + "\n" + level.getSeed() + "\n"
-                        + persistentChunk.getX() + "\n" + persistentChunk.getZ() + "\n");
+                        + persistentChunk.getX() + "\n" + persistentChunk.getZ() + "\n"
+                        + pendingCrystalChunk.x + "\n" + pendingCrystalChunk.z + "\n");
             } catch (IOException exception) {
                 throw new AssertionError("Unable to persist cold-restart marker", exception);
             }
@@ -1356,19 +1379,25 @@ public final class AuraGenerationGameTests {
                     + " seed=" + level.getSeed()
                     + " x=" + persistentChunk.getX() + " z=" + persistentChunk.getZ()
                     + " base=137 vis=91.25 flux=12.5");
+            System.out.println("TC_GAMETEST_CRYSTAL_WORLDGEN_COLD_RESTART_WRITE=PASS "
+                    + "dimension=" + level.dimension().location()
+                    + " chunk=" + pendingCrystalChunk.x + "," + pendingCrystalChunk.z
+                    + " center_loaded=YES west_unloaded=YES persisted=YES");
         } else if ("read".equals(phase)) {
             if (!Files.isRegularFile(marker)) {
                 throw new AssertionError("Cold-restart marker from the first process is missing");
             }
             try {
                 var lines = Files.readAllLines(marker);
-                if (lines.size() != 4) {
-                    throw new AssertionError("Cold-restart marker must contain PID, seed, X and Z");
+                if (lines.size() != 6) {
+                    throw new AssertionError("Cold-restart marker must contain PID, seed, aura X/Z and crystal X/Z");
                 }
                 long previousPid = Long.parseLong(lines.get(0));
                 long previousSeed = Long.parseLong(lines.get(1));
                 int x = Integer.parseInt(lines.get(2));
                 int z = Integer.parseInt(lines.get(3));
+                int pendingCrystalX = Integer.parseInt(lines.get(4));
+                int pendingCrystalZ = Integer.parseInt(lines.get(5));
                 if (previousPid <= 0L || previousPid == currentPid) {
                     throw new AssertionError("Cold-restart phase did not use a distinct JVM process");
                 }
@@ -1394,6 +1423,7 @@ public final class AuraGenerationGameTests {
                         + " previousPid=" + previousPid + " seed=" + previousSeed
                         + " base=137 vis=91.25 flux=12.5");
                 assertPersistedAuraSurvivesChunkLoad(level, persistentChunk);
+                assertPersistedCrystalWorldgenPending(level, new ChunkPos(pendingCrystalX, pendingCrystalZ));
             } catch (IOException exception) {
                 throw new AssertionError("Unable to read cold-restart marker", exception);
             }
@@ -2687,6 +2717,82 @@ public final class AuraGenerationGameTests {
         }
         System.out.println("TC_GAMETEST_AURA_COLD_RESTART_QUEUE_SKIP=PASS "
                 + "existing_record_preserved=YES gaussian=0 local_target_pending=NO");
+    }
+
+
+    private static ChunkPos findCrystalWorldgenColdRestartChunk(ServerLevel level, BlockPos anchor) {
+        int originX = (anchor.getX() >> 4) + 4096;
+        int originZ = (anchor.getZ() >> 4) + 4096;
+        for (int attempt = 0; attempt < 32; attempt++) {
+            ChunkPos candidate = new ChunkPos(originX + attempt * 32, originZ + attempt * 32);
+            level.getChunk(candidate.x, candidate.z);
+            if (level.getChunkSource().getChunkNow(candidate.x - 1, candidate.z) == null) {
+                return candidate;
+            }
+        }
+        throw new AssertionError("Unable to create cold-restart crystal fixture with an unloaded west neighbor");
+    }
+
+    private static void assertPersistedCrystalWorldgenPending(ServerLevel level, ChunkPos target) {
+        var server = level.getServer();
+        ThaumcraftCrystalWorldGenSavedData saved =
+                ThaumcraftCrystalWorldGenSavedData.getIfPresent(server);
+        if (saved == null || !saved.contains(level.dimension(), target)) {
+            throw new AssertionError("Second JVM did not restore the pending crystal worldgen SavedData record");
+        }
+        if (!CrystalClusterWorldGen.PENDING.contains(level, target)) {
+            throw new AssertionError("Production server-tick hook did not rehydrate the persisted crystal request");
+        }
+
+        ChunkPos[] cross = {
+                target,
+                new ChunkPos(target.x - 1, target.z),
+                new ChunkPos(target.x + 1, target.z),
+                new ChunkPos(target.x, target.z - 1),
+                new ChunkPos(target.x, target.z + 1)
+        };
+        int loadedBefore = level.getChunkSource().getLoadedChunksCount();
+        for (ChunkPos chunk : cross) {
+            if (level.getChunkSource().getChunkNow(chunk.x, chunk.z) != null) {
+                throw new AssertionError("Cold-restart fixture unexpectedly loaded a crystal sample chunk " + chunk);
+            }
+        }
+        if (level.getChunkSource().getLoadedChunksCount() != loadedBefore) {
+            throw new AssertionError("Restoring a pending request changed the loaded chunk count");
+        }
+
+        // Exercise the same deserialization-to-queue path in isolation so unrelated
+        // new chunks from the GameTest world cannot consume this fixture's queue slot.
+        CrystalClusterWorldGen.PendingQueue restoredQueue = new CrystalClusterWorldGen.PendingQueue();
+        restoredQueue.restore(server, List.of(
+                new ThaumcraftCrystalWorldGenSavedData.PendingChunk(level.dimension(), target.x, target.z)));
+        if (!restoredQueue.contains(level, target)) {
+            throw new AssertionError("Persisted crystal request was not reconstructed from dimension/chunk keys");
+        }
+
+        loadCardinalNeighborhood(level, target);
+        if (!ThaumcraftAuraWorldEvents.fiveChunksLoaded(level, target.x, target.z)) {
+            throw new AssertionError("Cold-restart crystal fixture did not load its cardinal cross");
+        }
+        AtomicInteger generatorCalls = new AtomicInteger();
+        int processed = restoredQueue.process(server, 1,
+                (targetLevel, chunk) -> generatorCalls.incrementAndGet());
+        if (processed != 1 || generatorCalls.get() != 1 || restoredQueue.size() != 0) {
+            throw new AssertionError("Restored crystal request did not resume exactly once: processed="
+                    + processed + " generatorCalls=" + generatorCalls.get()
+                    + " pending=" + restoredQueue.size());
+        }
+
+        CrystalClusterWorldGen.PENDING.remove(level, target);
+        saved.removePending(level.dimension(), target);
+        CrystalClusterWorldGen.savePending(server);
+        level.getDataStorage().save();
+        IOUtilities.waitUntilIOWorkerComplete();
+        if (saved.contains(level.dimension(), target)) {
+            throw new AssertionError("Completed crystal generation request remained in persistent SavedData");
+        }
+        System.out.println("TC_GAMETEST_CRYSTAL_WORLDGEN_COLD_RESTART=PASS "
+                + "restored=YES no_force_load=YES resumed=1 generator_calls=1 persisted_removal=YES");
     }
 
     private static boolean isColdRestartReadPhase() {

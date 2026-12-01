@@ -148,6 +148,7 @@ verify_write_phase() {
     require_marker "$file" 'TC_GAMETEST_FLUX_RIFT_STABILITY_DECAY=PASS interval=120 delta=-0.2' || return 1
     require_marker "$file" 'TC_GAMETEST_FLUX_RIFT_TEST_TICKET_RELEASE=PASS bounded=YES forceTicks=YES' || return 1
     require_marker "$file" 'TC_GAMETEST_AURA_COLD_RESTART_WRITE pid=' || return 1
+    require_marker "$file" 'TC_GAMETEST_CRYSTAL_WORLDGEN_COLD_RESTART_WRITE=PASS' || return 1
     required_test_pass_summary_seen "$file" || { echo "Missing positive-count required GameTest pass summary in $file" >&2; return 1; }
     require_marker "$file" 'Stopping server' || return 1
     require_marker "$file" 'Saving worlds' || return 1
@@ -178,6 +179,7 @@ verify_read_phase() {
     require_marker "$file" 'TC_GAMETEST_CRYSTAL_WORLDGEN_BORDER_SUPPORT=PASS no_force_load=YES deferred=1 retained_after=1201 resumed=1 crystal_placed=YES' || return 1
     require_marker "$file" 'TC_GAMETEST_AURA_COLD_RESTART_RESTORED pid=' || return 1
     require_marker "$file" 'TC_GAMETEST_AURA_COLD_RESTART_QUEUE_SKIP=PASS existing_record_preserved=YES gaussian=0 local_target_pending=NO' || return 1
+    require_marker "$file" 'TC_GAMETEST_CRYSTAL_WORLDGEN_COLD_RESTART=PASS restored=YES no_force_load=YES resumed=1 generator_calls=1 persisted_removal=YES' || return 1
     required_test_pass_summary_seen "$file" || { echo "Missing positive-count required GameTest pass summary in $file" >&2; return 1; }
     require_marker "$file" 'Stopping server' || return 1
     require_marker "$file" 'Saving worlds' || return 1
