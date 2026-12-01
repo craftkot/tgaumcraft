@@ -3212,3 +3212,31 @@ Downloaded artifact #15421351614 and inspected its 60-fps, 1280×800 capture:
 - The previous exact-SHA Crystal Outline attempt did not reach Minecraft. Its failure is classified as a Python generator syntax error, not a game/rendering failure.
 - The repaired offline contract and `bash -n` must run on the new exact SHA before a new client launch is accepted. Then the client log must contain `TC_SMOKE_CRYSTAL_MESH_ALL_SIX_SUPPORTS=PASS supports=6 quads=0`; screenshots alone cannot prove this fully enclosed case.
 - No progress point is awarded. M16 remains 4/6; overall fixed audit remains 59/100. PR #4 is still a very large aggregate diff (406 files / 2,406 commits ahead at this checkpoint) and is not safe to merge as a unit. No merge or force-push.
+
+
+## 2026-12-01 — exact-SHA acceptance: all-six-support crystal model probe
+
+### Fresh verification
+- Main remains `a4280834adc5a20b6951098af937d30ca4aeca56`; PR #4 branch code/test HEAD was `982b871e73e170bcdc3ffb79d15cab973a173358`.
+- Re-read main `AGENTS.md`, `ROADMAP_RU.md`, `analysis/PARALLEL_WORKFLOW_RU.md`, and `analysis/PROGRESS_AUDIT_2026_10_16.md`. The fixed audit remains 59/100; M16 is 4/6 and M08 is 5/9. M02/M03 remain closed; M07 is owned by the separate research lane and was not changed.
+- Checked the changed-file lists for all 28 other open PRs against `analysis/lanes/closure-near-complete.md`; no overlap was found.
+
+### Actual-client acceptance
+- Crystal Outline real-client workflow [#46551044025](https://github.com/craftkot/tgaumcraft/actions/runs/46551044025) completed SUCCESS. Its client job [142314191970](https://github.com/craftkot/tgaumcraft/actions/runs/46551044025) passed smoke-contract generation, NeoForge build, and actual Minecraft client launch.
+- Downloaded evidence artifact [15442226348](https://github.com/craftkot/tgaumcraft/actions/runs/46551044025/artifacts/15442226348) and inspected `client-smoke/client.log`. It contains the exact production probe result:
+  `TC_SMOKE_CRYSTAL_MESH_ALL_SIX_SUPPORTS=PASS supports=6 quads=0 model=SeededCrystalBakedModel`.
+- This is direct invocation of the registered `SeededCrystalBakedModel.getQuads` using the real client world state and ModelData, not screenshot inference. The six individual support-face ray-pick checks also passed; all six showed four visible shard components where the source model expects them.
+
+### Exact-SHA build and gameplay checks
+- Full Port CI [#46551044032](https://github.com/craftkot/tgaumcraft/actions/runs/46551044032): PASS. Core parity: 10,054 assertions; CrystalModel mesh parity: 177 assertions; NeoForge `BUILD SUCCESSFUL in 1m 12s`; dedicated server reached `Done (9.668s)`; JAR artifact [15441725455](https://github.com/craftkot/tgaumcraft/actions/runs/46551044032/artifacts/15441725455).
+- Aura/Crystal native GameTests [#46551044316](https://github.com/craftkot/tgaumcraft/actions/runs/46551044316): PASS, all 42 required tests in both write and cold-restart read phases. The persistence test used separate JVMs (PID 2857 then 3334); log includes the cold-restart restoration and Flux Rift sub-threshold RNG markers.
+- Six-variant real placement audio [#46551043937](https://github.com/craftkot/tgaumcraft/actions/runs/46551043937): PASS for aer, ignis, terra, ordo, perditio and vitium, with original BETA26 PCM matching and negative controls.
+- Workbench GUI matrix [#46551044192](https://github.com/craftkot/tgaumcraft/actions/runs/46551044192): all four en_us/ru_ru × scale 2/3 jobs PASS, including actual GUI render, OCR/localized labels, panel geometry and pixel assertions.
+- All 27 GitHub Actions workflows returned for code SHA `982b871` completed SUCCESS. CircleCI `verify-connection` status is SUCCESS.
+- The client log has a non-fatal optional narrator `flite` native-library warning; it did not prevent world launch, model probe, or smoke completion.
+
+### Acceptance boundary and next action
+- The all-six-support criterion is now proven on the actual client. This validates the earlier production guard and its smoke probe; it does not by itself add a new gameplay feature or justify an audit point.
+- Fixed rubric remains 59/100; M16 4/6 and M08 5/9. No score awarded and neither category is closed.
+- Next M16 task: inspect the pinned BETA26 OBJ/model variants and add an actual-client matrix covering all seven crystal block variants across the six independent support faces (42 variant/face cases), verifying visible shard groups and correct face orientation. Keep the existing all-six-support zero-quad probe as a separate assertion. Before editing, re-check open-PR path overlap for the selected runner/probe paths.
+- PR #4 remains OPEN / DRAFT / UNMERGED, 406 changed files, 2,407 commits ahead of main. It is not safe to merge as one aggregate change. No merge or force-push.
