@@ -48,6 +48,15 @@ public final class CrystalGrowthParityTest {
     eq("PLAINS", LegacyModernBiomeCompatibility.originalConstant("minecraft:plains"));
     eq("ICE_PLAINS", LegacyModernBiomeCompatibility.originalConstant("minecraft:snowy_plains"));
     eq("HELL", LegacyModernBiomeCompatibility.originalConstant("minecraft:nether_wastes"));
+    eq("FROZEN_OCEAN", LegacyModernBiomeCompatibility.originalConstant("minecraft:deep_frozen_ocean"));
+    eq(LegacyVanillaBiomeTypes.auraModifier("FROZEN_OCEAN"),
+        LegacyModernBiomeCompatibility.auraModifier("minecraft:deep_frozen_ocean"));
+    eq(180, AuraGenerationLogic.generatedBase(
+        LegacyModernBiomeCompatibility.auraModifier("minecraft:deep_frozen_ocean"),
+        LegacyModernBiomeCompatibility.auraModifier("minecraft:desert"),
+        LegacyModernBiomeCompatibility.auraModifier("minecraft:forest"),
+        LegacyModernBiomeCompatibility.auraModifier("minecraft:ocean"),
+        LegacyModernBiomeCompatibility.auraModifier("minecraft:swamp"), 0.0D));
     eq(null, LegacyModernBiomeCompatibility.originalConstant("minecraft:cherry_grove"));
     eq(null, LegacyModernBiomeCompatibility.originalConstant("modded:forest"));
     eq(0.5F, LegacyModernBiomeCompatibility.auraModifier("modded:forest"));

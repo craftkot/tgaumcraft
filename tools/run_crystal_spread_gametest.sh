@@ -80,6 +80,7 @@ verify_write_phase() {
     require_marker "$file" 'TC_GAMETEST_AURA_SAMPLE=south biome=minecraft:forest y=50' || return 1
     require_marker "$file" 'TC_GAMETEST_AURA_SAMPLE=west biome=minecraft:ocean y=50' || return 1
     require_marker "$file" 'TC_GAMETEST_AURA_SAMPLE=east biome=minecraft:swamp y=50' || return 1
+    require_marker "$file" 'TC_GAMETEST_AURA_DEEP_FROZEN_OCEAN_PROJECTION=PASS source=FROZEN_OCEAN base=180' || return 1
     require_marker "$file" 'TC_GAMETEST_AURA_GENERATION base=181 vis=181.0 flux=0.0' || return 1
     require_marker "$file" 'TC_GAMETEST_AURA_REENTRY_PRESERVED=YES' || return 1
     require_marker "$file" 'TC_GAMETEST_AURA_SAVE_LOAD base=181 vis=73.0 flux=4.5' || return 1

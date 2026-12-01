@@ -1173,8 +1173,72 @@ public final class AuraGenerationGameTests {
             throw new AssertionError("Aura initialization loaded a missing chunk or consumed RNG");
         }
         System.out.println("TC_GAMETEST_AURA_NO_FORCE_LOAD=YES");
+        assertDeepFrozenOceanAuraProjection(level, aura, center, chunkX, chunkZ, plains, desert);
         System.out.println("TC_GAMETEST_AURA_GENERATION_ACCEPTED=YES");
         helper.succeed();
+    }
+
+    /**
+     * 1.21 deep_frozen_ocean has no 1.12 BETA26 biome constant. Its nearest
+     * source-era aura projection is FROZEN_OCEAN, not DEEP_OCEAN: the latter
+     * loses the COLD and SNOWY BiomeDictionary types.
+     */
+    private static void assertDeepFrozenOceanAuraProjection(
+            ServerLevel level,
+            ThaumcraftAuraSavedData aura,
+            BlockPos center,
+            int chunkX,
+            int chunkZ,
+            Holder<Biome> plains,
+            Holder<Biome> desert
+    ) {
+        var biomes = level.registryAccess().lookupOrThrow(Registries.BIOME);
+        Holder<Biome> deepFrozenOcean = biomes.getOrThrow(Biomes.DEEP_FROZEN_OCEAN);
+        ThaumcraftAuraSavedData.AuraChunk previous = aura.getChunk(center);
+        if (previous == null) {
+            throw new AssertionError("Deep-frozen projection fixture requires the persisted aura record");
+        }
+
+        try {
+            setBiomeLayers(level, center, deepFrozenOcean, desert);
+            assertBiome(level, center, "minecraft:deep_frozen_ocean");
+            if (!"FROZEN_OCEAN".equals(
+                    LegacyModernBiomeCompatibility.originalConstant("minecraft:deep_frozen_ocean"))) {
+                throw new AssertionError("Deep-frozen ocean lost the BETA26 frozen-ocean type projection");
+            }
+
+            int expectedBase = AuraGenerationLogic.generatedBase(
+                    LegacyModernBiomeCompatibility.auraModifier("minecraft:deep_frozen_ocean"),
+                    LegacyModernBiomeCompatibility.auraModifier("minecraft:desert"),
+                    LegacyModernBiomeCompatibility.auraModifier("minecraft:forest"),
+                    LegacyModernBiomeCompatibility.auraModifier("minecraft:ocean"),
+                    LegacyModernBiomeCompatibility.auraModifier("minecraft:swamp"),
+                    0.0D
+            );
+            if (expectedBase != 180) {
+                throw new AssertionError("Unexpected BETA26 deep-frozen five-biome base: " + expectedBase);
+            }
+
+            aura.removeChunkForGameTest(center);
+            boolean initialized = ThaumcraftAuraWorldEvents.initializeChunkIfReady(
+                    level, aura, chunkX, chunkZ, () -> 0.0D);
+            if (!initialized
+                    || aura.getBase(center) != expectedBase
+                    || aura.getVis(center) != expectedBase
+                    || aura.getFlux(center) != 0.0F) {
+                throw new AssertionError("Production deep-frozen aura projection mismatch: initialized="
+                        + initialized + " base=" + aura.getBase(center)
+                        + " vis=" + aura.getVis(center) + " flux=" + aura.getFlux(center));
+            }
+            System.out.println(
+                    "TC_GAMETEST_AURA_DEEP_FROZEN_OCEAN_PROJECTION=PASS source=FROZEN_OCEAN base=180");
+        } finally {
+            // Restore the original persisted fixture so this extra projection
+            // assertion cannot perturb later aura simulation or restart tests.
+            aura.removeChunkForGameTest(center);
+            aura.putChunk(center, previous.base(), previous.vis(), previous.flux());
+            setBiomeLayers(level, center, plains, desert);
+        }
     }
 
     @SuppressWarnings("deprecation")
