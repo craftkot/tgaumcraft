@@ -16,8 +16,6 @@ import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.ShulkerBoxBlock;
-import net.minecraft.world.level.block.entity.ShulkerBoxBlockEntity;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.sounds.SoundEvent;
 import dev.ehtid.thaumcraft.registry.ThaumcraftSounds;
@@ -125,29 +123,18 @@ public final class CrystalClusterBlock extends Block {
 
     /**
      * BETA26 BlockShulkerBox#getBlockFaceShape reads the live tile animation:
-     * CLOSED supports every face, OPENING/CLOSING support none, and OPENED
-     * supports only the two faces parallel to FACING. Modern isFaceSturdy is
-     * based on BlockState and cannot observe that block-entity animation.
+     * CLOSED supports every face, OPE    /**
+     * BETA26 BlockCrystal.drawAt requires Material.ROCK and Forge isSideSolid.
+     * In 1.12.2 BlockShulkerBox is not a full cube and does not override the
+     * source-era solid-face predicate, so Shulker boxes are deliberately not
+     * members of CRYSTAL_SUPPORTS. Keep the modern face check behind that tag.
      */
     private static boolean hasCrystalSupportFace(
             BlockGetter level, BlockPos supportPos, Direction supportFace, BlockState support) {
-        if (!support.is(CRYSTAL_SUPPORTS)) return false;
-        if (support.getBlock() instanceof ShulkerBoxBlock) {
-            if (!(level.getBlockEntity(supportPos) instanceof ShulkerBoxBlockEntity shulker)) {
-                return false;
-            }
-            ShulkerBoxBlockEntity.AnimationStatus animation = shulker.getAnimationStatus();
-            if (animation == ShulkerBoxBlockEntity.AnimationStatus.CLOSED) return true;
-            if (animation != ShulkerBoxBlockEntity.AnimationStatus.OPENED) return false;
-            Direction facing = support.getValue(ShulkerBoxBlock.FACING);
-            return supportFace == facing || supportFace == facing.getOpposite();
-        }
-        return support.isFaceSturdy(level, supportPos, supportFace);
+        return support.is(CRYSTAL_SUPPORTS)
+                && support.isFaceSturdy(level, supportPos, supportFace);
     }
-
-    private static boolean touchesStone(LevelReader level,BlockPos pos) {
-        for(Direction d:Direction.values())
-            if(hasCrystalSupport(level,pos,d)) return true;
+      if(hasCrystalSupport(level,pos,d)) return true;
         return false;
     }
 
