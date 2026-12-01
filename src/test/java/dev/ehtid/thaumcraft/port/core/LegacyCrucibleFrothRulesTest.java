@@ -50,6 +50,10 @@ public final class LegacyCrucibleFrothRulesTest {
                 "two rounds of four edge froths");
         expect(LegacyCrucibleFrothRules.overflowParticleCount(200, 1000, 1000), 8,
                 "overflow count remains capped at eight");
+        expect(LegacyCrucibleFrothRules.usesBlockCollision(false), true,
+                "surface froth retains FXGeneric default block collision");
+        expect(LegacyCrucibleFrothRules.usesBlockCollision(true), false,
+                "overflow froth-down honors BETA26 setNoClip(false)");
 
         expect(LegacyCrucibleFrothRules.lifetime(false, 0), 4, "surface minimum lifetime");
         expect(LegacyCrucibleFrothRules.lifetime(false, 2), 6, "surface maximum lifetime");
