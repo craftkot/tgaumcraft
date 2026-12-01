@@ -1,3 +1,18 @@
+## 2026-12-01 — M08 BETA26 biome-blacklist API parity
+
+- Fresh `main` HEAD: `a4280834adc5a20b6951098af937d30ca4aeca56`. Own branch before this iteration: `f0fbf7138e0271c1a9b13d9488bd1b0d3fe36aab`. PR [#4](https://github.com/craftkot/tgaumcraft/pull/4) remains OPEN / DRAFT / UNMERGED.
+- Re-read current `AGENTS.md`, `ROADMAP_RU.md`, `analysis/PARALLEL_WORKFLOW_RU.md`, the fixed audit and this lane journal. M08 remains 5/9; M16 remains 4/6; total remains 59/100.
+- Pinned BETA26 source `954022bb777b7546281fb36df8522f0ba6b43f81`: `BiomeHandler.addBiomeBlacklist(int,int)` stores a value, `getBiomeBlacklist(int)` returns -1 only when absent, and `AuraHandler.generateAura` returns immediately when the center biome's value is not -1, before reading its four neighboring biomes. Source: [BiomeHandler.java](https://github.com/TheDarkTower314/Thaumcraft-6-Source-Code/blob/954022bb777b7546281fb36df8522f0ba6b43f81/src/main/java/thaumcraft/common/world/biomes/BiomeHandler.java#L93-L101), [AuraHandler.java](https://github.com/TheDarkTower314/Thaumcraft-6-Source-Code/blob/954022bb777b7546281fb36df8522f0ba6b43f81/src/main/java/thaumcraft/common/world/aura/AuraHandler.java#L166-L181).
+- The modern port had no equivalent blacklist API. Its deferred queue also waited for all five biome-sample chunks before invoking the initializer, so it could not reproduce BETA26's early blacklist exit.
+- Added `LegacyBiomeBlacklist`, keyed by stable modern `ResourceLocation`, preserving source semantics: absent = -1; any stored value, including 0, suppresses aura generation. No default biomes are blacklisted.
+- The production queue now checks only an already-loaded center chunk, removes blacklisted requests before waiting for cardinal neighbors, and never force-loads. The direct initialization helper also rejects blacklisted centers before the five-chunk precondition and before consuming the Gaussian supplier. Existing saved aura records are left intact.
+- Added required native GameTest `blacklistedBiomeSkipsBETA26AuraPopulation`: sets the center sample to `minecraft:the_void`, registers blacklist level 0, keeps all four cardinal chunks unloaded, and asserts direct initialization rejection, queue removal, no initializer/RNG call, no aura record, and no neighbor load. The cold-restart read phase emits its explicit skip marker.
+- Changed paths: `src/neoforge/java/dev/ehtid/thaumcraft/world/LegacyBiomeBlacklist.java`, `ThaumcraftAuraChunkPopulationQueue.java`, `ThaumcraftAuraWorldEvents.java`, `AuraGenerationGameTests.java`, `tools/run_crystal_spread_gametest.sh`, and this journal.
+- Exact-SHA Core parity / NeoForge build / two-process Aura+Crystal GameTests are pending. No game acceptance or audit point is claimed until the exact SHA passes both write/read GameTest phases.
+- PR #4 remains unmerged. No main, foreign branch, shared registry, Gradle, workflow YAML, or global localization files changed.
+
+---
+
 ## 2026-12-01 — M16 combined Rift/Crucible camera handshake reliability
 
 - Fresh `main` HEAD: `a4280834adc5a20b6951098af937d30ca4aeca56`. Own branch before this change: `9e2ac170bcd2943b5dfb18efa86766d4c3e8462c`; PR [#4](https://github.com/craftkot/tgaumcraft/pull/4) is OPEN / DRAFT / UNMERGED.

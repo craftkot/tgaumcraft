@@ -13,6 +13,7 @@ import dev.ehtid.thaumcraft.port.core.LegacyFluxRiftGeometry;
 import dev.ehtid.thaumcraft.port.core.LegacyModernBiomeCompatibility;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
@@ -2925,4 +2926,102 @@ public final class AuraGenerationGameTests {
         System.out.println("TC_GAMETEST_AURA_DEDICATED_RNG=PASS world_rng=UNTOUCHED per_dimension=YES shuffle=3 conversion_roll=1");
         helper.succeed();
     }
+    /**
+     * BETA26 BiomeHandler.addBiomeBlacklist values suppress AuraHandler.generateAura
+     * before it samples neighboring biomes. The modern queue must do the same
+     * without force-loading the four cardinal chunks.
+     */
+    @SuppressWarnings("deprecation")
+    @PrefixGameTestTemplate(false)
+    @GameTest(
+            template = "crystal_spread_empty",
+            templateNamespace = ThaumcraftPort.MOD_ID,
+            timeoutTicks = 80,
+            required = true
+    )
+    public static void blacklistedBiomeSkipsBETA26AuraPopulation(GameTestHelper helper) {
+        if (isColdRestartReadPhase()) {
+            System.out.println("TC_GAMETEST_AURA_BIOME_BLACKLIST_SKIPPED_PHASE=read");
+            helper.succeed();
+            return;
+        }
+
+        ServerLevel level = helper.getLevel();
+        BlockPos anchor = helper.absolutePos(new BlockPos(8, 2, 8));
+        int chunkX = (anchor.getX() >> 4) + 2048;
+        int chunkZ = (anchor.getZ() >> 4) + 2048;
+        ChunkPos target = new ChunkPos(chunkX, chunkZ);
+        level.getChunk(chunkX, chunkZ);
+        BlockPos center = sampleCenter(chunkX, chunkZ);
+
+        var biomes = level.registryAccess().lookupOrThrow(Registries.BIOME);
+        ResourceLocation blacklistedId = ResourceLocation.parse("minecraft:the_void");
+        Holder<Biome> theVoid = biomes.getOrThrow(ResourceKey.create(Registries.BIOME, blacklistedId));
+        Holder<Biome> plains = biomes.getOrThrow(Biomes.PLAINS);
+        setBiomeLayers(level, center, theVoid, plains);
+        assertBiome(level, center, "minecraft:the_void");
+
+        if (level.getChunkSource().getChunkNow(chunkX - 1, chunkZ) != null
+                || level.getChunkSource().getChunkNow(chunkX + 1, chunkZ) != null
+                || level.getChunkSource().getChunkNow(chunkX, chunkZ - 1) != null
+                || level.getChunkSource().getChunkNow(chunkX, chunkZ + 1) != null) {
+            throw new AssertionError("Biome-blacklist fixture must start with only the center chunk loaded");
+        }
+        if (LegacyBiomeBlacklist.getBiomeBlacklist(blacklistedId) != -1) {
+            throw new AssertionError("Biome-blacklist fixture inherited a stale global entry");
+        }
+        LegacyBiomeBlacklist.addBiomeBlacklist(blacklistedId, 0);
+
+        AtomicInteger gaussianCalls = new AtomicInteger();
+        ThaumcraftAuraSavedData isolated = new ThaumcraftAuraSavedData();
+        boolean initialized = ThaumcraftAuraWorldEvents.initializeChunkIfReady(
+                level, isolated, chunkX, chunkZ, () -> {
+                    gaussianCalls.incrementAndGet();
+                    return 0.0D;
+                });
+        if (initialized || isolated.hasChunk(center) || gaussianCalls.get() != 0) {
+            throw new AssertionError("Direct aura initialization must skip a blacklisted biome without RNG");
+        }
+
+        AtomicInteger initializerCalls = new AtomicInteger();
+        ThaumcraftAuraChunkPopulationQueue.PendingQueue queue =
+                new ThaumcraftAuraChunkPopulationQueue.PendingQueue();
+        if (!queue.enqueue(new ThaumcraftAuraChunkPopulationQueue.Pending(
+                level, target, level.getServer().getTickCount()))) {
+            throw new AssertionError("Isolated aura queue did not accept the blacklist fixture");
+        }
+        int handled = queue.process(
+                level.getServer(),
+                level.getServer().getTickCount(),
+                8,
+                1,
+                (queuedLevel, queuedChunk) -> {
+                    initializerCalls.incrementAndGet();
+                    return ThaumcraftAuraChunkPopulationQueue.initializeAuraChunk(
+                            queuedLevel, queuedChunk, () -> {
+                                gaussianCalls.incrementAndGet();
+                                return 0.0D;
+                            });
+                });
+        if (handled != 1 || queue.size() != 0
+                || initializerCalls.get() != 0 || gaussianCalls.get() != 0
+                || ThaumcraftAuraChunkPopulationQueue.hasAuraRecord(level, target)) {
+            throw new AssertionError("Aura queue did not consume the BETA26 blacklist before neighbor wait"
+                    + " handled=" + handled
+                    + " pending=" + queue.size()
+                    + " initializerCalls=" + initializerCalls.get()
+                    + " gaussianCalls=" + gaussianCalls.get());
+        }
+        if (level.getChunkSource().getChunkNow(chunkX - 1, chunkZ) != null
+                || level.getChunkSource().getChunkNow(chunkX + 1, chunkZ) != null
+                || level.getChunkSource().getChunkNow(chunkX, chunkZ - 1) != null
+                || level.getChunkSource().getChunkNow(chunkX, chunkZ + 1) != null) {
+            throw new AssertionError("Biome-blacklist handling force-loaded a cardinal neighbor");
+        }
+
+        System.out.println("TC_GAMETEST_AURA_BIOME_BLACKLIST=PASS source=BiomeHandler.addBiomeBlacklist "
+                + "center=minecraft:the_void no_neighbor_load=YES no_aura=YES rng=0");
+        helper.succeed();
+    }
+
 }

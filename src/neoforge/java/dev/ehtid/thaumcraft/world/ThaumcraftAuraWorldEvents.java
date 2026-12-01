@@ -106,7 +106,9 @@ public final class ThaumcraftAuraWorldEvents {
                 AuraGenerationLogic.SOURCE_BIOME_SAMPLE_Y,
                 z * 16 + 8
         );
-        if (aura.hasChunk(middle) || !fiveChunksLoaded(level, x, z)) return false;
+        if (aura.hasChunk(middle)) return false;
+        if (LegacyBiomeBlacklist.isBlacklisted(level, middle)) return false;
+        if (!fiveChunksLoaded(level, x, z)) return false;
 
         float center = modifier(level, middle);
         float north = modifier(level, middle.north(SAMPLE_SPACING));

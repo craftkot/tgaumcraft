@@ -112,6 +112,13 @@ public final class ThaumcraftAuraChunkPopulationQueue {
                     initialized++;
                     continue;
                 }
+                // BETA26 AuraHandler.generateAura exits on a blacklisted center
+                // biome before sampling the four cardinal neighbors.
+                if (LegacyBiomeBlacklist.isBlacklisted(level, sampleCenter(chunkPos))) {
+                    pendingByKey.remove(key);
+                    initialized++;
+                    continue;
+                }
                 if (!ThaumcraftAuraWorldEvents.fiveChunksLoaded(level, chunkPos.x, chunkPos.z)) {
                     entries.add(key);
                     continue;
@@ -213,6 +220,7 @@ public final class ThaumcraftAuraChunkPopulationQueue {
         BlockPos center = sampleCenter(chunkPos);
         ThaumcraftAuraSavedData aura = ThaumcraftAuraSavedData.getIfPresent(level);
         if (aura != null && aura.hasChunk(center)) return true;
+        if (LegacyBiomeBlacklist.isBlacklisted(level, center)) return true;
         if (!ThaumcraftAuraWorldEvents.fiveChunksLoaded(level, chunkPos.x, chunkPos.z)) return false;
 
         if (aura == null) aura = ThaumcraftAuraSavedData.get(level);
