@@ -36,11 +36,11 @@ import java.util.function.BiConsumer;
  */
 @EventBusSubscriber(modid = ThaumcraftPort.MOD_ID)
 public final class CrystalClusterWorldGen {
-    private static final int MAX_PENDING_AGE_TICKS = 1200;
+    private static final int MAX_PENDING_INSPECTIONS_PER_TICK = 128;
     private static final int MAX_CHUNKS_PER_TICK = 4;
     private static final PendingQueue PENDING = new PendingQueue();
 
-    record Pending(ServerLevel level, ChunkPos chunkPos, int queuedAtTick) {}
+    record Pending(ServerLevel level, ChunkPos chunkPos) {}
 
     /**
      * A tick drains only the entries that existed at its start. Chunk generation
@@ -58,11 +58,10 @@ public final class CrystalClusterWorldGen {
 
         int process(
                 MinecraftServer server,
-                int currentTick,
                 int maxChunks,
                 BiConsumer<ServerLevel, ChunkPos> generator
         ) {
-            int batchSize = entries.size();
+            int batchSize = Math.min(entries.size(), MAX_PENDING_INSPECTIONS_PER_TICK);
             int processed = 0;
             for (int index = 0; index < batchSize && processed < maxChunks; index++) {
                 Pending pending = entries.pollFirst();
@@ -75,15 +74,15 @@ public final class CrystalClusterWorldGen {
                     entries.addLast(pending);
                     continue;
                 }
-                if (currentTick - pending.queuedAtTick() > MAX_PENDING_AGE_TICKS) {
-                    queued.remove(key);
-                    continue;
-                }
                 // BETA26 BlockUtils.isBlockTouching reads all six support neighbors.
                 // Cluster candidates stay inside this chunk, but a support face can
                 // cross any horizontal border. Wait for the center and four cardinal
                 // chunks to be fully available; never join a neighbor load here.
                 if (!ThaumcraftAuraWorldEvents.fiveChunksLoaded(level, chunkPos.x, chunkPos.z)) {
+                    // ChunkEvent.Load is one-shot for new chunks. Expiring this request
+                    // would permanently skip crystal generation if a cardinal neighbour
+                    // loads later. Keep it pending; the per-tick inspection budget bounds
+                    // the retry cost without force-loading any neighbour.
                     entries.addLast(pending);
                     continue;
                 }
@@ -120,7 +119,7 @@ public final class CrystalClusterWorldGen {
         if (level.dimension().equals(Level.NETHER)) return;
 
         ChunkPos chunkPos = event.getChunk().getPos();
-        PENDING.enqueue(new Pending(level, chunkPos, level.getServer().getTickCount()));
+        PENDING.enqueue(new Pending(level, chunkPos));
     }
 
     @SubscribeEvent
@@ -128,7 +127,6 @@ public final class CrystalClusterWorldGen {
         MinecraftServer server = event.getServer();
         PENDING.process(
                 server,
-                server.getTickCount(),
                 MAX_CHUNKS_PER_TICK,
                 (level, chunkPos) -> generateChunk(
                         level, chunkPos, RandomSource.create(chunkSeed(level, chunkPos)))
