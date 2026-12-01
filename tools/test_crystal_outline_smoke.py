@@ -313,7 +313,32 @@ assert "CRYSTAL_OUTLINE_RAY_CELL_${phase}_$face" in body
 assert body.count("xdotool click 1") == 3
 assert body.count(" facing ") == 0
 assert body.count('send_chat "/tp @p') == 3
-assert body.count("send_chat '/tp @p") == 1
+# One original multi-face teleport plus one per-variant screenshot teleport.
+assert body.count("send_chat '/tp @p") == 2
+
+# The real-client matrix must exercise every BETA26 variant against every
+# independent support face, and must fail closed if any case is absent.
+assert "for variant in aer ignis aqua terra ordo perditio vitium; do" in body
+assert "for face in up down east west north south; do" in body
+assert 'setup_marker="CRYSTAL_VARIANT_FACE_SETUP_${variant}_${face}"' in body
+assert 'pass_marker="TC_SMOKE_CRYSTAL_VARIANT_FACE=PASS variant=${variant} face=${face}"' in body
+assert 'fail_marker="TC_SMOKE_CRYSTAL_VARIANT_FACE=FAIL variant=${variant} face=${face}"' in body
+assert 'test "$(grep -c \'^TC_SMOKE_CRYSTAL_VARIANT_FACE=PASS \' client-smoke/client.log)" -eq 42' in body
+assert 'test "$(find client-smoke/screenshots -maxdepth 1 -name \'crystal-variant-*-down.png\' | wc -l)" -eq 7' in body
+
+for variant in ("aer", "ignis", "aqua", "terra", "ordo", "perditio", "vitium"):
+    assert f'"{variant}"' in probe_source, variant
+assert "String caseKey = variant + \"/\" + faceName;" in probe_source
+assert "REPORTED_CASES.add(caseKey)" in probe_source
+assert "LegacyCrystalMeshSelection.selectForFace(size, positionSeed, face)" in probe_source
+assert "expectedQuadSignatures(" in probe_source
+assert "quadSignatures(actual, null, false)" in probe_source
+assert "boundsMatchFace(bounds, face)" in probe_source
+assert "quad.getTintIndex() != 0" in probe_source
+assert "TC_SMOKE_CRYSTAL_VARIANT_FACE=PASS" in probe_source
+assert "TC_SMOKE_CRYSTAL_VARIANT_FACE=FAIL" in probe_source
+assert "TC_SMOKE_CRYSTAL_VARIANT_FACE_MATRIX=PASS" in probe_source
+assert "REPORTED_CASES.size() != expected" in probe_source
 assert "miss_aim_x" not in body and "hit_aim_x" not in body
 assert "capture_outline" in body
 assert "setblock 249 153 249 minecraft:stone" in body
