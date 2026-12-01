@@ -528,16 +528,16 @@ probe = r'''
     echo 'CRUCIBLE_BUBBLE_REAL_CLIENT=FAIL empty-aspect water baseline was not accepted' | tee -a client-smoke-status.txt
     exit 1
   fi
-  # Aim the crosshair at the crucible surface from a clear east-side camera.
-  # Support the camera during the asynchronous chat/marker round-trip; without
-  # this block the player falls from Y=68.5 and the strict Y=68 selector misses.
-  send_chat '/setblock 22 67 2 minecraft:stone'
-  send_chat_fast '/tp @p 22.5 68.5 2.5 90 70'
-  send_chat '/execute if entity @p[x=22,y=68,z=2,distance=..1] run say TC_CRUCIBLE_CAMERA_READY'
+  # Match the accepted dedicated Crucible smoke: center the camera directly above
+  # the hollow bowl, three blocks above its center, so short-lived bubbles are large
+  # enough to pass the same pixel gate as the dedicated top-down client fixture.
+  send_chat_fast '/tp @p 20.5 67.5 2.5 0 90'
+  send_chat_fast '/execute if entity @p[x=20,y=67,z=2,distance=..1] run say TC_CRUCIBLE_CAMERA_READY'
   if ! wait_for_server_marker 'TC_CRUCIBLE_CAMERA_READY'; then
     echo 'CRUCIBLE_BUBBLE_REAL_CLIENT=FAIL overhead crucible camera was not acknowledged' | tee -a client-smoke-status.txt
     exit 1
   fi
+  xdotool key --clearmodifiers F1
   sleep 1
   capture crucible-bubble-before
   test -s client-smoke/screenshots/crucible-bubble-before.png
@@ -775,13 +775,15 @@ fixture_commands = (
     "send_chat '/setblock 20 64 1 minecraft:glowstone'",
     "send_chat_fast '/setblock 20 63 2 minecraft:magma_block'",
     "send_chat_fast '/setblock 20 64 2 minecraft:air'",
-    "send_chat '/setblock 22 67 2 minecraft:stone'",
-    "send_chat_fast '/tp @p 22.5 68.5 2.5 90 70'",
-    "send_chat '/execute if entity @p[x=22,y=68,z=2,distance=..1] run say TC_CRUCIBLE_CAMERA_READY'",
+    "send_chat_fast '/tp @p 20.5 67.5 2.5 0 90'",
+    "send_chat_fast '/execute if entity @p[x=20,y=67,z=2,distance=..1] run say TC_CRUCIBLE_CAMERA_READY'",
+    "xdotool key --clearmodifiers F1",
     "python3 tools/verify_crucible_bubble_screenshots.py",
 )
 if any(probe.count(command) != 1 for command in fixture_commands):
     raise SystemExit("Crucible screenshot smoke must build one lit stage, aim one camera, and run one pixel verifier")
+if "send_chat '/setblock 22 67 2 minecraft:stone'" in probe or "22.5 68.5 2.5 90 70" in probe:
+    raise SystemExit("Crucible bubble smoke must not regress to the distant east-side camera that fails the original particle pixel threshold")
 if not (
     probe.index("send_chat '/time set noon'")
     < probe.index("send_chat '/gamerule doDaylightCycle false'")
@@ -791,9 +793,9 @@ if not (
     < probe.index("send_chat '/setblock 20 64 1 minecraft:glowstone'")
     < probe.index("TC_CRUCIBLE_PRESENT")
     < probe.index("TC_CRUCIBLE_BASELINE_READY")
-    < probe.index("send_chat '/setblock 22 67 2 minecraft:stone'")
-    < probe.index("send_chat_fast '/tp @p 22.5 68.5 2.5 90 70'")
+    < probe.index("send_chat_fast '/tp @p 20.5 67.5 2.5 0 90'")
     < probe.index("TC_CRUCIBLE_CAMERA_READY")
+    < probe.index("xdotool key --clearmodifiers F1")
     < probe.index("capture crucible-bubble-before")
     < probe.index("TC_CRUCIBLE_ASPECT_READY")
     < probe.index("bubble_frame=''")
