@@ -122,8 +122,6 @@ public final class CrystalClusterBlock extends Block {
     }
 
     /**
-     * BETA26 BlockShulkerBox#getBlockFaceShape reads the live tile animation:
-     * CLOSED supports every face, OPE    /**
      * BETA26 BlockCrystal.drawAt requires Material.ROCK and Forge isSideSolid.
      * In 1.12.2 BlockShulkerBox is not a full cube and does not override the
      * source-era solid-face predicate, so Shulker boxes are deliberately not
@@ -134,7 +132,11 @@ public final class CrystalClusterBlock extends Block {
         return support.is(CRYSTAL_SUPPORTS)
                 && support.isFaceSturdy(level, supportPos, supportFace);
     }
-      if(hasCrystalSupport(level,pos,d)) return true;
+
+    private static boolean touchesStone(LevelReader level, BlockPos pos) {
+        for (Direction direction : Direction.values()) {
+            if (hasCrystalSupport(level, pos, direction)) return true;
+        }
         return false;
     }
 
