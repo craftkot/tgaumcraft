@@ -2478,11 +2478,10 @@ public final class AuraGenerationGameTests {
         }
 
         CrystalClusterWorldGen.PendingQueue queue = new CrystalClusterWorldGen.PendingQueue();
-        int tick = level.getServer().getTickCount();
-        queue.enqueue(new CrystalClusterWorldGen.Pending(level, targetChunk, tick));
+        queue.enqueue(new CrystalClusterWorldGen.Pending(level, targetChunk));
         AtomicInteger generated = new AtomicInteger();
         int loadedBefore = level.getChunkSource().getLoadedChunksCount();
-        int deferred = queue.process(level.getServer(), tick, 4,
+        int deferred = queue.process(level.getServer(), 4,
                 (targetLevel, chunk) -> generated.incrementAndGet());
         int loadedAfter = level.getChunkSource().getLoadedChunksCount();
         if (deferred != 0 || generated.get() != 0 || queue.size() != 1
@@ -2493,6 +2492,25 @@ public final class AuraGenerationGameTests {
                     + " pending=" + queue.size() + " loaded=" + loadedBefore + "->" + loadedAfter);
         }
 
+        // The old 1200-tick timeout permanently discarded this new-chunk request.
+        // Simulate 1201 bounded queue passes without advancing the Minecraft server.
+        final int retainedRetries = 1201;
+        for (int retry = 0; retry < retainedRetries; retry++) {
+            int retryProcessed = queue.process(level.getServer(), 4,
+                    (targetLevel, chunk) -> generated.incrementAndGet());
+            if (retryProcessed != 0 || generated.get() != 0 || queue.size() != 1) {
+                throw new AssertionError("Crystal worldgen request expired before its cardinal neighbours loaded: "
+                        + "retry=" + retry + " processed=" + retryProcessed
+                        + " generated=" + generated.get() + " pending=" + queue.size());
+            }
+        }
+        int loadedAfterRetries = level.getChunkSource().getLoadedChunksCount();
+        if (loadedAfterRetries != loadedBefore
+                || level.getChunkSource().getChunkNow(targetChunk.x - 1, targetChunk.z) != null) {
+            throw new AssertionError("Crystal worldgen retry forced an unloaded neighbour: "
+                    + "loaded=" + loadedBefore + "->" + loadedAfterRetries);
+        }
+
         loadCardinalNeighborhood(level, targetChunk);
         BlockPos westSupport = borderTarget.west();
         level.setBlock(westSupport, Blocks.STONE.defaultBlockState(), 3);
@@ -2501,7 +2519,7 @@ public final class AuraGenerationGameTests {
         }
 
         AtomicInteger generatedSize = new AtomicInteger();
-        int resumed = queue.process(level.getServer(), tick + 1, 4, (targetLevel, chunk) ->
+        int resumed = queue.process(level.getServer(), 4, (targetLevel, chunk) ->
                 generatedSize.set(CrystalClusterWorldGen.generateClusterAt(
                         targetLevel, center,
                         dev.ehtid.thaumcraft.registry.ThaumcraftBlocks.CRYSTAL_AER.get(),
@@ -2515,7 +2533,8 @@ public final class AuraGenerationGameTests {
                     + " placed=" + level.getBlockState(borderTarget) + " pending=" + queue.size());
         }
         System.out.println("TC_GAMETEST_CRYSTAL_WORLDGEN_BORDER_SUPPORT=PASS "
-                + "no_force_load=YES deferred=1 resumed=1 crystal_placed=YES");
+                + "no_force_load=YES deferred=1 retained_after=" + retainedRetries
+                + " resumed=1 crystal_placed=YES");
     }
 
     private static void loadCardinalNeighborhood(ServerLevel level, ChunkPos center) {
@@ -2540,24 +2559,23 @@ public final class AuraGenerationGameTests {
         loadCardinalNeighborhood(level, nextChunk);
 
         CrystalClusterWorldGen.PendingQueue queue = new CrystalClusterWorldGen.PendingQueue();
-        int tick = level.getServer().getTickCount();
-        queue.enqueue(new CrystalClusterWorldGen.Pending(level, firstChunk, tick));
+        queue.enqueue(new CrystalClusterWorldGen.Pending(level, firstChunk));
         AtomicInteger generated = new AtomicInteger();
 
-        int firstBatch = queue.process(level.getServer(), tick, 4, (targetLevel, targetChunk) -> {
+        int firstBatch = queue.process(level.getServer(), 4, (targetLevel, targetChunk) -> {
             generated.incrementAndGet();
             // A generation callback can synchronously cause a chunk-load event.
             // The in-flight key prevents a duplicate, while a new chunk waits for
             // the next tick because process() drains only its initial batch size.
-            queue.enqueue(new CrystalClusterWorldGen.Pending(targetLevel, targetChunk, tick));
-            queue.enqueue(new CrystalClusterWorldGen.Pending(targetLevel, nextChunk, tick));
+            queue.enqueue(new CrystalClusterWorldGen.Pending(targetLevel, targetChunk));
+            queue.enqueue(new CrystalClusterWorldGen.Pending(targetLevel, nextChunk));
         });
         if (firstBatch != 1 || generated.get() != 1 || queue.size() != 1) {
             throw new AssertionError("Reentrant crystal worldgen enqueue was not deferred/deduplicated: "
                     + "processed=" + firstBatch + " callbacks=" + generated.get() + " queued=" + queue.size());
         }
 
-        int secondBatch = queue.process(level.getServer(), tick + 1, 4,
+        int secondBatch = queue.process(level.getServer(), 4,
                 (targetLevel, targetChunk) -> generated.incrementAndGet());
         if (secondBatch != 1 || generated.get() != 2 || queue.size() != 0) {
             throw new AssertionError("Deferred crystal worldgen chunk did not run on the next batch: "
