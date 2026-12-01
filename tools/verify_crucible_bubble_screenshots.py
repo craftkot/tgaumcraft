@@ -55,18 +55,39 @@ def metrics(pixels: np.ndarray) -> dict[str, float | int]:
     }
 
 
-def expected_color_delta_mask(
-    before: np.ndarray, after: np.ndarray, expected_rgb: tuple[float, float, float]
-) -> np.ndarray:
-    """Find additive pixels whose RGB delta matches the actual particle's logged tint."""
-    delta = after.astype(np.int16) - before.astype(np.int16)
-    positive = np.maximum(delta, 0).astype(np.float32)
-    total = positive.sum(axis=2)
-    observed = positive / np.maximum(total[:, :, None], 1.0)
+def linear_to_srgb(values: np.ndarray) -> np.ndarray:
+    """Convert the logged linear particle tint to an sRGB luminance estimate."""
+    values = np.asarray(values, dtype=np.float32)
+    return np.where(
+        values <= 0.0031308,
+        12.92 * values,
+        1.055 * np.power(values, 1.0 / 2.4) - 0.055,
+    )
+
+
+def expected_output_color_mask(
+    pixels: np.ndarray, expected_rgb: tuple[float, float, float]
+) -> tuple[np.ndarray, float]:
+    """Find bright output pixels with the logged aspect chroma.
+
+    Crucible bubbles use BETA26's GL_ONE additive blend. The framebuffer clamps
+    saturated channels to 255, so (after-before) RGB deltas no longer preserve
+    the source tint ratio. Compare the final pixel chroma instead, and derive a
+    brightness floor from the logged tint after the linear-to-sRGB transfer.
+    """
+    rgb = pixels.astype(np.float32)
+    luminance = 0.2126 * rgb[:, :, 0] + 0.7152 * rgb[:, :, 1] + 0.0722 * rgb[:, :, 2]
+    total = rgb.sum(axis=2)
+    observed = rgb / np.maximum(total[:, :, None], 1.0)
+
     expected = np.asarray(expected_rgb, dtype=np.float32)
     expected /= expected.sum()
     error = np.max(np.abs(observed - expected[None, None, :]), axis=2)
-    return (total >= 12.0) & (np.min(positive, axis=2) >= 1.0) & (error <= 0.045)
+
+    expected_srgb = linear_to_srgb(np.asarray(expected_rgb, dtype=np.float32))
+    expected_luma = float(np.dot(expected_srgb, (0.2126, 0.7152, 0.0722)) * 255.0)
+    minimum_luma = max(96.0, min(220.0, expected_luma * 0.95))
+    return (luminance >= minimum_luma) & (error <= 0.025), minimum_luma
 
 
 def component_sizes(mask: np.ndarray) -> list[int]:
@@ -124,7 +145,12 @@ def verify_images(
     after_bowl, after_bounds = crucible_pixels(after)
     if bounds != after_bounds:
         raise ValueError(f"Crucible ROI geometry differs: {bounds} vs {after_bounds}")
-    bubble_mask = expected_color_delta_mask(before_bowl, after_bowl, expected_rgb)
+
+    before_mask, minimum_luma = expected_output_color_mask(before_bowl, expected_rgb)
+    after_mask, _ = expected_output_color_mask(after_bowl, expected_rgb)
+    # A matching bright pixel that was already present in the water-only
+    # baseline is not evidence of a newly rendered aspect particle.
+    bubble_mask = after_mask & ~before_mask
 
     x0, y0, viewport_width, viewport_height = bounds
     yy, xx = np.mgrid[0:bubble_mask.shape[0], 0:bubble_mask.shape[1]]
@@ -141,10 +167,11 @@ def verify_images(
     bubble_pixel_count = int(bubble_mask.sum())
     if bubble_pixel_count < 4 or not visible_components:
         raise ValueError(
-            "no visible Crucible bubble cluster matching the logged aspect RGB: "
+            "no new bright Crucible bubble cluster matching the logged aspect chroma: "
             f"new_tinted_pixels={bubble_pixel_count} "
             f"components_ge_2px={len(visible_components)} "
-            f"largest_components={visible_components[:5]} expected_rgb={expected_rgb}"
+            f"largest_components={visible_components[:5]} "
+            f"minimum_luma={minimum_luma:.1f} expected_rgb={expected_rgb}"
         )
 
     return {
@@ -155,6 +182,7 @@ def verify_images(
         "new_bubble_pixels": bubble_pixel_count,
         "new_bubble_components": len(visible_components),
         "largest_bubble_components": ",".join(map(str, visible_components[:5])),
+        "minimum_luma": round(minimum_luma, 1),
         "expected_rgb": ",".join(f"{c:.4f}" for c in expected_rgb),
     }
 
@@ -199,16 +227,16 @@ def self_test() -> None:
     pixels[:, :, 1] = 34 + (yy % 79)
     pixels[:, :, 2] = 38 + ((xx + yy) % 91)
     before = Image.fromarray(pixels, mode="RGB")
-    ImageDraw.Draw(before).rectangle((471, 315, 562, 399), fill=(24, 24, 28))
+    ImageDraw.Draw(before).rectangle((471, 315, 562, 399), fill=(42, 67, 117))
 
+    # This reproduces the real-client failure mode: GL_ONE additive blending
+    # clips blue to 255, so the RGB delta ratio is not the source tint ratio.
     after = before.copy()
-    base = np.array((24, 24, 28), dtype=np.float32)
-    tint = np.array(expected, dtype=np.float32)
-    bubble = tuple(np.clip(np.round(base + tint * 110.0), 0, 255).astype(np.uint8))
-    ImageDraw.Draw(after).ellipse((498, 336, 506, 344), fill=bubble)
+    ImageDraw.Draw(after).ellipse((498, 336, 506, 344), fill=(223, 235, 255))
     result = verify_images(before, after, expected)
     if result["new_bubble_pixels"] < 4 or result["new_bubble_components"] < 1:
-        raise AssertionError(f"synthetic tinted bubble was not detected: {result}")
+        raise AssertionError(f"saturated additive bubble was not detected: {result}")
+
     selected, burst_result = verify_burst(
         before, [("expired-frame", before.copy()), ("visible-frame", after.copy())], expected
     )
@@ -220,7 +248,7 @@ def self_test() -> None:
         ("outside ROI", before.copy()),
     ):
         if label == "outside ROI":
-            ImageDraw.Draw(candidate).ellipse((800, 300, 820, 320), fill=bubble)
+            ImageDraw.Draw(candidate).ellipse((800, 300, 820, 320), fill=(223, 235, 255))
         try:
             verify_images(before, candidate, expected)
         except ValueError:
@@ -229,7 +257,7 @@ def self_test() -> None:
             raise AssertionError(f"{label} screenshot must fail closed")
 
     single = before.copy()
-    ImageDraw.Draw(single).point((500, 340), fill=bubble)
+    ImageDraw.Draw(single).point((500, 340), fill=(223, 235, 255))
     try:
         verify_images(before, single, expected)
     except ValueError:
@@ -238,15 +266,24 @@ def self_test() -> None:
         raise AssertionError("one pixel must not pass as a bubble")
 
     froth = before.copy()
-    froth_rgb = np.array((0.5, 0.5, 0.7), dtype=np.float32)
-    froth_pixel = tuple(np.clip(np.round(base + froth_rgb * 110.0), 0, 255).astype(np.uint8))
-    ImageDraw.Draw(froth).ellipse((498, 336, 506, 344), fill=froth_pixel)
+    ImageDraw.Draw(froth).ellipse((498, 336, 506, 344), fill=(180, 180, 255))
     try:
         verify_images(before, froth, expected)
     except ValueError:
         pass
     else:
         raise AssertionError("surface froth tint must not pass as an aspect-colored bubble")
+
+    # A pre-existing bright aspect-colored patch in the water-only baseline
+    # must not be accepted again if the after image is unchanged.
+    static_before = before.copy()
+    ImageDraw.Draw(static_before).ellipse((498, 336, 506, 344), fill=(223, 235, 255))
+    try:
+        verify_images(static_before, static_before.copy(), expected)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("a static baseline highlight must not pass as a new bubble")
 
     dark = Image.new("RGB", before.size, (8, 8, 8))
     try:
@@ -258,8 +295,9 @@ def self_test() -> None:
 
     print(
         "Crucible bubble screenshot verifier self-test: PASS "
-        "(logged tint, ROI, connected pixels, first-hit burst selection, no-change, "
-        "outside-ROI, single-pixel, froth-color and dark-scene rejection)"
+        "(saturated GL_ONE output, sRGB luminance, aspect chroma, baseline subtraction, "
+        "ROI, connected pixels, burst selection, no-change, outside-ROI, single-pixel, "
+        "froth-color, static-highlight and dark-scene rejection)"
     )
 
 
@@ -301,7 +339,7 @@ def main(argv: list[str]) -> int:
         f"new_bubble_pixels={result['new_bubble_pixels']} "
         f"new_bubble_components={result['new_bubble_components']} "
         f"largest_bubble_components={result['largest_bubble_components']} "
-        f"expected_rgb={result['expected_rgb']}"
+        f"minimum_luma={result['minimum_luma']} expected_rgb={result['expected_rgb']}"
     )
     return 0
 

@@ -1,3 +1,19 @@
+## 2026-12-02 — M16 Crucible bubble verifier: handle saturated additive output
+
+- Fresh `main` HEAD: `a4280834adc5a20b6951098af937d30ca4aeca56`; own branch HEAD before this change: `581f8fb167454f84043d6508ed614b6307507860`. PR [#4](https://github.com/craftkot/tgaumcraft/pull/4) remains OPEN / DRAFT / UNMERGED.
+- Re-read current `AGENTS.md`, `ROADMAP_RU.md`, `analysis/PARALLEL_WORKFLOW_RU.md`, the fixed audit and this lane journal. The fixed score remains 59/100; M16 4/6 and M08 5/9.
+- Exact-code-SHA combined client run [#46758050007](https://github.com/craftkot/tgaumcraft/actions/runs/46758050007) passed the original Rift PCM (`correlation=0.7123`), `RIFT_AMBIENT_SOUND_REAL_CLIENT=PASS`, and the fresh server camera teleport ACK. The real client log also records Crucible bubble SPAWN/CREATED/RENDERED markers. Its visual gate then failed with zero matching pixels.
+- Downloaded and inspected exact-run artifact [#15547522804](https://github.com/craftkot/tgaumcraft/actions/runs/46758050007/artifacts/15547522804). The actual top-down screenshots visibly contain the metallum bubble sprites. The old verifier compared normalized positive `after-before` RGB deltas against the source tint. BETA26 uses `GL_ONE` additive blending; the framebuffer clamps each channel independently, so blue-channel saturation changes the delta ratio even when the rendered particle's final chroma is correct. This was a verifier false negative, not evidence of a missing production particle.
+- Replaced the delta-ratio test with final-output chroma matching against the logged aspect RGB, a brightness floor derived through the linear-to-sRGB transfer, and water-only baseline subtraction. Kept the same Crucible ROI, crosshair exclusion, minimum four pixels and connected-component requirement; tightened chroma tolerance to 0.025. Added negative controls for static baseline highlights, outside-ROI pixels, one-pixel noise, froth tint and dark frames, plus a saturated-channel positive control.
+- Local verifier self-test **PASS**. Replayed the new verifier against the real exact-run artifact: `CRUCIBLE_BUBBLE_SCREENSHOTS=PASS`, selected frame 1, 134 new bubble pixels, 4 connected components (largest 52, 40, 30, 12), minimum luma 209.1. This is offline replay of a real captured Minecraft frame, not a new post-commit client run.
+- The six-crystal-variant client workflow [#46758056701](https://github.com/craftkot/tgaumcraft/actions/runs/46758056701) failed before Minecraft launch because Maven Central returned HTTP 429 while Gradle resolved Gson 2.10.1. It is an infrastructure rate-limit failure; no crystal-placement gameplay result was produced.
+- Changed paths: `tools/verify_crucible_bubble_screenshots.py` and this lane journal. All 27 other open PRs (#1–#3, #5–#20, #22, #48, #56–#62) were checked for both paths; no overlap. No production Java, renderer, assets, registry, Gradle, workflow YAML, main or foreign feature branch changed.
+- PR #4 remains OPEN / DRAFT / UNMERGED (409 files, 2,461 commits relative to main at the pre-change check); do not merge this accumulated aggregate.
+- Fixed rubric remains **59/100**. This repairs visual acceptance evidence, not game functionality or category completion; no point awarded.
+- Next: inspect the new exact-SHA combined Rift/Crucible client run. Require screenshot PASS, original bubble PCM, both surface/overflow froth collision markers, and the already-passing Rift PCM in the same client run. Then retry the six-variant crystal client only after the transient Maven Central 429 clears.
+
+---
+
 ## 2026-12-01 — M16 combined Crucible bubble tint fixture
 
 - Fresh `main` HEAD: `a4280834adc5a20b6951098af937d30ca4aeca56`. Own code/test HEAD at the start of this iteration: `f509dea3b1d9e6a1599515c98ac3e28b3e99f06f`. PR [#4](https://github.com/craftkot/tgaumcraft/pull/4) remains OPEN / DRAFT / UNMERGED.
