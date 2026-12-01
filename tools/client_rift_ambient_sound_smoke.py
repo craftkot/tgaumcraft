@@ -734,7 +734,7 @@ for required_marker in (
 crucible_set_command = "send_chat_fast '/setblock 20 64 2 thaumcraft:crucible'"
 crucible_baseline_command = "send_chat '/data merge block 20 64 2 {Heat:151s,Water:1000,Aspects:[]}'"
 crucible_baseline_probe = """send_chat '/execute if data block 20 64 2 Heat if data block 20 64 2 Water if data block 20 64 2 Aspects unless data block 20 64 2 Aspects[0] run say TC_CRUCIBLE_BASELINE_READY'"""
-crucible_aspects_command = "send_chat_fast '/data merge block 20 64 2 {Aspects:[{key:\"aer\",amount:1}]}'"
+crucible_aspects_command = "send_chat_fast '/data merge block 20 64 2 {Aspects:[{key:\"metallum\",amount:1}]}'"
 crucible_aspects_probe = """send_chat_fast '/execute if data block 20 64 2 Aspects[{key:"metallum",amount:1}] run say TC_CRUCIBLE_ASPECT_READY'"""
 crucible_froth_heater_command = "send_chat_fast '/setblock 20 63 2 minecraft:magma_block'"
 crucible_froth_aspects_command = "send_chat_fast '/data merge block 20 64 2 {Heat:200s,Water:1000,Aspects:[{key:\"aer\",amount:2000}]}'"
