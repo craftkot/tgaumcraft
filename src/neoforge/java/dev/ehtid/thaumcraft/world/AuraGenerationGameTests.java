@@ -2764,8 +2764,14 @@ public final class AuraGenerationGameTests {
         // Exercise the same deserialization-to-queue path in isolation so unrelated
         // new chunks from the GameTest world cannot consume this fixture's queue slot.
         CrystalClusterWorldGen.PendingQueue restoredQueue = new CrystalClusterWorldGen.PendingQueue();
-        restoredQueue.restore(server, List.of(
-                new ThaumcraftCrystalWorldGenSavedData.PendingChunk(level.dimension(), target.x, target.z)));
+        var persistedTarget = saved.pendingChunks().stream()
+                .filter(pending -> pending.dimension().equals(level.dimension())
+                        && pending.x() == target.x && pending.z() == target.z)
+                .toList();
+        if (persistedTarget.size() != 1) {
+            throw new AssertionError("Cold-restart SavedData did not contain exactly one matching dimension/chunk key");
+        }
+        restoredQueue.restore(server, persistedTarget);
         if (!restoredQueue.contains(level, target)) {
             throw new AssertionError("Persisted crystal request was not reconstructed from dimension/chunk keys");
         }

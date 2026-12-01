@@ -3544,3 +3544,10 @@ Downloaded artifact #15421351614 and inspected its 60-fps, 1280×800 capture:
 - Exact-SHA validation for this implementation is pending. No new NeoForge compile, dedicated-server, GameTest, or real-client PASS is claimed until both `TC_GAMETEST_CRYSTAL_WORLDGEN_COLD_RESTART_WRITE=PASS` and `TC_GAMETEST_CRYSTAL_WORLDGEN_COLD_RESTART=PASS` appear in the two-process runner logs.
 - Fixed rubric remains **59/100** (M08 **5/9**, M16 **4/6**). No point awarded and no category closed.
 - Next: inspect exact-head Full Port CI and Aura/Crystal GameTests; verify both cold-restart markers and the persisted-file removal. If the read phase fails, diagnose whether the SavedData file, dimension-key decode, server-tick restore, or bounded queue processing is the first missing step.
+
+
+### Exact-head compile correction — 2026-12-01
+
+- First validation of the persistence implementation, Aura/Crystal run [#46687573442](https://github.com/craftkot/tgaumcraft/actions/runs/46687573442), failed at `:compileJava` before GameTests ran. The only three compiler errors were test access to the private `CrystalClusterWorldGen.PENDING` field; the SavedData type and queue implementation otherwise compiled.
+- Corrected the same-package test seam by making the queue field package-private (matching the existing aura queue pattern). Tightened the cold-restart test to restore the exact deserialized `PendingChunk` row from `SavedData.pendingChunks()`, rather than reconstructing an equivalent key by hand.
+- No gameplay threshold, chunk-loading rule, queue budget, or serialization format changed. Exact-head Full Port CI was still building when this note was prepared; the corrected SHA must pass compile and both cold-restart markers before the persistence fix is accepted.

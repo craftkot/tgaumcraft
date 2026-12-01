@@ -39,7 +39,7 @@ import java.util.function.BiConsumer;
 public final class CrystalClusterWorldGen {
     private static final int MAX_PENDING_INSPECTIONS_PER_TICK = 128;
     private static final int MAX_CHUNKS_PER_TICK = 4;
-    private static final PendingQueue PENDING = new PendingQueue();
+    static final PendingQueue PENDING = new PendingQueue();
 
     record Pending(ServerLevel level, ChunkPos chunkPos) {}
 
