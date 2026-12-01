@@ -589,6 +589,7 @@ probe = r'''
     result_path="client-smoke/crucible-bubble-frame-${frame}.txt"
     if python3 tools/verify_crucible_bubble_screenshots.py \
         client-smoke/screenshots/crucible-bubble-before.png "$frame_path" \
+        "$probe_log" \
         > "$result_path" 2>&1; then
       bubble_frame="$frame_path"
       cp "$frame_path" client-smoke/screenshots/crucible-bubble-after.png

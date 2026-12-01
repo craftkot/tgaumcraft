@@ -127,6 +127,14 @@ for fragment in (
 ):
     assert fragment in driver, fragment
 
+bubble_pixel_cli = r"""python3 tools/verify_crucible_bubble_screenshots.py \\
+        client-smoke/screenshots/crucible-bubble-before.png "$frame_path" \\
+        "$probe_log" \\
+        > "$result_path" 2>&1; then"""
+assert driver.count(bubble_pixel_cli) == 1, (
+    "Crucible pixel verifier must receive the client log as its final CLI argument"
+)
+
 assert 'send_chat_fast "/fill 1 149 10 5 149 14 minecraft:barrier"' not in driver, (
     "the fall-sensitive barrier placement must use the reliable chat path"
 )
