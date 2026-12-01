@@ -3304,3 +3304,16 @@ Downloaded artifact #15421351614 and inspected its 60-fps, 1280×800 capture:
 - Fixed audit remains **59/100**, M16 **4/6**, M08 **5/9**. No point awarded; no category closed.
 - PR #4 remains OPEN / DRAFT / UNMERGED and is still an oversized aggregate (2,412 commits ahead of main; 406 changed files). It is not safe to merge as a unit. No merge or force-push.
 - Next: poll #46570023584 to completion; require all 42 per-case PASS markers, the aggregate `cases=42 variants=7 faces=6` marker, seven screenshots and the all-six `supports=6 quads=0` marker in the uploaded client log. Then verify Full Port CI on the same code SHA.
+
+
+## 2026-12-01 — exact-SHA validation checkpoint for the 7×6 crystal matrix
+
+- Main HEAD remains `a4280834adc5a20b6951098af937d30ca4aeca56`. Code/test SHA: [`aa4125d`](https://github.com/craftkot/tgaumcraft/commit/aa4125dae64040a5c909d97a6860a1e79460fb55); current lane/PR HEAD before this journal update: `0fc99752836fe73d7764c95df479d2b40e5567b0`.
+- Exact-SHA Full Port CI [#46570023796](https://github.com/craftkot/tgaumcraft/actions/runs/46570023796) completed **SUCCESS**. The job executed Core parity and source/resource checks, completed the NeoForge build, passed dedicated-server smoke, and uploaded the JAR.
+- Exact-SHA Aura/Crystal native GameTests [#46570023645](https://github.com/craftkot/tgaumcraft/actions/runs/46570023645) completed **SUCCESS**; the required GameTest runner and server test step both passed.
+- Of the 27 Actions runs returned for code SHA `aa4125d`, **26 completed SUCCESS and one remains IN_PROGRESS**. The outstanding Crystal Outline client run [#46570023584](https://github.com/craftkot/tgaumcraft/actions/runs/46570023584) passed the offline smoke contract and generated-shell syntax step, then reached **Build NeoForge and launch actual Minecraft client**. Its artifact upload has not started; no 42-case client result is claimed.
+- CircleCI `verify-connection` is SUCCESS; this is only the connector/Core status, not a substitute for the client run.
+- This checkpoint records validation only; it does not add a player-facing mechanic. Fixed audit remains **59/100**, M16 **4/6**, M08 **5/9**. No point awarded and no category closed.
+- Before this journal write, the changed-file lists for all 28 other currently open PRs (#1–#3, #5–#20, #22, #48, #56–#62) were rechecked; none changes `analysis/lanes/closure-near-complete.md`.
+- PR #4 remains OPEN / DRAFT / UNMERGED, 406 changed files and 2,413 commits ahead of main. It is an oversized aggregate and must not be merged as one unit. No merge or force-push.
+- Next: poll #46570023584 to completion. Inspect the uploaded `client.log` for all 42 `TC_SMOKE_CRYSTAL_VARIANT_FACE=PASS` records, `TC_SMOKE_CRYSTAL_VARIANT_FACE_MATRIX=PASS cases=42 variants=7 faces=6`, seven variant screenshots, and the separate all-six `supports=6 quads=0` marker. If it fails, diagnose the first exact case from the artifact before changing production behavior.
