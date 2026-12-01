@@ -23,8 +23,11 @@ def center_pixels(image: Image.Image) -> np.ndarray:
     )
 
 
+CRUCIBLE_ROI_FRACTIONS = (0.37, 0.63, 0.30, 0.70)
+
+
 def crucible_pixels(image: Image.Image) -> tuple[np.ndarray, tuple[int, int, int, int]]:
-    """Crop the water cavity in the fixed 1024x768 native-client fixture."""
+    """Crop the bowl aperture from the overhead 1024x768 native-client fixture."""
     rgb = image.convert("RGB")
     width, height = rgb.size
     viewport_width = min(width, 1024)
@@ -33,10 +36,10 @@ def crucible_pixels(image: Image.Image) -> tuple[np.ndarray, tuple[int, int, int
         raise ValueError(
             f"native Crucible fixture viewport is too small: {viewport_width}x{viewport_height}"
         )
-    x0 = round(viewport_width * 0.46)
-    x1 = round(viewport_width * 0.55)
-    y0 = round(viewport_height * 0.41)
-    y1 = round(viewport_height * 0.52)
+    x0 = round(viewport_width * CRUCIBLE_ROI_FRACTIONS[0])
+    x1 = round(viewport_width * CRUCIBLE_ROI_FRACTIONS[1])
+    y0 = round(viewport_height * CRUCIBLE_ROI_FRACTIONS[2])
+    y1 = round(viewport_height * CRUCIBLE_ROI_FRACTIONS[3])
     return np.asarray(rgb.crop((x0, y0, x1, y1)), dtype=np.uint8), (
         x0, y0, viewport_width, viewport_height
     )
