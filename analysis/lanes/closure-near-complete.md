@@ -1,3 +1,17 @@
+## 2026-12-02 — M16 Flux Rift preflight contract repaired after Crucible verifier change
+
+- Fresh refs before this change: `main` HEAD `a4280834adc5a20b6951098af937d30ca4aeca56`; own branch HEAD `fbc8b6b7344ab1d56a4fc37aa5f7a0a137aaaea4`; PR [#4](https://github.com/craftkot/tgaumcraft/pull/4) is OPEN / DRAFT / UNMERGED.
+- Exact-SHA results for code SHA `43815440be114388f4a0982663bfca145aa06c28`: Full Port CI [#46766657013](https://github.com/craftkot/tgaumcraft/actions/runs/46766657013) SUCCESS (Core parity, NeoForge build, dedicated server, JAR); Aura/Crystal GameTests [#46766656847](https://github.com/craftkot/tgaumcraft/actions/runs/46766656847) SUCCESS; Crucible real-client [#46766656529](https://github.com/craftkot/tgaumcraft/actions/runs/46766656529) SUCCESS; six crystal variants real-client [#46766657263](https://github.com/craftkot/tgaumcraft/actions/runs/46766657263) SUCCESS; renderer contract [#46766657985](https://github.com/craftkot/tgaumcraft/actions/runs/46766657985) SUCCESS.
+- Flux Rift real-client [#46766658626](https://github.com/craftkot/tgaumcraft/actions/runs/46766658626) failed **before Minecraft launch** in `verify_rift_ambient_sound.py`: it still required the removed `expected_color_delta_mask` function after the Crucible verifier had moved to `expected_output_color_mask`. The failure is a stale cross-verifier contract, not a Rift gameplay failure; the client-launch step was skipped.
+- Workbench GUI run [#46766656603](https://github.com/craftkot/tgaumcraft/actions/runs/46766656603): RU scale 2/3 and EN scale 2 passed; EN scale 3 failed before Minecraft launch because Gradle could not resolve Gson 2.10.1 from Plugin Portal (HTTP 404). Treat as dependency-resolution/infrastructure failure, not a GUI gameplay defect.
+- Changed only `tools/verify_rift_ambient_sound.py` and this lane journal. Updated the required screenshot-verifier API and added contract assertions for linear-to-sRGB brightness, normalized output chroma, the 0.025 tolerance, water-baseline subtraction, and rejection of the obsolete API.
+- Changed-path audit: all 27 other currently open PRs (#1–#3, #5–#20, #22, #48, #56–#62) were checked; none changes either modified path. No Java, assets, registry, Gradle, workflow YAML, main, or foreign branch changed.
+- No local Python/Minecraft execution is claimed from this connector-only run. Exact-head GitHub Actions must rerun the corrected verifier; no Flux Rift client PASS is claimed until a new workflow launches Minecraft and verifies original PCM/render markers.
+- Fixed rubric remains **59/100** (M16 **4/6**, M08 **5/9**). This is a preflight contract repair, not a gameplay feature or category completion; no point awarded.
+- Next: inspect the new exact-SHA Flux Rift workflow. If it passes, continue with the first outstanding M16 acceptance item; separately rerun EN scale 3 Workbench after the transient Gson resolution failure clears.
+
+---
+
 ## 2026-12-02 — M16 Crucible bubble verifier: handle saturated additive output
 
 - Code/test commit: [`43815440be114388f4a0982663bfca145aa06c28`](https://github.com/craftkot/tgaumcraft/commit/43815440be114388f4a0982663bfca145aa06c28). The exact verifier blob is `f264be9a5a97147edfc85f498b8edb6611f89af1`; branch update was a fast-forward from `581f8fb167454f84043d6508ed614b6307507860`.

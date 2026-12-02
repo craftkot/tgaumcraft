@@ -475,10 +475,16 @@ assert (
 ), "Crucible bubble smoke must prove the aspect state and capture visible particles within their lifetime"
 
 shot_verifier = Path("tools/verify_crucible_bubble_screenshots.py").read_text()
+assert "def expected_color_delta_mask" not in shot_verifier, "obsolete delta-mask API must not return"
 for fragment in (
     "def center_pixels",
     "def crucible_pixels",
-    "def expected_color_delta_mask",
+    "def linear_to_srgb",
+    "def expected_output_color_mask",
+    "observed = rgb / np.maximum(total[:, :, None], 1.0)",
+    "error <= 0.025",
+    "minimum_luma = max(96.0, min(220.0, expected_luma * 0.95))",
+    "after_mask & ~before_mask",
     "def component_sizes",
     "def verify_images",
     "def verify_burst",
