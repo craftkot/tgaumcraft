@@ -8,7 +8,7 @@
 - Changed paths: `src/neoforge/java/dev/ehtid/thaumcraft/world/AuraGenerationGameTests.java` and this lane journal. All 27 other currently open PRs (#1–#3, #5–#20, #22, #48, #56–#62) were checked for overlap with both paths; none overlap.
 - The M16 JAR liquid/metal/label real-client run [#46785109083](https://github.com/craftkot/tgaumcraft/actions/runs/46785109083) failed before Minecraft launch because Ubuntu packages could not be downloaded from `mirrors.edge.kernel.org` (HTTP connection timeout); classify as runner infrastructure, not renderer/gameplay evidence.
 - Fixed audit remains **59/100** (M08 **5/9**, M16 **4/6**); no point awarded. This change does not close M08 or M16.
-- New exact-SHA Aura/Crystal GameTests and Full Port CI must run before claiming validation. Next: inspect those runs; if the fixture passes, continue auditing the remaining BETA26 Rift spawn/event cases without changing production behavior absent a demonstrated mismatch.
+- Code/test commit: `5fd3783f5e6437d6097f44eecf3ba09dadb0ea82`. Exact-SHA workflows are triggered: Aura/Crystal GameTests [#46793748067](https://github.com/craftkot/tgaumcraft/actions/runs/46793748067), Full Port CI [#46793748065](https://github.com/craftkot/tgaumcraft/actions/runs/46793748065), and Flux Rift real-client [#46793753784](https://github.com/craftkot/tgaumcraft/actions/runs/46793753784); all were IN PROGRESS at the last poll. No post-change GameTest, NeoForge or client PASS is claimed yet. Next: inspect those runs; if the fixture passes, continue auditing the remaining BETA26 Rift spawn/event cases without changing production behavior absent a demonstrated mismatch.
 
 ---
 
