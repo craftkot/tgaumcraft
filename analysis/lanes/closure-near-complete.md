@@ -3952,3 +3952,10 @@ Downloaded artifact #15421351614 and inspected its 60-fps, 1280×800 capture:
 - Open-PR filename overlap was rechecked for AuraGenerationGameTests.java, CrystalSupportCompatibilityGameTests.java, crystal_supports.json, and tools/run_crystal_spread_gametest.sh against the 28 other open PRs; no overlap was found. No main/foreign branch write, merge, or force-push.
 - Fixed rubric remains 59/100 (M08 5/9, M16 4/6). No point awarded and no category closed.
 - Next: run the corrected exact-head Aura/Crystal GameTests in both write and cold-restart read JVMs; require the new support marker and the corrected Flux Rift event marker. Also rerun Full Port CI and require dedicated-server Done before accepting the M08 support change.
+
+
+## 2026-12-02 — corrected M08 head has no Actions dispatch yet
+
+- The corrected code/test head `f92f59e0068ae87350e94dee43870f3b9508177f` is present on the open PR #4. Exact-head lookups for both `push` and `pull_request` return zero GitHub Actions runs; combined status contains only CircleCI `verify-connection=success`. That status is not a compile or gameplay test.
+- The workflow `.github/workflows/closure-crystal-spread-gametest.yml` already declares `workflow_dispatch`. The available GitHub operations in this run can read and write repository contents and inspect/rerun existing jobs, but do not expose a workflow-dispatch action. A local `git ls-remote` fallback also failed with DNS `Could not resolve host: github.com`. Therefore the corrected Java/GameTest changes remain uncompiled and unexecuted in this run.
+- A PR comment records the exact manual dispatch needed. Do not start a different M08 feature or award score until the corrected support marker is observed in both write/read JVM phases and Full Port CI completes, including dedicated-server `Done`.
