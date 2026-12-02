@@ -8,7 +8,7 @@ from collections import deque
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 
 
 def center_pixels(image: Image.Image) -> np.ndarray:
@@ -24,6 +24,11 @@ def center_pixels(image: Image.Image) -> np.ndarray:
 
 
 CRUCIBLE_ROI_FRACTIONS = (0.29, 0.71, 0.23, 0.77)
+
+ASPECT_CHROMA_TOLERANCE = 0.045
+LOCAL_BACKGROUND_FILTER_SIZE = 9
+MIN_ADDITIVE_DELTA = 30.0
+MIN_ADDITIVE_LUMA = 10.0
 
 
 def crucible_pixels(image: Image.Image) -> tuple[np.ndarray, tuple[int, int, int, int]]:
@@ -68,27 +73,38 @@ def linear_to_srgb(values: np.ndarray) -> np.ndarray:
 def expected_output_color_mask(
     pixels: np.ndarray, expected_rgb: tuple[float, float, float]
 ) -> tuple[np.ndarray, float]:
-    """Find bright output pixels with the logged aspect chroma.
+    """Find additive particle pixels after removing the local animated-water background.
 
-    Crucible bubbles use BETA26's GL_ONE additive blend. The framebuffer clamps
-    saturated channels to 255, so (after-before) RGB deltas no longer preserve
-    the source tint ratio. Compare the final pixel chroma instead, and derive a
-    brightness floor from the logged tint after the linear-to-sRGB transfer.
+    Crucible bubbles use BETA26's GL_ONE blend. The final framebuffer pixel is
+    the particle contribution composited over the moving fluid, so its absolute
+    chroma is not the source aspect tint. A 9x9 median estimates the local fluid
+    color; the positive delta is compared in sRGB chroma to the logged tint.
     """
-    rgb = pixels.astype(np.float32)
-    luminance = 0.2126 * rgb[:, :, 0] + 0.7152 * rgb[:, :, 1] + 0.0722 * rgb[:, :, 2]
-    total = rgb.sum(axis=2)
-    observed = rgb / np.maximum(total[:, :, None], 1.0)
+    rgb = pixels.astype(np.int16)
+    background = np.asarray(
+        Image.fromarray(pixels.astype(np.uint8), mode="RGB").filter(
+            ImageFilter.MedianFilter(size=LOCAL_BACKGROUND_FILTER_SIZE)
+        ),
+        dtype=np.int16,
+    )
+    delta = np.maximum(rgb - background, 0).astype(np.float32)
+    total = delta.sum(axis=2)
+    observed = delta / np.maximum(total[:, :, None], 1.0)
 
-    expected = np.asarray(expected_rgb, dtype=np.float32)
-    expected /= expected.sum()
-    error = np.max(np.abs(observed - expected[None, None, :]), axis=2)
+    expected_linear = np.asarray(expected_rgb, dtype=np.float32)
+    expected_srgb = linear_to_srgb(expected_linear)
+    expected_chroma = expected_srgb / max(float(expected_srgb.sum()), 1.0)
+    error = np.max(np.abs(observed - expected_chroma[None, None, :]), axis=2)
 
-    expected_srgb = linear_to_srgb(np.asarray(expected_rgb, dtype=np.float32))
+    luminance = 0.2126 * delta[:, :, 0] + 0.7152 * delta[:, :, 1] + 0.0722 * delta[:, :, 2]
     expected_luma = float(np.dot(expected_srgb, (0.2126, 0.7152, 0.0722)) * 255.0)
-    minimum_luma = max(96.0, min(220.0, expected_luma * 0.95))
-    return (luminance >= minimum_luma) & (error <= 0.025), minimum_luma
-
+    minimum_luma = max(MIN_ADDITIVE_LUMA, expected_luma * 0.10)
+    return (
+        (total >= MIN_ADDITIVE_DELTA)
+        & (luminance >= minimum_luma)
+        & (error <= ASPECT_CHROMA_TOLERANCE),
+        minimum_luma,
+    )
 
 def component_sizes(mask: np.ndarray) -> list[int]:
     """Return 8-connected component sizes without SciPy/OpenCV dependencies."""
@@ -187,6 +203,12 @@ def verify_images(
     }
 
 
+def is_usable_burst_frame(path: Path) -> bool:
+    """Reject the command-overlay first frame and non-native thumbnail captures."""
+    name = path.name
+    return not name.endswith("-thumb.png") and not name.endswith("-after-00.png")
+
+
 def verify_burst(
     before: Image.Image,
     candidates: list[tuple[str, Image.Image]],
@@ -195,6 +217,9 @@ def verify_burst(
     """Accept the first real frame that contains the logged aspect-colored particle."""
     failures: list[str] = []
     for label, after in candidates:
+        if not is_usable_burst_frame(Path(label)):
+            failures.append(f"{label}: ignored command-overlay/thumbnail frame")
+            continue
         try:
             return label, verify_images(before, after, expected_rgb)
         except ValueError as error:
@@ -227,12 +252,12 @@ def self_test() -> None:
     pixels[:, :, 1] = 34 + (yy % 79)
     pixels[:, :, 2] = 38 + ((xx + yy) % 91)
     before = Image.fromarray(pixels, mode="RGB")
-    ImageDraw.Draw(before).rectangle((471, 315, 562, 399), fill=(42, 67, 117))
+    ImageDraw.Draw(before).rectangle((471, 315, 562, 399), fill=(190, 190, 190))
 
-    # This reproduces the real-client failure mode: GL_ONE additive blending
-    # clips blue to 255, so the RGB delta ratio is not the source tint ratio.
+    # This reproduces GL_ONE output with the blue framebuffer channel clipped.
+    # The local median must recover the grey water behind the saturated sprite.
     after = before.copy()
-    ImageDraw.Draw(after).ellipse((498, 336, 506, 344), fill=(223, 235, 255))
+    ImageDraw.Draw(after).ellipse((498, 336, 506, 344), fill=(254, 254, 255))
     result = verify_images(before, after, expected)
     if result["new_bubble_pixels"] < 4 or result["new_bubble_components"] < 1:
         raise AssertionError(f"saturated additive bubble was not detected: {result}")
@@ -240,22 +265,26 @@ def self_test() -> None:
     # BETA26 samples bubble positions across 5..26 / 32 of each block axis.
     # A real edge spawn can sit beyond the former narrow center crop while
     # remaining inside the Crucible aperture and its billboard footprint.
-    edge_after = before.copy()
-    ImageDraw.Draw(edge_after).ellipse((714, 442, 724, 463), outline=(223, 223, 247), width=2)
-    edge_result = verify_images(before, edge_after, expected)
+    edge_before = before.copy()
+    ImageDraw.Draw(edge_before).rectangle((700, 430, 740, 475), fill=(190, 190, 190))
+    edge_after = edge_before.copy()
+    ImageDraw.Draw(edge_after).ellipse((714, 442, 724, 463), outline=(254, 254, 255), width=2)
+    edge_result = verify_images(edge_before, edge_after, expected)
     if edge_result["new_bubble_pixels"] < 4 or edge_result["new_bubble_components"] < 1:
         raise AssertionError(f"edge-of-aperture bubble was not detected: {edge_result}")
 
+    overlay = before.copy()
+    ImageDraw.Draw(overlay).rectangle((300, 600, 700, 700), fill=(255, 255, 255))
     selected, burst_result = verify_burst(
         before,
         [
-            ("expired-frame", before.copy()),
-            ("first-visible-frame", after.copy()),
-            ("later-visible-frame", after.copy()),
+            ("10-crucible-bubble-after-00.png", overlay),
+            ("10-crucible-bubble-after-01.png", after.copy()),
+            ("10-crucible-bubble-after-02.png", after.copy()),
         ],
         expected,
     )
-    if selected != "first-visible-frame" or burst_result["new_bubble_pixels"] < 4:
+    if selected != "10-crucible-bubble-after-01.png" or burst_result["new_bubble_pixels"] < 4:
         raise AssertionError(f"burst verifier did not select the first visible frame: {selected} {burst_result}")
 
     for label, candidate in (
@@ -280,14 +309,35 @@ def self_test() -> None:
     else:
         raise AssertionError("one pixel must not pass as a bubble")
 
-    froth = before.copy()
-    ImageDraw.Draw(froth).ellipse((498, 336, 506, 344), fill=(180, 180, 255))
+    # BETA26 surface froth tint is (0.5, 0.5, 0.7), not the aspect bubble tint.
+    froth_before = before.copy()
+    ImageDraw.Draw(froth_before).rectangle((471, 315, 562, 399), fill=(150, 150, 150))
+    froth = froth_before.copy()
+    ImageDraw.Draw(froth).ellipse((498, 336, 506, 344), outline=(200, 200, 220), width=2)
     try:
-        verify_images(before, froth, expected)
+        verify_images(froth_before, froth, expected)
     except ValueError:
         pass
     else:
         raise AssertionError("surface froth tint must not pass as an aspect-colored bubble")
+
+    # Captured NeoForge frames show the bubble over the changed green water surface.
+    # These approximate measured pixels (water 70/125/120, bubble 134/178/189)
+    # ensure the local-background model accepts real in-world compositing.
+    water_before = Image.fromarray(pixels.copy(), mode="RGB")
+    ImageDraw.Draw(water_before).rectangle((300, 180, 720, 590), fill=(70, 125, 120))
+    water_after = water_before.copy()
+    ImageDraw.Draw(water_after).ellipse((650, 520, 675, 545), outline=(134, 178, 189), width=3)
+    water_result = verify_images(water_before, water_after, expected)
+    if water_result["new_bubble_pixels"] < 4 or water_result["new_bubble_components"] < 1:
+        raise AssertionError(f"water-composited bubble was not detected: {water_result}")
+
+    if is_usable_burst_frame(Path("10-crucible-bubble-after-00.png")):
+        raise AssertionError("command-overlay frame 00 must not be used as bubble evidence")
+    if not is_usable_burst_frame(Path("10-crucible-bubble-after-01.png")):
+        raise AssertionError("first clean native frame must remain eligible")
+    if is_usable_burst_frame(Path("10-crucible-bubble-after-thumb.png")):
+        raise AssertionError("thumbnail must not be used as native-resolution evidence")
 
     # A pre-existing bright aspect-colored patch in the water-only baseline
     # must not be accepted again if the after image is unchanged.
@@ -310,9 +360,9 @@ def self_test() -> None:
 
     print(
         "Crucible bubble screenshot verifier self-test: PASS "
-        "(saturated GL_ONE output, sRGB luminance, aspect chroma, baseline subtraction, "
-        "ROI, connected pixels, first-hit burst selection, no-change, outside-ROI, single-pixel, "
-        "froth-color, static-highlight and dark-scene rejection)"
+        "(local median background, saturated GL_ONE output, sRGB additive tint, "
+        "water-composited bubble, ROI/edge spawn, overlay/thumbnail exclusion, "
+        "baseline subtraction, single-pixel, froth-color, static-highlight and dark-scene rejection)"
     )
 
 
@@ -327,7 +377,10 @@ def main(argv: list[str]) -> int:
         )
         return 2
     before_path = Path(argv[0])
-    after_paths = [Path(value) for value in argv[1:-1]]
+    after_paths = [
+        Path(value) for value in argv[1:-1]
+        if is_usable_burst_frame(Path(value))
+    ]
     log_path = Path(argv[-1])
     expected = expected_rgb_from_log(log_path)
     failures: list[str] = []

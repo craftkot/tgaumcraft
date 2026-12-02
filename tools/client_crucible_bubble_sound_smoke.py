@@ -79,7 +79,7 @@ body = r'''
 
   capture_bubble_burst() {
     local frame
-    for frame in 00 01 02 03 04 05 06 07; do
+    for frame in 01 02 03 04 05 06 07 08; do
       import -display :99 -window root -silent \
         "client-smoke/screenshots/10-crucible-bubble-after-${frame}.png"
       test -s "client-smoke/screenshots/10-crucible-bubble-after-${frame}.png"
