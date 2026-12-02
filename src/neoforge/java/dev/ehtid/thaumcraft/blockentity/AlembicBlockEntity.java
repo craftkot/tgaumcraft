@@ -43,6 +43,18 @@ public final class AlembicBlockEntity extends BlockEntity implements EssentiaTra
         return true;
     }
 
+    /**
+     * BETA26 ItemPhial.onItemUseFirst takes exactly the requested amount from
+     * an Alembic without applying its transport-face restriction.
+     */
+    public boolean drawIntoPhial(String aspect, int amount) {
+        if (level == null || level.isClientSide() || amount <= 0) return false;
+        var taken = LegacyAlembicLogic.take(state, aspect, amount);
+        if (taken.transferred() != amount) return false;
+        commit(taken.state());
+        return true;
+    }
+
     /** Source label behavior: learns contents, or accepts a pre-typed label. */
     public boolean applyLabel(String requested, Direction side) {
         if (level == null || level.isClientSide() || side == null
