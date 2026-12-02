@@ -46,7 +46,7 @@ for name, (relative_path, expected_git_blob_sha1) in item_sprites.items():
     sprite = (root / relative_path).read_bytes()
     assert sprite.startswith(bytes.fromhex("89504e470d0a1a0a")), name
     actual_git_blob_sha1 = hashlib.sha1(
-        b"blob " + str(len(sprite)).encode("ascii") + b"\\0" + sprite
+        b"blob " + str(len(sprite)).encode("ascii") + b"\0" + sprite
     ).hexdigest()
     assert actual_git_blob_sha1 == expected_git_blob_sha1, name
     assert struct.unpack(">II", sprite[16:24]) == (16, 16), name
