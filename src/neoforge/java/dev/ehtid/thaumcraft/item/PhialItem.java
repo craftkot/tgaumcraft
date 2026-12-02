@@ -1,6 +1,7 @@
 package dev.ehtid.thaumcraft.item;
 
 import dev.ehtid.thaumcraft.port.core.AspectRegistry;
+import dev.ehtid.thaumcraft.blockentity.AlembicBlockEntity;
 import dev.ehtid.thaumcraft.blockentity.EssentiaJarBlockEntity;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
@@ -12,6 +13,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
@@ -25,9 +27,8 @@ import java.util.List;
  * variants: 0=empty, 1=filled. ItemPhial.makeFilledPhial(aspect) stores ten
  * points in the exact original AspectList {Aspects:[{key,amount}]} layout.
  *
- * This item currently provides persistent contents and appearance only.
- * The original crucible/jar/phial fill and drain interactions must be ported
- * together with those machines; do not silently permit free conversion.
+ * BETA26 Alembic extraction and jar transfer are server-authoritative; a
+ * phial never creates essentia when the target cannot supply or accept a full dose.
  */
 public final class PhialItem extends Item {
     public static final int CAPACITY = 10;
@@ -102,8 +103,10 @@ public final class PhialItem extends Item {
      */
     @Override
     public InteractionResult useOn(UseOnContext context) {
-        if (!(context.getLevel().getBlockEntity(context.getClickedPos())
-                instanceof EssentiaJarBlockEntity jar)) return InteractionResult.PASS;
+        var target = context.getLevel().getBlockEntity(context.getClickedPos());
+        if (target instanceof AlembicBlockEntity alembic)
+            return useOnAlembic(context, alembic);
+        if (!(target instanceof EssentiaJarBlockEntity jar)) return InteractionResult.PASS;
         Player player = context.getPlayer();
         if (player == null || context.getItemInHand().isEmpty()) return InteractionResult.PASS;
         if (!player.mayUseItemAt(context.getClickedPos(),
@@ -137,6 +140,36 @@ public final class PhialItem extends Item {
             return InteractionResult.FAIL;
         exchangeOne(player, context.getHand(), emptyPhial());
         dev.ehtid.thaumcraft.util.ThaumcraftSmokeAudit.mark("PHIAL_JAR_DEPOSITED");
+        return InteractionResult.SUCCESS;
+    }
+
+    /**
+     * BETA26 ItemPhial.onItemUseFirst: only an empty phial draws a complete
+     * ten-unit dose from an Alembic. Filled phials are not deposited there.
+     */
+    private InteractionResult useOnAlembic(UseOnContext context, AlembicBlockEntity alembic) {
+        Player player = context.getPlayer();
+        if (player == null || context.getItemInHand().isEmpty()) return InteractionResult.PASS;
+        if (!player.mayUseItemAt(context.getClickedPos(),
+                context.getClickedFace(), context.getItemInHand()))
+            return InteractionResult.FAIL;
+
+        CustomData legacyPayload = context.getItemInHand().get(DataComponents.CUSTOM_DATA);
+        if (legacyPayload != null && legacyPayload.copyTag().contains("Aspects")
+                && containedAspect(context.getItemInHand()) == null)
+            return InteractionResult.PASS;
+        if (containedAspect(context.getItemInHand()) != null) return InteractionResult.PASS;
+
+        var current = alembic.snapshot();
+        if (current.aspect() == null || current.amount() < CAPACITY)
+            return InteractionResult.PASS;
+        if (context.getLevel().isClientSide()) return InteractionResult.SUCCESS;
+        if (!alembic.drawIntoPhial(current.aspect(), CAPACITY))
+            return InteractionResult.FAIL;
+
+        exchangeOne(player, context.getHand(), filledPhial(current.aspect()));
+        player.playSound(SoundEvents.BOTTLE_FILL, 0.25F, 1.0F);
+        dev.ehtid.thaumcraft.util.ThaumcraftSmokeAudit.mark("PHIAL_ALEMBIC_WITHDRAWN");
         return InteractionResult.SUCCESS;
     }
 
