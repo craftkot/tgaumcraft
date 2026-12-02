@@ -543,6 +543,8 @@ shot_test = subprocess.run(
 )
 assert "Crucible bubble screenshot verifier self-test: PASS" in shot_test.stdout
 assert "first-hit burst selection" in shot_test.stdout
+assert "local median background" in shot_test.stdout
+assert "water-composited bubble" in shot_test.stdout
 assert "outside-ROI" in shot_test.stdout and "froth-color" in shot_test.stdout
 print(shot_test.stdout.strip())
 print(f"BETA26 Flux Rift evilportal.ogg blob={blob}, original end-portal shader/audio and BETA26 Crucible bubble real-client contracts: PASS")
