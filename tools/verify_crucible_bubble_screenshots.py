@@ -23,11 +23,11 @@ def center_pixels(image: Image.Image) -> np.ndarray:
     )
 
 
-CRUCIBLE_ROI_FRACTIONS = (0.37, 0.63, 0.30, 0.70)
+CRUCIBLE_ROI_FRACTIONS = (0.29, 0.71, 0.23, 0.77)
 
 
 def crucible_pixels(image: Image.Image) -> tuple[np.ndarray, tuple[int, int, int, int]]:
-    """Crop the bowl aperture from the overhead 1024x768 native-client fixture."""
+    """Crop the bowl aperture plus edge-spawned billboards from the 1024x768 fixture."""
     rgb = image.convert("RGB")
     width, height = rgb.size
     viewport_width = min(width, 1024)
@@ -236,6 +236,15 @@ def self_test() -> None:
     result = verify_images(before, after, expected)
     if result["new_bubble_pixels"] < 4 or result["new_bubble_components"] < 1:
         raise AssertionError(f"saturated additive bubble was not detected: {result}")
+
+    # BETA26 samples bubble positions across 5..26 / 32 of each block axis.
+    # A real edge spawn can sit beyond the former narrow center crop while
+    # remaining inside the Crucible aperture and its billboard footprint.
+    edge_after = before.copy()
+    ImageDraw.Draw(edge_after).ellipse((714, 442, 724, 463), outline=(223, 223, 247), width=2)
+    edge_result = verify_images(before, edge_after, expected)
+    if edge_result["new_bubble_pixels"] < 4 or edge_result["new_bubble_components"] < 1:
+        raise AssertionError(f"edge-of-aperture bubble was not detected: {edge_result}")
 
     selected, burst_result = verify_burst(
         before,
