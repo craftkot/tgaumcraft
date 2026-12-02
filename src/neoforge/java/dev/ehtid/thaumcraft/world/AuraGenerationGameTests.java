@@ -900,18 +900,27 @@ public final class AuraGenerationGameTests {
         level.setDayTime(level.getDayTime() + 1L);
 
         AtomicReference<FluxRiftEntity> spawned = new AtomicReference<>();
+        AtomicReference<BlockPos> spawnAtJoin = new AtomicReference<>();
+        AtomicReference<BlockPos> heightmapAtJoin = new AtomicReference<>();
         java.util.function.Consumer<EntityJoinLevelEvent> observer = event -> {
             if (event.getLevel() == level
                     && event.getEntity() instanceof FluxRiftEntity rift
                     && (rift.blockPosition().getX() >> 4) == fixtureChunkX
                     && (rift.blockPosition().getZ() >> 4) == fixtureChunkZ) {
-                spawned.compareAndSet(null, rift);
+                if (spawned.compareAndSet(null, rift)) {
+                    BlockPos joinedPos = rift.blockPosition();
+                    spawnAtJoin.set(joinedPos);
+                    heightmapAtJoin.set(level.getHeightmapPos(
+                            Heightmap.Types.MOTION_BLOCKING,
+                            new BlockPos(joinedPos.getX(), 0, joinedPos.getZ())
+                    ));
+                }
             }
         };
         NeoForge.EVENT_BUS.addListener(observer);
         awaitFluxRiftEventBusAcceptance(
                 helper, level, fixtureChunk, aura, fixtureSample,
-                tickingPlayer, spawned, observer, 80);
+                tickingPlayer, spawned, spawnAtJoin, heightmapAtJoin, observer, 80);
     }
 
     @SuppressWarnings("deprecation")
@@ -2200,6 +2209,8 @@ public final class AuraGenerationGameTests {
             BlockPos sample,
             FakePlayer tickingPlayer,
             AtomicReference<FluxRiftEntity> spawned,
+            AtomicReference<BlockPos> spawnAtJoin,
+            AtomicReference<BlockPos> heightmapAtJoin,
             java.util.function.Consumer<EntityJoinLevelEvent> observer,
             int remainingTicks
     ) {
@@ -2231,22 +2242,26 @@ public final class AuraGenerationGameTests {
                         throw new AssertionError("Registered event path did not leave the expected debited Flux band: "
                                 + "fixtureFlux=5040 fluxAfter=" + fluxAfter);
                     }
-                    int expectedY = level.getHeightmapPos(
-                            Heightmap.Types.MOTION_BLOCKING,
-                            new BlockPos(spawnPos.getX(), 0, spawnPos.getZ())
-                    ).getY();
+                    BlockPos joinedSpawnPos = spawnAtJoin.get();
+                    BlockPos heightmapPosAtJoin = heightmapAtJoin.get();
+                    int expectedY = heightmapPosAtJoin == null
+                            ? Integer.MIN_VALUE : heightmapPosAtJoin.getY();
                     AABB searchArea = new AABB(
                             originX - 128.0D, level.getMinBuildHeight(), originZ - 128.0D,
                             originX + 144.0D, level.getMaxBuildHeight(), originZ + 144.0D
                     );
                     var matches = level.getEntitiesOfClass(FluxRiftEntity.class, searchArea);
                     if (localX < 0 || localX >= 16 || localZ < 0 || localZ >= 16
-                            || spawnPos.getY() != expectedY
+                            || joinedSpawnPos == null || heightmapPosAtJoin == null
+                            || !joinedSpawnPos.equals(heightmapPosAtJoin)
+                            || !spawnPos.equals(joinedSpawnPos)
                             || rift.getRiftSize() != expectedSize
                             || !fluxDebitObserved
                             || matches.size() != 1 || matches.get(0) != rift) {
                         throw new AssertionError("Registered event path produced an invalid Flux Rift: "
-                                + "pos=" + spawnPos + " local=" + localX + "," + localZ
+                                + "pos=" + spawnPos + " joinPos=" + joinedSpawnPos
+                                + " heightmapAtJoin=" + heightmapPosAtJoin
+                                + " local=" + localX + "," + localZ
                                 + " expectedY=" + expectedY + " size=" + rift.getRiftSize()
                                 + " expectedSize=" + expectedSize
                                 + " fixtureFlux=5040 fluxAfter=" + fluxAfter
@@ -2284,7 +2299,8 @@ public final class AuraGenerationGameTests {
 
             awaitFluxRiftEventBusAcceptance(
                     helper, level, fixtureChunk, aura, sample,
-                    tickingPlayer, spawned, observer, remainingTicks - 1);
+                    tickingPlayer, spawned, spawnAtJoin, heightmapAtJoin,
+                    observer, remainingTicks - 1);
         });
     }
 
