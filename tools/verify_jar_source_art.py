@@ -3,6 +3,7 @@
 from pathlib import Path
 import hashlib
 import json
+import struct
 
 root = Path("src/main/resources/assets/thaumcraft")
 expected = {
@@ -34,4 +35,22 @@ assert set(model["display"]) == {
 }
 assert json.loads((root / "models/item/jar_normal.json").read_text())["parent"] == "thaumcraft:block/jar_normal"
 assert json.loads((root / "blockstates/jar_normal.json").read_text())["variants"][""]["model"] == "thaumcraft:block/jar_normal"
-print("Source BETA26 jar PNGs, translucency and original geometry: OK")
+# Pinned BETA26 source commit: 954022bb777b7546281fb36df8522f0ba6b43f81.
+# These item sprites are stored under the modern singular "item" resource path,
+# but their bytes must remain identical to the original 1.12 "textures/items" files.
+item_sprites = {
+    "jar_brace": ("textures/item/jar_brace.png", "9929aadfcb3a00332f7c70bee1b9ccd364d1d176"),
+    "label": ("textures/item/label.png", "18fe8c808671faf779eca01d024e66b9ea10f531"),
+}
+for name, (relative_path, expected_git_blob_sha1) in item_sprites.items():
+    sprite = (root / relative_path).read_bytes()
+    assert sprite.startswith(bytes.fromhex("89504e470d0a1a0a")), name
+    actual_git_blob_sha1 = hashlib.sha1(
+        b"blob " + str(len(sprite)).encode("ascii") + b"\\0" + sprite
+    ).hexdigest()
+    assert actual_git_blob_sha1 == expected_git_blob_sha1, name
+    assert struct.unpack(">II", sprite[16:24]) == (16, 16), name
+    item_model = json.loads((root / "models/item" / f"{name}.json").read_text())
+    assert item_model.get("textures", {}).get("layer0") == f"thaumcraft:item/{name}", name
+
+print("Source BETA26 jar PNGs, jar-brace/label item sprites, translucency and original geometry: OK")
