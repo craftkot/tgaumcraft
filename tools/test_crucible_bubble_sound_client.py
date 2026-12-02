@@ -109,7 +109,8 @@ assert body.index("CRUCIBLE_REAL_HEAT_BOILING=PASS") < body.index(overhead_line)
 assert body.index(overhead_line) < body.index("xdotool key --clearmodifiers F1")
 assert body.index("xdotool key --clearmodifiers F1") < body.index("capture 09a-crucible-water-baseline")
 verifier_source = Path("tools/verify_crucible_bubble_screenshots.py").read_text(encoding="utf-8")
-assert "CRUCIBLE_ROI_FRACTIONS = (0.37, 0.63, 0.30, 0.70)" in verifier_source
+assert "CRUCIBLE_ROI_FRACTIONS = (0.29, 0.71, 0.23, 0.77)" in verifier_source
+assert "edge-of-aperture bubble was not detected" in verifier_source
 assert body.index("capture 09a-crucible-water-baseline") < control
 fast_summon = """send_chat_fast '/summon minecraft:item 250.5 151.5 251.5 {Item:{id:"minecraft:iron_ingot",count:1}}'"""
 assert fast_summon in body
