@@ -1,3 +1,14 @@
+## 2026-12-02 — M08 nearby-Rift fixture validation passed (code/test SHA 5fd3783)
+
+- Exact-code-SHA Aura/Crystal GameTests [#46793748067](https://github.com/craftkot/tgaumcraft/actions/runs/46793748067) **SUCCESS**. The previously failing test now emits `TC_GAMETEST_FLUX_RIFT_NEARBY_GUARD=PASS radius=32 no_spawn=YES no_debit=YES` and `TC_GAMETEST_FLUX_RIFT_SPAWN_ACCEPTED=YES`; the same run also confirms Rift stability decay `interval=120 delta=-0.2`, bounded ticket release, and the Cherry Grove projection marker. The runner completed both write and cold-restart read JVM phases; the log states `Aura persistence passed a two-process GameTest server restart.`
+- Exact-code-SHA Full Port CI [#46793748065](https://github.com/craftkot/tgaumcraft/actions/runs/46793748065) **SUCCESS**: Core parity `10,054 assertions`; NeoForge build `BUILD SUCCESSFUL in 1m 3s`; dedicated server reached `Done (6.179s)`; JAR artifacts uploaded.
+- This confirms the M08 **test-fixture correction** on a real NeoForge GameTest server. It does not establish that the broad M08 category is complete, and it does not add audit points.
+- M16 client workflows on the same code SHA remain partially pending at the last poll: 6 of 28 exact-SHA Actions runs completed SUCCESS, 15 were IN PROGRESS and 7 QUEUED. In particular Flux Rift real-client [#46793753784](https://github.com/craftkot/tgaumcraft/actions/runs/46793753784) was still IN PROGRESS; no new M16 real-client acceptance is claimed yet.
+- Fixed rubric remains **59/100** (M08 **5/9**, M16 **4/6**). No category closed and no point awarded.
+- Next: inspect the remaining exact-SHA M16 client jobs, especially Rift, Crucible, Wisp, crystals and Workbench; then choose the next production parity gap from the strongest failed/unfinished evidence rather than adjusting tests speculatively.
+
+---
+
 ## 2026-12-02 — M08 nearby-Rift GameTest removes redundant remote blocker fixture
 
 - Fresh main HEAD: `a4280834adc5a20b6951098af937d30ca4aeca56`; own branch HEAD before this change: `40301d3224bd2492d1248f9adf8c3b1ed9565ae9`; PR [#4](https://github.com/craftkot/tgaumcraft/pull/4) remains OPEN / DRAFT / UNMERGED.
