@@ -108,6 +108,13 @@ public final class CrystalClusterWorldGen {
                     entries.addLast(pending);
                     continue;
                 }
+                // BETA26 generateOres exits for biome blacklist values 0 and 2
+                // before doing any cluster work. Discard the request now, without
+                // waiting for cardinal chunks or persisting an impossible retry.
+                if (LegacyBiomeBlacklist.shouldSkipOreGeneration(level, chunkPos)) {
+                    queued.remove(key);
+                    continue;
+                }
                 // BETA26 BlockUtils.isBlockTouching reads all six support neighbors.
                 // Cluster candidates stay inside this chunk, but a support face can
                 // cross any horizontal border. Wait for the center and four cardinal
@@ -203,6 +210,7 @@ public final class CrystalClusterWorldGen {
 
     /** Executes one source-era chunk's eight crystal-cluster attempts. */
     public static int generateChunk(ServerLevel level, ChunkPos chunkPos, RandomSource random) {
+        if (LegacyBiomeBlacklist.shouldSkipOreGeneration(level, chunkPos)) return 0;
         if (level.dimension().equals(Level.NETHER)) return 0;
 
         int density = LegacyCrystalWorldGenLogic.DEFAULT_DENSITY_PERCENT;

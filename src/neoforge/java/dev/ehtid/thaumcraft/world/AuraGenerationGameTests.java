@@ -7,6 +7,7 @@ import dev.ehtid.thaumcraft.block.EssentiaMirrorBlock;
 import dev.ehtid.thaumcraft.registry.FluxRiftRegistration;
 import dev.ehtid.thaumcraft.registry.ThaumcraftBlocks;
 import dev.ehtid.thaumcraft.port.core.AuraGenerationLogic;
+import dev.ehtid.thaumcraft.port.core.LegacyCrystalWorldGenLogic;
 import dev.ehtid.thaumcraft.port.core.LegacyFluxRiftSpawnCadence;
 import dev.ehtid.thaumcraft.port.core.LegacyFluxRiftTriggerLogic;
 import dev.ehtid.thaumcraft.port.core.LegacyFluxRiftGeometry;
@@ -2995,6 +2996,101 @@ public final class AuraGenerationGameTests {
 
         System.out.println("TC_GAMETEST_AURA_BIOME_BLACKLIST=PASS source=BiomeHandler.addBiomeBlacklist "
                 + "center=minecraft:the_void no_neighbor_load=YES no_aura=YES rng=0");
+        helper.succeed();
+    }
+
+
+    /**
+     * BETA26 ThaumcraftWorldGenerator.generateOres skips crystal clusters when
+     * the center biome blacklist value is 0 or 2. The deferred queue must discard
+     * the request before waiting for cardinal chunks, and direct generation must
+     * return without advancing its random source.
+     */
+    @SuppressWarnings("deprecation")
+    @PrefixGameTestTemplate(false)
+    @GameTest(
+            template = "crystal_spread_empty",
+            templateNamespace = ThaumcraftPort.MOD_ID,
+            timeoutTicks = 80,
+            required = true
+    )
+    public static void blacklistedBiomeSkipsBETA26CrystalWorldgen(GameTestHelper helper) {
+        if (isColdRestartReadPhase()) {
+            System.out.println("TC_GAMETEST_CRYSTAL_BIOME_BLACKLIST_SKIPPED_PHASE=read");
+            helper.succeed();
+            return;
+        }
+
+        ServerLevel level = helper.getLevel();
+        BlockPos anchor = helper.absolutePos(new BlockPos(8, 2, 8));
+        int chunkX = (anchor.getX() >> 4) + 4096;
+        int chunkZ = (anchor.getZ() >> 4) + 4096;
+        ChunkPos target = new ChunkPos(chunkX, chunkZ);
+        level.getChunk(chunkX, chunkZ);
+        BlockPos center = sampleCenter(chunkX, chunkZ);
+
+        var biomes = level.registryAccess().lookupOrThrow(Registries.BIOME);
+        ResourceLocation blacklistedId = ResourceLocation.parse("minecraft:deep_dark");
+        Holder<Biome> deepDark = biomes.getOrThrow(ResourceKey.create(Registries.BIOME, blacklistedId));
+        Holder<Biome> plains = biomes.getOrThrow(Biomes.PLAINS);
+        setBiomeLayers(level, center, deepDark, plains);
+        assertBiome(level, center, "minecraft:deep_dark");
+
+        if (level.getChunkSource().getChunkNow(chunkX - 1, chunkZ) != null
+                || level.getChunkSource().getChunkNow(chunkX + 1, chunkZ) != null
+                || level.getChunkSource().getChunkNow(chunkX, chunkZ - 1) != null
+                || level.getChunkSource().getChunkNow(chunkX, chunkZ + 1) != null) {
+            throw new AssertionError("Crystal blacklist fixture must start with only the center chunk loaded");
+        }
+
+        int previousBlacklist = LegacyBiomeBlacklist.getBiomeBlacklist(blacklistedId);
+        if (previousBlacklist != -1) {
+            throw new AssertionError("Crystal blacklist fixture inherited a stale global entry");
+        }
+        AtomicInteger generatorCalls = new AtomicInteger();
+        try {
+            for (int blacklistLevel : new int[]{0, 2}) {
+                LegacyBiomeBlacklist.addBiomeBlacklist(blacklistedId, blacklistLevel);
+
+                CrystalClusterWorldGen.PendingQueue queue = new CrystalClusterWorldGen.PendingQueue();
+                queue.enqueue(new CrystalClusterWorldGen.Pending(level, target));
+                int processed = queue.process(
+                        level.getServer(),
+                        1,
+                        (queuedLevel, queuedChunk) -> generatorCalls.incrementAndGet());
+                if (processed != 0 || queue.size() != 0 || generatorCalls.get() != 0) {
+                    throw new AssertionError("Crystal queue did not discard BETA26 blacklist level "
+                            + blacklistLevel + ": processed=" + processed
+                            + " pending=" + queue.size() + " generatorCalls=" + generatorCalls.get());
+                }
+
+                long seed = 0xB26L;
+                RandomSource actual = RandomSource.create(seed);
+                RandomSource untouched = RandomSource.create(seed);
+                int placed = CrystalClusterWorldGen.generateChunk(level, target, actual);
+                if (placed != 0 || actual.nextLong() != untouched.nextLong()) {
+                    throw new AssertionError("Direct crystal generation consumed RNG for blacklist level "
+                            + blacklistLevel + ": placed=" + placed);
+                }
+
+                if (level.getChunkSource().getChunkNow(chunkX - 1, chunkZ) != null
+                        || level.getChunkSource().getChunkNow(chunkX + 1, chunkZ) != null
+                        || level.getChunkSource().getChunkNow(chunkX, chunkZ - 1) != null
+                        || level.getChunkSource().getChunkNow(chunkX, chunkZ + 1) != null) {
+                    throw new AssertionError("Crystal blacklist handling loaded a cardinal neighbor");
+                }
+            }
+        } finally {
+            if (previousBlacklist == -1) {
+                LegacyBiomeBlacklist.removeBiomeBlacklist(blacklistedId);
+            } else {
+                LegacyBiomeBlacklist.addBiomeBlacklist(blacklistedId, previousBlacklist);
+            }
+        }
+
+        System.out.println("TC_GAMETEST_CRYSTAL_BIOME_BLACKLIST=PASS "
+                + "source=ThaumcraftWorldGenerator.generateOres values=0,2 "
+                + "queue_removed=YES no_neighbor_load=YES no_rng=YES");
         helper.succeed();
     }
 

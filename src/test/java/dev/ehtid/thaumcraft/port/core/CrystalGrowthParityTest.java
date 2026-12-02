@@ -81,6 +81,11 @@ public final class CrystalGrowthParityTest {
     eq(64, LegacyCrystalWorldGenLogic.maximumCrystalAmount(100));
     eq(12, LegacyCrystalWorldGenLogic.attemptCount(150));
     eq(0, LegacyCrystalWorldGenLogic.maximumCrystalAmount(0));
+    no(LegacyCrystalWorldGenLogic.shouldSkipOreGeneration(-1));
+    yes(LegacyCrystalWorldGenLogic.shouldSkipOreGeneration(0));
+    no(LegacyCrystalWorldGenLogic.shouldSkipOreGeneration(1));
+    yes(LegacyCrystalWorldGenLogic.shouldSkipOreGeneration(2));
+    no(LegacyCrystalWorldGenLogic.shouldSkipOreGeneration(3));
     eq(95, LegacyCrystalWorldGenLogic.yRange(0, 100));
     eq(123, LegacyCrystalWorldGenLogic.yRange(-64, 64));
     eq(5, LegacyCrystalWorldGenLogic.yRange(-64, -64));
@@ -134,6 +139,7 @@ public final class CrystalGrowthParityTest {
       yes(source.contains("if (!level.hasChunkAt(target)) continue;"));
       no(source.contains("level.getChunk("));
       yes(source.contains("RandomSource.create(chunkSeed"));
+      yes(source.contains("LegacyBiomeBlacklist.shouldSkipOreGeneration(level, chunkPos)"));
 
       // The five non-joining lookups live in the shared aura helper, not this adapter.
       String auraEvents = Files.readString(Path.of(

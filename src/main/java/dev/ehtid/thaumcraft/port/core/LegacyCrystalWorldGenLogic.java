@@ -24,6 +24,15 @@ public final class LegacyCrystalWorldGenLogic {
         return Math.round(64.0F * density);
     }
 
+    /**
+     * BETA26 ThaumcraftWorldGenerator.generate() / generateOres() skip ore
+     * generation for dimension/biome blacklist levels 0 and 2. Other values,
+     * including the absent-entry sentinel -1, do not suppress crystal clusters.
+     */
+    public static boolean shouldSkipOreGeneration(int blacklistLevel) {
+        return blacklistLevel == 0 || blacklistLevel == 2;
+    }
+
     /** Converts the source-era zero-based Y range to modern worlds with negative min build height. */
     public static int yRange(int minBuildHeight, int surfaceY) {
         return Math.max(5, surfaceY - minBuildHeight - 5);
