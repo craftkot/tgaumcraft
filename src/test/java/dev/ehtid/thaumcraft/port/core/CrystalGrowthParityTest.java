@@ -140,6 +140,10 @@ public final class CrystalGrowthParityTest {
       no(source.contains("level.getChunk("));
       yes(source.contains("RandomSource.create(chunkSeed"));
       yes(source.contains("LegacyBiomeBlacklist.shouldSkipOreGeneration(level, chunkPos)"));
+      String dimensionGuard = "LegacyDimensionBlacklist.shouldSkipOreGeneration(level.dimension())";
+      int firstDimensionGuard = source.indexOf(dimensionGuard);
+      yes(firstDimensionGuard >= 0);
+      yes(source.lastIndexOf(dimensionGuard) > firstDimensionGuard);
 
       // The five non-joining lookups live in the shared aura helper, not this adapter.
       String auraEvents = Files.readString(Path.of(

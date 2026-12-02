@@ -3094,4 +3094,88 @@ public final class AuraGenerationGameTests {
         helper.succeed();
     }
 
+    /**
+     * BETA26 ThaumcraftWorldGenerator.generateAll calls generateOres only when
+     * getDimBlacklist is neither 0 nor 2. This is independent of the biome gate.
+     * The rejected path must discard pending work before any chunk lookup or RNG.
+     */
+    @PrefixGameTestTemplate(false)
+    @GameTest(
+            template = "crystal_spread_empty",
+            templateNamespace = ThaumcraftPort.MOD_ID,
+            timeoutTicks = 80,
+            required = true
+    )
+    public static void blacklistedDimensionSkipsBETA26CrystalWorldgen(GameTestHelper helper) {
+        if (isColdRestartReadPhase()) {
+            System.out.println("TC_GAMETEST_CRYSTAL_DIMENSION_BLACKLIST_SKIPPED_PHASE=read");
+            helper.succeed();
+            return;
+        }
+
+        ServerLevel level = helper.getLevel();
+        BlockPos anchor = helper.absolutePos(new BlockPos(8, 2, 8));
+        int chunkX = (anchor.getX() >> 4) + 4096;
+        int chunkZ = (anchor.getZ() >> 4) + 4096;
+        ChunkPos target = new ChunkPos(chunkX, chunkZ);
+        ResourceKey<Level> dimension = level.dimension();
+
+        if (LegacyDimensionBlacklist.getDimensionBlacklist(dimension) != -1) {
+            throw new AssertionError("Dimension-blacklist fixture inherited a stale global entry");
+        }
+        if (level.getChunkSource().getChunkNow(chunkX, chunkZ) != null
+                || level.getChunkSource().getChunkNow(chunkX - 1, chunkZ) != null
+                || level.getChunkSource().getChunkNow(chunkX + 1, chunkZ) != null
+                || level.getChunkSource().getChunkNow(chunkX, chunkZ - 1) != null
+                || level.getChunkSource().getChunkNow(chunkX, chunkZ + 1) != null) {
+            throw new AssertionError("Dimension-blacklist fixture must start with all target chunks unloaded");
+        }
+
+        AtomicInteger generatorCalls = new AtomicInteger();
+        try {
+            for (int blacklistLevel : new int[]{0, 2}) {
+                LegacyDimensionBlacklist.addDimensionBlacklist(dimension, blacklistLevel);
+                if (LegacyDimensionBlacklist.getDimensionBlacklist(dimension) != blacklistLevel) {
+                    throw new AssertionError("Dimension blacklist registration was not retained: " + blacklistLevel);
+                }
+
+                CrystalClusterWorldGen.PendingQueue queue = new CrystalClusterWorldGen.PendingQueue();
+                queue.enqueue(new CrystalClusterWorldGen.Pending(level, target));
+                int processed = queue.process(
+                        level.getServer(),
+                        1,
+                        (queuedLevel, queuedChunk) -> generatorCalls.incrementAndGet());
+                if (processed != 0 || queue.size() != 0 || generatorCalls.get() != 0) {
+                    throw new AssertionError("Crystal queue did not discard dimension blacklist level "
+                            + blacklistLevel + ": processed=" + processed
+                            + " pending=" + queue.size() + " generatorCalls=" + generatorCalls.get());
+                }
+
+                long seed = 0xD126L;
+                RandomSource actual = RandomSource.create(seed);
+                RandomSource untouched = RandomSource.create(seed);
+                int placed = CrystalClusterWorldGen.generateChunk(level, target, actual);
+                if (placed != 0 || actual.nextLong() != untouched.nextLong()) {
+                    throw new AssertionError("Direct crystal generation consumed RNG for dimension blacklist "
+                            + blacklistLevel + ": placed=" + placed);
+                }
+
+                if (level.getChunkSource().getChunkNow(chunkX, chunkZ) != null
+                        || level.getChunkSource().getChunkNow(chunkX - 1, chunkZ) != null
+                        || level.getChunkSource().getChunkNow(chunkX + 1, chunkZ) != null
+                        || level.getChunkSource().getChunkNow(chunkX, chunkZ - 1) != null
+                        || level.getChunkSource().getChunkNow(chunkX, chunkZ + 1) != null) {
+                    throw new AssertionError("Dimension-blacklist handling loaded a target or cardinal chunk");
+                }
+            }
+        } finally {
+            LegacyDimensionBlacklist.removeDimensionBlacklist(dimension);
+        }
+
+        System.out.println("TC_GAMETEST_CRYSTAL_DIMENSION_BLACKLIST=PASS "
+                + "source=ThaumcraftWorldGenerator.generateAll values=0,2 "
+                + "queue_removed=YES no_chunk_load=YES no_rng=YES");
+        helper.succeed();
+    }
+
 }

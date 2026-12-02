@@ -84,6 +84,7 @@ verify_write_phase() {
     require_marker "$file" 'TC_GAMETEST_AURA_SAMPLE=east biome=minecraft:swamp y=50' || return 1
     require_marker "$file" 'TC_GAMETEST_AURA_BIOME_BLACKLIST=PASS source=BiomeHandler.addBiomeBlacklist center=minecraft:the_void no_neighbor_load=YES no_aura=YES rng=0' || return 1
     require_marker "$file" 'TC_GAMETEST_CRYSTAL_BIOME_BLACKLIST=PASS source=ThaumcraftWorldGenerator.generateOres values=0,2 queue_removed=YES no_neighbor_load=YES no_rng=YES' || return 1
+    require_marker "$file" 'TC_GAMETEST_CRYSTAL_DIMENSION_BLACKLIST=PASS source=ThaumcraftWorldGenerator.generateAll values=0,2 queue_removed=YES no_chunk_load=YES no_rng=YES' || return 1
     require_marker "$file" 'TC_GAMETEST_AURA_DEEP_FROZEN_OCEAN_PROJECTION=PASS source=FROZEN_OCEAN base=180' || return 1
     require_marker "$file" 'TC_GAMETEST_AURA_CHERRY_GROVE_PROJECTION=PASS source=EXTREME_HILLS_WITH_TREES base=184' || return 1
     require_marker "$file" 'TC_GAMETEST_AURA_GENERATION base=181 vis=181.0 flux=0.0' || return 1
@@ -170,6 +171,7 @@ verify_read_phase() {
     require_marker "$file" 'TC_GAMETEST_AURA_GENERATION_SKIPPED_PHASE=read' || return 1
     require_marker "$file" 'TC_GAMETEST_AURA_BIOME_BLACKLIST_SKIPPED_PHASE=read' || return 1
     require_marker "$file" 'TC_GAMETEST_CRYSTAL_BIOME_BLACKLIST_SKIPPED_PHASE=read' || return 1
+    require_marker "$file" 'TC_GAMETEST_CRYSTAL_DIMENSION_BLACKLIST_SKIPPED_PHASE=read' || return 1
     require_marker "$file" 'TC_GAMETEST_FLUX_RIFT_SPAWN_SKIPPED_PHASE=read' || return 1
     require_marker "$file" 'TC_GAMETEST_FLUX_RIFT_LEVEL_TICK_SKIPPED_PHASE=read' || return 1
     require_marker "$file" 'TC_GAMETEST_FLUX_RIFT_EVENT_BUS_SKIPPED_PHASE=read' || return 1

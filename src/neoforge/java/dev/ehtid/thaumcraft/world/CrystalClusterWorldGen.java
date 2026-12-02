@@ -108,10 +108,11 @@ public final class CrystalClusterWorldGen {
                     entries.addLast(pending);
                     continue;
                 }
-                // BETA26 generateOres exits for biome blacklist values 0 and 2
-                // before doing any cluster work. Discard the request now, without
-                // waiting for cardinal chunks or persisting an impossible retry.
-                if (LegacyBiomeBlacklist.shouldSkipOreGeneration(level, chunkPos)) {
+                // BETA26 generateAll suppresses ores for dimension blacklist levels 0/2;
+                // generateOres applies the same gate to the chunk-center biome. Discard
+                // rejected work before waiting for cardinal chunks or persisting a retry.
+                if (LegacyDimensionBlacklist.shouldSkipOreGeneration(level.dimension())
+                        || LegacyBiomeBlacklist.shouldSkipOreGeneration(level, chunkPos)) {
                     queued.remove(key);
                     continue;
                 }
@@ -210,7 +211,8 @@ public final class CrystalClusterWorldGen {
 
     /** Executes one source-era chunk's eight crystal-cluster attempts. */
     public static int generateChunk(ServerLevel level, ChunkPos chunkPos, RandomSource random) {
-        if (LegacyBiomeBlacklist.shouldSkipOreGeneration(level, chunkPos)) return 0;
+        if (LegacyDimensionBlacklist.shouldSkipOreGeneration(level.dimension())
+                || LegacyBiomeBlacklist.shouldSkipOreGeneration(level, chunkPos)) return 0;
         if (level.dimension().equals(Level.NETHER)) return 0;
 
         int density = LegacyCrystalWorldGenLogic.DEFAULT_DENSITY_PERCENT;
