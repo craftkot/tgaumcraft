@@ -734,68 +734,42 @@ public final class AuraGenerationGameTests {
             }
             System.out.println("TC_GAMETEST_FLUX_RIFT_THRESHOLD=PASS exact_size=5 no_spawn=YES no_debit=YES");
 
-            int nearChunkX = chunkX + 128;
-            ChunkPos nearbyChunk = new ChunkPos(nearChunkX, chunkZ);
-            // Keep the asynchronous blocker fixture in a ticking chunk. Loading
-            // once with getChunk() is not a ticket and the chunk may unload before
-            // EntityManager publishes/ticks the newly added Rift.
-            level.getChunkSource().addRegionTicket(
-                    FLUX_RIFT_TEST_TICKET, nearbyChunk, 2, nearbyChunk, true);
-            level.getChunk(nearChunkX, chunkZ);
-            if (level.getChunkSource().getChunkNow(nearChunkX, chunkZ) == null) {
-                throw new AssertionError("Nearby Rift blocker fixture chunk did not load");
-            }
-            FakePlayer blockerChunkPlayer = spawnChunkTickingPlayer(
-                    level, nearChunkX, chunkZ, "rift-blocker-gametest");
-            BlockPos nearSample = new BlockPos(nearChunkX * 16 + 8, 0, chunkZ * 16 + 8);
+            // Reuse the already accepted production Rift as the nearby blocker.
+            // A second remote chunk and FakePlayer duplicated coverage and introduced
+            // a separate entity-manager fixture unrelated to this guard assertion.
             ThaumcraftAuraSavedData nearby = new ThaumcraftAuraSavedData();
-            nearby.putChunk(nearSample, (short) 100, 0.0F, 1000.0F);
-            int centerX = nearChunkX * 16 + 8;
-            int centerZ = chunkZ * 16 + 8;
-            BlockPos surface = level.getHeightmapPos(
-                    Heightmap.Types.MOTION_BLOCKING, new BlockPos(centerX, 0, centerZ));
-            FluxRiftEntity blocker = new FluxRiftEntity(FluxRiftRegistration.get(), level);
-            blocker.setRiftSeed(1);
-            blocker.setRiftSize(10);
-            blocker.moveTo(centerX + 0.5D, surface.getY() + 0.5D, centerZ + 0.5D, 0.0F, 0.0F);
-            if (!level.addFreshEntity(blocker)) {
-                throw new AssertionError("Unable to place the nearby Rift guard fixture");
+            nearby.putChunk(sample, (short) 100, 0.0F, 1000.0F);
+            BlockPos duplicateTrigger = new BlockPos(chunkX * 16, 0, chunkZ * 16);
+            long duplicateSeed = 0x4245544132364E42L;
+            RandomSource expectedDuplicateRandom = RandomSource.create(duplicateSeed);
+            int duplicateX = duplicateTrigger.getX() + expectedDuplicateRandom.nextInt(16);
+            int duplicateZ = duplicateTrigger.getZ() + expectedDuplicateRandom.nextInt(16);
+            BlockPos duplicateCandidate = level.getHeightmapPos(
+                    Heightmap.Types.MOTION_BLOCKING, new BlockPos(duplicateX, 0, duplicateZ));
+            if (!FluxRiftSpawnEvents.nearbyRiftBounds(duplicateCandidate).intersects(rift.getBoundingBox())
+                    || !FluxRiftSpawnEvents.hasNearbyRift(level, duplicateCandidate)) {
+                throw new AssertionError("Accepted production Rift must be visible inside the BETA26 32-block nearby query");
             }
-
-            // addFreshEntity can return before the entity manager publishes the
-            // Rift into spatial queries. Wait for the blocker to become query-visible
-            // before testing the production nearby guard; a fixed one-tick delay was flaky.
-            AABB blockerSearchArea = FluxRiftSpawnEvents.nearbyRiftBounds(
-                    new BlockPos(centerX, surface.getY(), centerZ));
-            awaitFluxRiftRegistration(helper, level, blockerSearchArea, blocker, 20, () -> {
-                try {
-                    if (blockerChunkPlayer.tickCount <= 0) {
-                        throw new AssertionError("Nearby Rift blocker fixture player did not enter entity ticking");
-                    }
-                    System.out.println("TC_GAMETEST_FLUX_RIFT_TICKING_PLAYER=PASS role=blocker ticks="
-                            + blockerChunkPlayer.tickCount);
-                    BlockPos expectedSpawnCenter = new BlockPos(centerX, surface.getY(), centerZ);
-                    if (!FluxRiftSpawnEvents.hasNearbyRift(level, expectedSpawnCenter)) {
-                        throw new AssertionError("Nearby Rift fixture was not visible to the production spatial query");
-                    }
-
-                    boolean duplicateSpawned = FluxRiftSpawnEvents.trySpawnRift(
-                            level, nearby, new BlockPos(nearChunkX * 16, 0, chunkZ * 16));
-                    if (duplicateSpawned || Math.abs(nearby.getFlux(nearSample) - 1000.0F) > 0.001F) {
-                        throw new AssertionError("Nearby Rift guard did not reject spawn before Flux debit");
-                    }
-                    System.out.println("TC_GAMETEST_FLUX_RIFT_BLOCKER_REGISTERED=PASS query_visible=YES chunk_loaded=YES entity_ticks=YES");
-                    System.out.println("TC_GAMETEST_FLUX_RIFT_NEARBY_GUARD=PASS radius=32 no_spawn=YES no_debit=YES");
-                    System.out.println("TC_GAMETEST_FLUX_RIFT_SPAWN_ACCEPTED=YES");
-                } finally {
-                    blocker.discard();
-                    blockerChunkPlayer.discard();
-                    level.getChunkSource().removeRegionTicket(
-                            FLUX_RIFT_TEST_TICKET, nearbyChunk, 2, nearbyChunk);
+            int expectedNextRandom = expectedDuplicateRandom.nextInt();
+            RandomSource actualDuplicateRandom = RandomSource.create(duplicateSeed);
+            FluxRiftEntity duplicate = FluxRiftSpawnEvents.trySpawnRiftEntity(
+                    level, nearby, duplicateTrigger, actualDuplicateRandom);
+            int actualNextRandom = actualDuplicateRandom.nextInt();
+            if (duplicate != null
+                    || actualNextRandom != expectedNextRandom
+                    || Math.abs(nearby.getFlux(sample) - 1000.0F) > 0.001F) {
+                if (duplicate != null) {
+                    duplicate.discard();
                 }
-                awaitFluxRiftStabilityDecay(
-                        helper, level, riftChunk, rift, riftChunkPlayer, initialStabilityBucket, 10.0F, 130);
-            });
+                throw new AssertionError("BETA26 nearby Rift guard must reject before seed/yaw draws and Flux debit: "
+                        + "duplicate=" + (duplicate != null)
+                        + " nextRandom=" + actualNextRandom + " expectedNextRandom=" + expectedNextRandom
+                        + " flux=" + nearby.getFlux(sample));
+            }
+            System.out.println("TC_GAMETEST_FLUX_RIFT_NEARBY_GUARD=PASS radius=32 no_spawn=YES no_debit=YES");
+            System.out.println("TC_GAMETEST_FLUX_RIFT_SPAWN_ACCEPTED=YES");
+            awaitFluxRiftStabilityDecay(
+                    helper, level, riftChunk, rift, riftChunkPlayer, initialStabilityBucket, 10.0F, 130);
         });
     }
 
