@@ -3884,3 +3884,12 @@ Downloaded artifact #15421351614 and inspected its 60-fps, 1280×800 capture:
 
 ---
 
+
+
+## 2026-12-02 — M04 isolated parity fix: empty phial extraction from Alembic
+
+- Fresh-read main instructions/audit/roadmap and current closure branch; main remains `a4280834`, this lane is `feature/closure-near-complete`. The current alchemy lane remains on mirror/jar transport work; its `PhialItem.java` is unchanged. Open PRs #1–#22, #48, #56–#62 were checked for overlap: none touches `PhialItem.java`, `AlembicBlockEntity.java`, or this lane journal (PR #4 is this branch).
+- BETA26 source `ItemPhial.onItemUseFirst` explicitly handles an empty phial on `BlocksTC.alembic`: requires at least 10 units, calls `TileAlembic.takeFromContainer`, creates a 10-unit filled phial, consumes one empty phial, and plays `ITEM_BOTTLE_FILL`. The port previously handled jars only.
+- Implemented a server-authoritative `AlembicBlockEntity.drawIntoPhial` adapter using the existing immutable `LegacyAlembicLogic.take`; added the empty-phial Alembic interaction, exact 10-unit transfer, bottle-fill sound, and fail-closed handling for malformed NBT. Filled phials still do not deposit into Alembics, matching BETA26.
+- Added `AlembicPhialGameTests` using the production `PhialItem.useOn` path and production block entity. It checks 12→2 after extraction, rejects 2- and 9-unit withdrawals without mutation, and rejects filled-phial insertion. This is a native NeoForge server GameTest, not a Core-only assertion or a client smoke.
+- Code commit and journal are on this branch only. Full Port CI and the existing two-process aura/crystal GameTest workflow are expected to run from the new branch SHA; results will be recorded after they finish. No score change is claimed; overall rubric remains 59/100 pending category-level acceptance.
