@@ -3785,3 +3785,14 @@ Downloaded artifact #15421351614 and inspected its 60-fps, 1280×800 capture:
 - Local pixel analysis of artifact #15584348221: with the new sRGB additive-delta matcher and baseline subtraction, clean frames 03–06 contain 8–12 new matching pixels with connected 2+ pixel components; the old absolute-pixel matcher found zero. Synthetic water-composited bubble passes while a surface-froth delta is rejected. Repository self-tests and a fresh real-client rerun are still required.
 - Current score remains 59/100. Next: run verifier/driver regression and full CI on the new SHA, then rerun the real Crucible client smoke and require both visible bubble pixels and *actual gameplay-event* PCM correlation before moving to the remaining M16 items.
 
+
+
+## 2026-12-02 — exact-SHA validation after Crucible verifier correction
+
+- Code/test commit: `420cfd20686301f3f569e2d4f8857b798dbb5355`.
+- Full Port CI [#46850895735](https://github.com/craftkot/tgaumcraft/actions/runs/46850895735) **SUCCESS** on this exact SHA: Core parity reported 15,062 assertions; NeoForge `BUILD SUCCESSFUL in 1m 9s`; dedicated server reached `Done (8.043s)`; JAR artifact #15589261388 uploaded. This proves compile/server startup, not the Crucible client visual/audio behavior.
+- Crucible real-client workflow [#46850896131](https://github.com/craftkot/tgaumcraft/actions/runs/46850896131): exact BETA26 asset/audio matcher/client-driver contract step **SUCCESS**; generated client driver and `bash -n` **SUCCESS**; real Minecraft launch/recording step was still **IN_PROGRESS** at the last poll. No post-fix gameplay PASS is claimed yet.
+- Other M16 real-client workflows (Wisp zap, crystal placement audio, Crystal Outline, etc.) are separate and still running; they do not substitute for the Crucible acceptance gate.
+- The rubric remains **59/100**, M16 **4/6**, M08 **5/9**. No point awarded and no category closed.
+- Next action: inspect exact-SHA run #46850896131 when the real-client step finishes. Require the visible bubble matcher, original gameplay-event PCM correlation, and the subsequent surface/overflow froth collision checks; if any fail, diagnose the first real failure before touching production code.
+
