@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate a real Minecraft client smoke for BETA26 jar liquid and lid parts."""
+"""Generate real Minecraft smoke for BETA26 jar renderers and animated filled phial."""
 from pathlib import Path
 import sys
 
@@ -43,6 +43,8 @@ tail = tail.replace(
 )
 
 body = r'''
+  python3 tools/verify_jar_source_art.py
+  python3 tools/assert_client_jar_liquid_smoke.py --self-test
   echo 'JAR_LIQUID_REAL_WORLD=YES' | tee -a client-smoke-status.txt
   mkdir -p client-smoke/screenshots
 
@@ -184,6 +186,50 @@ body = r'''
   python3 tools/assert_client_jar_label.py \
     client-smoke/client.log client-smoke/screenshots/100-jar-aspect-label.png
   echo 'JAR_ASPECT_LABEL_REAL_CLIENT_AND_SCREENSHOT=PASS' | tee -a client-smoke-status.txt client-smoke/client.log
+
+  # The actual BETA26 ItemPhial.useOn path creates a filled phial with
+  # CustomModelData=1 after debiting ten Aer from the real jar.
+  send_chat '/fill 248 150 250 252 153 252 minecraft:air'
+  send_chat '/setblock 250 150 251 thaumcraft:jar_normal'
+  send_chat '/data merge block 250 150 251 {Aspect:"aer",Amount:25s,facing:2b}'
+  send_chat '/item replace entity @p hotbar.0 with thaumcraft:phial 1'
+  send_chat '/tp @p 250.5 150 248.5 0 16'
+  xdotool key --clearmodifiers 1
+  sleep 2
+  xdotool click 3
+  sleep 3
+  assert_smoke_event PHIAL_JAR_WITHDRAWN
+  send_chat '/execute if data block 250 150 251 {Aspect:"aer",Amount:15s} run say PHIAL_ANIMATION_JAR_DEBIT_CONFIRMED'
+  phial_debit_found=0
+  for _ in $(seq 1 45); do
+    if grep -Fq 'PHIAL_ANIMATION_JAR_DEBIT_CONFIRMED' client-smoke/client.log; then
+      phial_debit_found=1
+      break
+    fi
+    sleep 1
+  done
+  if [ "$phial_debit_found" -ne 1 ]; then
+    echo 'PHIAL_ANIMATION_REAL_JAR_DEBIT_MISSING=YES' | tee -a client-smoke-status.txt
+    tail -120 client-smoke/client.log >&2
+    exit 1
+  fi
+
+  # guiScale=2 and a 1024x768 game window place hotbar slot 0 at the fixed
+  # crop checked by the paired screenshot verifier. Survival inventory avoids
+  # the different Creative tab layout while keeping the real filled item.
+  send_chat '/gamemode survival'
+  xdotool key --clearmodifiers e
+  sleep 2
+  capture 101-phial-filled-animation-a
+  sleep 1
+  capture 102-phial-filled-animation-b
+  xdotool key --clearmodifiers e
+  send_chat '/gamemode creative'
+  python3 tools/assert_client_jar_liquid_smoke.py --phial-animation \
+    client-smoke/client.log \
+    client-smoke/screenshots/101-phial-filled-animation-a.png \
+    client-smoke/screenshots/102-phial-filled-animation-b.png
+  echo 'BETA26_PHIAL_ANIMATED_OVERLAY_REAL_CLIENT=PASS' | tee -a client-smoke-status.txt client-smoke/client.log
 
   echo 'JAR_METAL_PARTS_REAL_CLIENT_AND_SCREENSHOT=PASS' | tee -a client-smoke-status.txt client-smoke/client.log
 '''

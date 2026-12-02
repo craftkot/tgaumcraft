@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fail unless a real Minecraft client visibly rendered both BETA26 jar liquids."""
+"""Verify real BETA26 jar liquid pixels and filled-phial animation in Minecraft."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -291,6 +291,93 @@ def _self_test() -> None:
     print("Jar-liquid screenshot parser self-test: PASS (PNG filters 0..4, CRC, RGB decode, Aer/Ignis clusters)")
 
 
+
+# run/options.txt fixes guiScale=2; the actual game window is 1024x768 at
+# Xvfb origin (0,0). The survival inventory is 176x166 GUI pixels, and its
+# first hotbar slot occupies this screen-space region at scale 2.
+PHIAL_SLOT_BOUNDS = (348, 498, 388, 538)
+PHIAL_ANIMATION_LOG_MARKERS = (
+    "TC_SMOKE_PHIAL_JAR_WITHDRAWN=YES",
+    "PHIAL_ANIMATION_JAR_DEBIT_CONFIRMED",
+)
+
+
+def _count_changed_pixels(
+    rows_a: list[bytes],
+    rows_b: list[bytes],
+    bytes_per_pixel: int,
+    bounds: tuple[int, int, int, int],
+) -> tuple[int, int]:
+    x0, y0, x1, y1 = bounds
+    changed = total_delta = 0
+    for y in range(y0, y1):
+        row_a, row_b = rows_a[y], rows_b[y]
+        for x in range(x0, x1):
+            offset = x * bytes_per_pixel
+            if bytes_per_pixel == 4 and row_a[offset + 3] < 16 and row_b[offset + 3] < 16:
+                continue
+            delta = sum(abs(row_a[offset + channel] - row_b[offset + channel]) for channel in range(3))
+            total_delta += delta
+            if delta >= 24:
+                changed += 1
+    return changed, total_delta
+
+
+def _phial_animation_self_test() -> None:
+    width = height = 64
+    first = [[(24, 24, 24) for _ in range(width)] for _ in range(height)]
+    second = [row.copy() for row in first]
+    for index in range(8):
+        second[20][20 + index] = (220, 180, 90)
+    with tempfile.TemporaryDirectory(prefix="thaumcraft-phial-animation-") as directory:
+        first_path = Path(directory) / "first.png"
+        second_path = Path(directory) / "second.png"
+        first_path.write_bytes(_encode_test_png(width, height, first))
+        second_path.write_bytes(_encode_test_png(width, height, second))
+        w1, h1, rows1, bpp1 = _decode_png(first_path)
+        w2, h2, rows2, bpp2 = _decode_png(second_path)
+        if (w1, h1, bpp1) != (w2, h2, bpp2):
+            raise AssertionError("synthetic phial frames changed dimensions")
+        changed, total = _count_changed_pixels(rows1, rows2, bpp1, (16, 16, 48, 48))
+        if changed != 8 or total < 1000:
+            raise AssertionError(f"phial animation diff parser failed: changed={changed} delta={total}")
+        unchanged, unchanged_delta = _count_changed_pixels(rows1, rows1, bpp1, (16, 16, 48, 48))
+        if unchanged != 0 or unchanged_delta != 0:
+            raise AssertionError("identical phial frames must not pass the animation detector")
+    print("BETA26 filled-phial animation pixel-diff self-test: PASS")
+
+
+def _assert_phial_animation(log_path: Path, first_path: Path, second_path: Path) -> None:
+    log = log_path.read_text(encoding="utf-8", errors="replace")
+    for marker in PHIAL_ANIMATION_LOG_MARKERS:
+        if marker not in log:
+            raise SystemExit(f"missing real gameplay prerequisite for phial animation: {marker}")
+    for path in (first_path, second_path):
+        if not path.is_file() or path.stat().st_size < 1024:
+            raise SystemExit(f"filled-phial inventory screenshot missing or too small: {path}")
+
+    width_a, height_a, rows_a, bpp_a = _decode_png(first_path)
+    width_b, height_b, rows_b, bpp_b = _decode_png(second_path)
+    if (width_a, height_a, bpp_a) != (width_b, height_b, bpp_b):
+        raise SystemExit("filled-phial screenshots have different dimensions or pixel formats")
+    if width_a < 1024 or height_a < 768:
+        raise SystemExit(f"filled-phial screenshots are unexpectedly small: {width_a}x{height_a}")
+    if PHIAL_SLOT_BOUNDS[2] > width_a or PHIAL_SLOT_BOUNDS[3] > height_a:
+        raise SystemExit("filled-phial hotbar crop falls outside the real-client screenshot")
+
+    changed, total_delta = _count_changed_pixels(rows_a, rows_b, bpp_a, PHIAL_SLOT_BOUNDS)
+    if changed < 3 or total_delta < 72:
+        raise SystemExit(
+            "BETA26 filled-phial overlay did not animate in the real inventory: "
+            f"changed_pixels={changed} total_delta={total_delta}"
+        )
+    print(
+        "BETA26 filled-phial animation visible in real client: "
+        f"changed_pixels={changed} total_delta={total_delta} crop={PHIAL_SLOT_BOUNDS}"
+    )
+    print("BETA26_PHIAL_ANIMATED_OVERLAY_REAL_CLIENT=PASS")
+
+
 def _assert_client(log_path: Path, screenshot: Path) -> None:
     log = log_path.read_text(encoding="utf-8", errors="replace")
     for marker in REQUIRED_LOG_MARKERS:
@@ -316,9 +403,16 @@ def _assert_client(log_path: Path, screenshot: Path) -> None:
 def main() -> None:
     if sys.argv[1:] == ["--self-test"]:
         _self_test()
+        _phial_animation_self_test()
+        return
+    if len(sys.argv) == 5 and sys.argv[1] == "--phial-animation":
+        _assert_phial_animation(Path(sys.argv[2]), Path(sys.argv[3]), Path(sys.argv[4]))
         return
     if len(sys.argv) != 3:
-        raise SystemExit("usage: assert_client_jar_liquid_smoke.py CLIENT_LOG SCREENSHOT_PNG")
+        raise SystemExit(
+            "usage: assert_client_jar_liquid_smoke.py CLIENT_LOG SCREENSHOT_PNG "
+            "or --phial-animation CLIENT_LOG FIRST_PNG SECOND_PNG"
+        )
     _assert_client(Path(sys.argv[1]), Path(sys.argv[2]))
 
 

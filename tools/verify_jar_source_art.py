@@ -53,4 +53,33 @@ for name, (relative_path, expected_git_blob_sha1) in item_sprites.items():
     item_model = json.loads((root / "models/item" / f"{name}.json").read_text())
     assert item_model.get("textures", {}).get("layer0") == f"thaumcraft:item/{name}", name
 
-print("Source BETA26 jar PNGs, jar-brace/label item sprites, translucency and original geometry: OK")
+# BETA26 ItemPhial uses a vertically stacked, 32-frame animated overlay.
+# The port previously carried only a static 16x16 placeholder, so the filled
+# item model referenced a layer that could never reproduce the source motion.
+phial_overlay = (root / "textures/item/phial_overlay.png").read_bytes()
+assert phial_overlay.startswith(bytes.fromhex("89504e470d0a1a0a"))
+phial_overlay_blob = hashlib.sha1(
+    b"blob " + str(len(phial_overlay)).encode("ascii") + b"\0" + phial_overlay
+).hexdigest()
+assert phial_overlay_blob == "0f2e76a7ef4f3f3b8c300bf3f5176b5ad7e7b613", "phial_overlay"
+assert struct.unpack(">II", phial_overlay[16:24]) == (16, 512), "phial_overlay frames"
+
+phial_meta = (root / "textures/item/phial_overlay.png.mcmeta").read_bytes()
+phial_meta_blob = hashlib.sha1(
+    b"blob " + str(len(phial_meta)).encode("ascii") + b"\0" + phial_meta
+).hexdigest()
+assert phial_meta_blob == "4f0718ac967ab3f0285a8d13a57f8fa96bfba55a", "phial_overlay animation metadata"
+assert json.loads(phial_meta) == {"animation": {}}
+
+phial_model = json.loads((root / "models/item/phial.json").read_text())
+assert phial_model["textures"]["layer0"] == "thaumcraft:item/phial"
+assert phial_model["overrides"] == [
+    {"predicate": {"custom_model_data": 1}, "model": "thaumcraft:item/phial_filled"}
+]
+filled_phial_model = json.loads((root / "models/item/phial_filled.json").read_text())
+assert filled_phial_model["textures"] == {
+    "layer0": "thaumcraft:item/phial",
+    "layer1": "thaumcraft:item/phial_overlay"
+}
+
+print("Source BETA26 jar PNGs, jar-brace/label sprites, animated phial overlay and model chain, translucency and original geometry: OK")
