@@ -25,10 +25,9 @@ public final class CrystalSupportCompatibilityGameTests {
     private CrystalSupportCompatibilityGameTests() {}
 
     /**
-     * BETA26 BlockCrystal accepts any Material.ROCK neighbour whose contacted
-     * face is side-solid. The modern support tag previously omitted the
-     * cobblestone stair/slab equivalents even though their legacy material and
-     * directional faces qualify.
+     * BETA26 BlockCrystal accepts a Material.ROCK neighbour only on a legacy
+     * side-solid face. A bottom slab is solid on DOWN; a top slab is solid on UP.
+     * The opposite half-slab faces must remain rejected.
      */
     @PrefixGameTestTemplate(false)
     @GameTest(
@@ -53,15 +52,25 @@ public final class CrystalSupportCompatibilityGameTests {
         BlockState bottomSlab = Blocks.COBBLESTONE_SLAB.defaultBlockState()
                 .setValue(SlabBlock.TYPE, SlabType.BOTTOM);
         assertSupport(level, crystal, bottomSlabPos, bottomSlab,
-                bottomSlabPos.above(), Direction.DOWN, "bottom cobblestone slab upper face");
+                bottomSlabPos.below(), Direction.UP, "bottom cobblestone slab underside");
 
         BlockPos topSlabPos = origin.east(8);
         BlockState topSlab = Blocks.COBBLESTONE_SLAB.defaultBlockState()
                 .setValue(SlabBlock.TYPE, SlabType.TOP);
         assertSupport(level, crystal, topSlabPos, topSlab,
-                topSlabPos.below(), Direction.UP, "top cobblestone slab lower face");
+                topSlabPos.above(), Direction.DOWN, "top cobblestone slab upper face");
 
-        System.out.println("TC_GAMETEST_CRYSTAL_COBBLESTONE_SUPPORT=PASS stair=YES bottom_slab=YES top_slab=YES");
+        BlockPos unsupportedBottomSlabPos = origin.east(12);
+        assertUnsupported(level, crystal, unsupportedBottomSlabPos, bottomSlab,
+                unsupportedBottomSlabPos.above(), Direction.DOWN,
+                "bottom cobblestone slab upper face");
+
+        BlockPos unsupportedTopSlabPos = origin.east(12).above(3);
+        assertUnsupported(level, crystal, unsupportedTopSlabPos, topSlab,
+                unsupportedTopSlabPos.below(), Direction.UP,
+                "top cobblestone slab lower face");
+
+        System.out.println("TC_GAMETEST_CRYSTAL_COBBLESTONE_SUPPORT=PASS stair_facing=YES bottom_slab_bottom=YES top_slab_top=YES invalid_faces=REJECTED");
         helper.succeed();
     }
 
@@ -87,6 +96,26 @@ public final class CrystalSupportCompatibilityGameTests {
         if (!level.setBlock(crystalPos, crystalState, 3)
                 || !level.getBlockState(crystalPos).is(crystal)) {
             throw new AssertionError("Real crystal placement failed on " + label);
+        }
+    }
+
+    private static void assertUnsupported(
+            ServerLevel level,
+            CrystalClusterBlock crystal,
+            BlockPos supportPos,
+            BlockState support,
+            BlockPos crystalPos,
+            Direction directionToSupport,
+            String label
+    ) {
+        if (!level.setBlock(supportPos, support, 3)) {
+            throw new AssertionError("Unable to place " + label);
+        }
+        if (CrystalClusterBlock.hasCrystalSupport(level, crystalPos, directionToSupport)) {
+            throw new AssertionError("BETA26 rejected face was accepted: " + label);
+        }
+        if (crystal.defaultBlockState().canSurvive(level, crystalPos)) {
+            throw new AssertionError("Crystal survived on a non-solid legacy slab face: " + label);
         }
     }
 }
