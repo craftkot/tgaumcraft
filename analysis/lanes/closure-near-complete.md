@@ -1,3 +1,18 @@
+## 2026-12-02 — M16 Rift verifier first-hit burst contract restored
+
+- Fresh refs: `main` HEAD `a4280834adc5a20b6951098af937d30ca4aeca56`; own branch before this change `10523e2d4d1ea74df0de23f64a20440a6f7722a3`; PR [#4](https://github.com/craftkot/tgaumcraft/pull/4) remains OPEN / DRAFT / UNMERGED.
+- Exact-SHA workflows on `10523e2d4d1ea74df0de23f64a20440a6f7722a3`: Full Port CI [#46775868742](https://github.com/craftkot/tgaumcraft/actions/runs/46775868742) SUCCESS; Crucible real-client [#46775869008](https://github.com/craftkot/tgaumcraft/actions/runs/46775869008) SUCCESS; six crystal variants [#46775869009](https://github.com/craftkot/tgaumcraft/actions/runs/46775869009) SUCCESS; Workbench GUI RU/EN [#46775868871](https://github.com/craftkot/tgaumcraft/actions/runs/46775868871) SUCCESS; Salis two-client [#46775869331](https://github.com/craftkot/tgaumcraft/actions/runs/46775869331) SUCCESS.
+- Flux Rift real-client [#46775868788](https://github.com/craftkot/tgaumcraft/actions/runs/46775868788) failed before Minecraft launch at `tools/verify_rift_ambient_sound.py:538`: it requires the phrase `first-hit burst selection` in the Crucible screenshot verifier self-test output. The verifier did test expired→visible selection, but printed only `burst selection` and did not distinguish the first of two valid frames.
+- Strengthened `tools/verify_crucible_bubble_screenshots.py`: the self-test now supplies an expired frame followed by two valid frames and asserts that `verify_burst` returns the first valid frame. Its output now explicitly reports `first-hit burst selection`, satisfying the existing Rift contract without weakening it.
+- Aura/Crystal GameTests [#46775868898](https://github.com/craftkot/tgaumcraft/actions/runs/46775868898) independently failed in the real NeoForge GameTest `awaitFluxRiftRegistration`: the spawned entity stayed unregistered/unticked for 20 ticks at a distant coordinate. This is a separate M08 issue; it is not changed in this iteration. Preserve its crash log and investigate the entity/chunk-ticking path next.
+- Crystal outline real-client [#46775868733](https://github.com/craftkot/tgaumcraft/actions/runs/46775868733) also failed during client build/launch; it is not reclassified as a gameplay result. The six-variant placement smoke passed separately.
+- Changed only `tools/verify_crucible_bubble_screenshots.py` and this lane journal. All 28 other open PRs (#1–#3, #5–#20, #22, #48, #56–#62) were checked for both paths; no overlap. No production Java, renderer, assets, registry, Gradle, workflow YAML, main, or foreign feature branch changed.
+- No local Python/Minecraft execution is claimed from this connector-only edit. The corrected exact-SHA Flux Rift workflow must pass preflight, launch Minecraft, and verify original PCM before M16 Rift acceptance is claimed.
+- Fixed audit remains **59/100** (M16 **4/6**, M08 **5/9**); no points awarded. This is a test-contract correction, not category completion.
+- Next: inspect the new exact-SHA Flux Rift and Full Port CI results; then diagnose the M08 Flux Rift entity-registration GameTest failure from its captured crash report and production spawn path.
+
+---
+
 ## 2026-12-02 — M16 Flux Rift preflight contract repaired after Crucible verifier change
 
 - Fresh refs before this change: `main` HEAD `a4280834adc5a20b6951098af937d30ca4aeca56`; own branch HEAD `fbc8b6b7344ab1d56a4fc37aa5f7a0a137aaaea4`; PR [#4](https://github.com/craftkot/tgaumcraft/pull/4) is OPEN / DRAFT / UNMERGED.

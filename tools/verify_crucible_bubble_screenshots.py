@@ -238,10 +238,16 @@ def self_test() -> None:
         raise AssertionError(f"saturated additive bubble was not detected: {result}")
 
     selected, burst_result = verify_burst(
-        before, [("expired-frame", before.copy()), ("visible-frame", after.copy())], expected
+        before,
+        [
+            ("expired-frame", before.copy()),
+            ("first-visible-frame", after.copy()),
+            ("later-visible-frame", after.copy()),
+        ],
+        expected,
     )
-    if selected != "visible-frame" or burst_result["new_bubble_pixels"] < 4:
-        raise AssertionError(f"burst verifier did not select the visible frame: {selected} {burst_result}")
+    if selected != "first-visible-frame" or burst_result["new_bubble_pixels"] < 4:
+        raise AssertionError(f"burst verifier did not select the first visible frame: {selected} {burst_result}")
 
     for label, candidate in (
         ("identical", before.copy()),
@@ -296,7 +302,7 @@ def self_test() -> None:
     print(
         "Crucible bubble screenshot verifier self-test: PASS "
         "(saturated GL_ONE output, sRGB luminance, aspect chroma, baseline subtraction, "
-        "ROI, connected pixels, burst selection, no-change, outside-ROI, single-pixel, "
+        "ROI, connected pixels, first-hit burst selection, no-change, outside-ROI, single-pixel, "
         "froth-color, static-highlight and dark-scene rejection)"
     )
 
