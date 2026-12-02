@@ -30,8 +30,9 @@ public final class LegacyModernBiomeCompatibility {
             case "frozen_river" -> "FROZEN_RIVER";
             case "ocean", "lukewarm_ocean", "warm_ocean", "cold_ocean" -> "OCEAN";
             case "frozen_ocean" -> "FROZEN_OCEAN";
-            case "deep_ocean", "deep_lukewarm_ocean", "deep_cold_ocean",
-                 "deep_frozen_ocean" -> "DEEP_OCEAN";
+            // BETA26 has no deep-frozen variant; preserve its frozen/cold/snowy type set.
+            case "deep_frozen_ocean" -> "FROZEN_OCEAN";
+            case "deep_ocean", "deep_lukewarm_ocean", "deep_cold_ocean" -> "DEEP_OCEAN";
             case "mushroom_fields" -> "MUSHROOM_ISLAND";
             case "beach" -> "BEACH";
             case "snowy_beach" -> "COLD_BEACH";
@@ -49,7 +50,7 @@ public final class LegacyModernBiomeCompatibility {
             case "ice_spikes" -> "MUTATED_ICE_FLATS";
             case "windswept_hills", "stony_peaks", "jagged_peaks" -> "EXTREME_HILLS";
             case "windswept_gravelly_hills" -> "MUTATED_EXTREME_HILLS";
-            case "windswept_forest" -> "EXTREME_HILLS_WITH_TREES";
+            case "windswept_forest", "cherry_grove" -> "EXTREME_HILLS_WITH_TREES";
             case "snowy_slopes", "frozen_peaks" -> "ICE_MOUNTAINS";
             case "grove" -> "COLD_TAIGA";
             case "meadow" -> "PLAINS";

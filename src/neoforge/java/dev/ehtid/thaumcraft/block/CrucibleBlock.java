@@ -2,6 +2,9 @@ package dev.ehtid.thaumcraft.block;
 
 import com.mojang.serialization.MapCodec;
 import dev.ehtid.thaumcraft.blockentity.CrucibleBlockEntity;
+import dev.ehtid.thaumcraft.port.core.AspectListData;
+import dev.ehtid.thaumcraft.registry.CrucibleBubbleSoundRegistration;
+import dev.ehtid.thaumcraft.blockentity.CrucibleBubbleClientEffects;
 import dev.ehtid.thaumcraft.registry.ThaumcraftBlockEntities;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -62,8 +65,12 @@ public final class CrucibleBlock extends BaseEntityBlock {
     @Override
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(
             Level level, BlockState state, BlockEntityType<T> type) {
-        return level.isClientSide ? null : createTickerHelper(type,
-                ThaumcraftBlockEntities.CRUCIBLE.get(),
+        if (level.isClientSide) {
+            return createTickerHelper(type, ThaumcraftBlockEntities.CRUCIBLE.get(),
+                    (world, pos, actualState, tile) ->
+                            CrucibleBubbleClientEffects.tick(world, pos, tile));
+        }
+        return createTickerHelper(type, ThaumcraftBlockEntities.CRUCIBLE.get(),
                 (world, pos, actualState, tile) -> {
                     if (world instanceof ServerLevel server)
                         CrucibleBlockEntity.serverTick(server, pos, actualState, tile);
@@ -96,12 +103,27 @@ public final class CrucibleBlock extends BaseEntityBlock {
             return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
         if (level.isClientSide)
             return ItemInteractionResult.SUCCESS;
+        AspectListData before = crucible.getAspects();
         int consumed = player instanceof ServerPlayer serverPlayer
                 ? crucible.attemptSmelt(stack, 1, serverPlayer) : 0;
         if (consumed == 0)
             return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+        if (gainedAspects(before, crucible.getAspects())) playBubbleSound(level, pos);
         if (!player.getAbilities().instabuild) stack.shrink(consumed);
         return ItemInteractionResult.SUCCESS;
+    }
+
+    private static boolean gainedAspects(AspectListData before, AspectListData after) {
+        for (var aspect : after.getAspects()) {
+            if (after.getAmount(aspect) > before.getAmount(aspect)) return true;
+        }
+        return false;
+    }
+
+    /** BETA26 TileCrucible.attemptSmelt: bubble only when object aspects are added. */
+    private static void playBubbleSound(Level level, BlockPos pos) {
+        level.playSound(null, pos, CrucibleBubbleSoundRegistration.SOUND, SoundSource.BLOCKS,
+                0.2F, 1.0F + level.getRandom().nextFloat() * 0.4F);
     }
 
     /**
@@ -115,8 +137,10 @@ public final class CrucibleBlock extends BaseEntityBlock {
         if (!level.isClientSide && entity instanceof ItemEntity itemEntity
                 && level.getBlockEntity(pos) instanceof CrucibleBlockEntity crucible) {
             ItemStack dropped = itemEntity.getItem();
+            AspectListData before = crucible.getAspects();
             int consumed = crucible.dissolve(dropped, dropped.getCount());
             if (consumed > 0) {
+                if (gainedAspects(before, crucible.getAspects())) playBubbleSound(level, pos);
                 dropped.shrink(consumed);
                 if (dropped.isEmpty()) itemEntity.discard();
                 else itemEntity.setItem(dropped);
