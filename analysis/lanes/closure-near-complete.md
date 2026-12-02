@@ -3751,3 +3751,11 @@ Downloaded artifact #15421351614 and inspected its 60-fps, 1280×800 capture:
 - Changed files: `tools/verify_crucible_bubble_screenshots.py` and this lane journal. Path overlap was checked against all 28 other open PRs (#1–#3, #5–#20, #22, #48, #56–#62); none changes either path. No production Java, renderer, assets, workflow YAML, Gradle, shared smoke driver, main, or foreign branch changed.
 - Fixed rubric remains **59/100** (M16 **4/6**, M08 **5/9**). No point awarded and no category closed.
 - Next: require exact-new-SHA `M16 real Minecraft BETA26 Flux Rift ambient sound` to pass the bubble pixel gate and subsequent Crucible froth gate; then inspect the independent tube-texture client run, whose failure on the prior SHA was a Maven Central HTTP 429 before Minecraft launch.
+
+
+## 2026-12-02 — M16: bind the Rift client job to the edge-spawn verifier contract
+
+- The combined Rift/Crucible workflow's path filter includes `tools/*rift*` but not `tools/verify_crucible_bubble_screenshots.py`. The ROI fix therefore triggered the general Port CI but did not by itself schedule the exact-SHA Minecraft client job.
+- Added a fail-closed preflight to `tools/client_rift_ambient_sound_smoke.py`: before generating the client driver, it requires the Crucible verifier's edge-of-aperture regression marker, then runs the verifier's full `--self-test`. This makes changes to the rift driver trigger the existing real-client workflow and prevents silently dropping the edge-spawn test.
+- Changed files in this follow-up: `tools/client_rift_ambient_sound_smoke.py` and this journal. The path was checked against all 28 other open PRs (#1–#3, #5–#20, #22, #48, #56–#62); no overlap found. No workflow YAML or production renderer changed.
+- The previous exact-SHA Port CI on `dd105dc` is separate from the real-client proof; the combined Rift/Crucible client job must still pass on the new exact SHA before this M16 smoke correction is accepted.

@@ -6,6 +6,9 @@ import sys
 
 # Run the loader-neutral BETA26 froth contract before generating the real-client script.
 subprocess.run(["bash", "tools/test_crucible_froth_rules.sh"], check=True, stdout=sys.stderr, stderr=sys.stderr)
+bubble_verifier = Path("tools/verify_crucible_bubble_screenshots.py").read_text()
+if "edge-of-aperture bubble was not detected" not in bubble_verifier:
+    raise SystemExit("Crucible bubble verifier is missing the BETA26 edge-spawn regression")
 subprocess.run(["python3", "tools/m16/test_rift_shader_camera.py"], check=True, stdout=sys.stderr, stderr=sys.stderr)
 subprocess.run(["python3", "tools/m16/test_rift_display_startup.py"], check=True, stdout=sys.stderr, stderr=sys.stderr)
 subprocess.run(["python3", "tools/verify_crucible_bubble_screenshots.py", "--self-test"],
