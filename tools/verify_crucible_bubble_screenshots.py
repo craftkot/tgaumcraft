@@ -361,8 +361,9 @@ def self_test() -> None:
     print(
         "Crucible bubble screenshot verifier self-test: PASS "
         "(local median background, saturated GL_ONE output, sRGB additive tint, "
-        "water-composited bubble, ROI/edge spawn, overlay/thumbnail exclusion, "
-        "baseline subtraction, single-pixel, froth-color, static-highlight and dark-scene rejection)"
+        "water-composited bubble, first-hit burst selection, ROI/edge spawn, "
+        "overlay/thumbnail exclusion, baseline subtraction, single-pixel, froth-color, "
+        "static-highlight and dark-scene rejection)"
     )
 
 
