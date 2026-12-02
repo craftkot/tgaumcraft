@@ -3893,3 +3893,10 @@ Downloaded artifact #15421351614 and inspected its 60-fps, 1280×800 capture:
 - Implemented a server-authoritative `AlembicBlockEntity.drawIntoPhial` adapter using the existing immutable `LegacyAlembicLogic.take`; added the empty-phial Alembic interaction, exact 10-unit transfer, bottle-fill sound, and fail-closed handling for malformed NBT. Filled phials still do not deposit into Alembics, matching BETA26.
 - Added `AlembicPhialGameTests` using the production `PhialItem.useOn` path and production block entity. It checks 12→2 after extraction, rejects 2- and 9-unit withdrawals without mutation, and rejects filled-phial insertion. This is a native NeoForge server GameTest, not a Core-only assertion or a client smoke.
 - Code commit and journal are on this branch only. Full Port CI and the existing two-process aura/crystal GameTest workflow are expected to run from the new branch SHA; results will be recorded after they finish. No score change is claimed; overall rubric remains 59/100 pending category-level acceptance.
+
+
+### Correction — M04 Alembic phial attempt reverted (2026-12-02)
+
+- The preceding M04 entry records a real BETA26 gap, but the implementation was outside this lane's ownership. A fresh reread of `AGENTS.md` and `analysis/PARALLEL_WORKFLOW_RU.md` confirms M04 (including `PhialItem` and `Alembic*`) belongs to `feature/alchemy`; the closure lane must not touch those foreign classes without explicit coordination, even when no open-PR path overlap is present.
+- Reverted the two production-file edits and deleted the uncoordinated `AlembicPhialGameTests.java` from `feature/closure-near-complete`. The attempted commits remain in Git history followed by explicit revert commits; no force-push, foreign-branch write, or merge occurred. The Alembic-phial parity gap is handed back to the owning M04 lane, not claimed as fixed.
+- The next closure iteration returns to a self-contained M16/M08 path that does not overlap M04/M06/M07/M10 or M12 PR #9. The fixed score remains 59/100.
