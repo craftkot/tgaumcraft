@@ -3876,3 +3876,11 @@ Downloaded artifact #15421351614 and inspected its 60-fps, 1280×800 capture:
 
 ---
 
+## 2026-12-02 — M16: make the filled-phial pixel crop use live window geometry
+
+- Before the new real-client job ran, reviewed the screenshot geometry: the client is decorated by Openbox and the root capture is 1280x800 while the Minecraft client area is resized to 1024x768. A hard-coded root Y coordinate could be offset by the window frame and produce a false negative/false positive.
+- Corrected the smoke harness to derive the actual game-window X/Y/WIDTH/HEIGHT from xdotool and call the existing minecraft_gui_point helper for the survival inventory's 176x166 GUI, guiScale=2, hotbar slot 0 center (16,150). The assertion now receives that actual root-space center and checks a 40x40 crop around it.
+- This is test-harness hardening only; no production resource or Java changed in this follow-up. The previous asset commit remains 0d1eee5a78f263de09cdd361a3df3ee9b537c2ff. The new smoke/CI result must still be inspected on the latest exact SHA; no score is awarded.
+
+---
+

@@ -295,7 +295,7 @@ def _self_test() -> None:
 # run/options.txt fixes guiScale=2; the actual game window is 1024x768 at
 # Xvfb origin (0,0). The survival inventory is 176x166 GUI pixels, and its
 # first hotbar slot occupies this screen-space region at scale 2.
-PHIAL_SLOT_BOUNDS = (348, 498, 388, 538)
+PHIAL_SLOT_HALF_SIZE = 20
 PHIAL_ANIMATION_LOG_MARKERS = (
     "TC_SMOKE_PHIAL_JAR_WITHDRAWN=YES",
     "PHIAL_ANIMATION_JAR_DEBIT_CONFIRMED",
@@ -347,7 +347,9 @@ def _phial_animation_self_test() -> None:
     print("BETA26 filled-phial animation pixel-diff self-test: PASS")
 
 
-def _assert_phial_animation(log_path: Path, first_path: Path, second_path: Path) -> None:
+def _assert_phial_animation(
+    log_path: Path, first_path: Path, second_path: Path, center_x: int, center_y: int
+) -> None:
     log = log_path.read_text(encoding="utf-8", errors="replace")
     for marker in PHIAL_ANIMATION_LOG_MARKERS:
         if marker not in log:
@@ -362,10 +364,16 @@ def _assert_phial_animation(log_path: Path, first_path: Path, second_path: Path)
         raise SystemExit("filled-phial screenshots have different dimensions or pixel formats")
     if width_a < 1024 or height_a < 768:
         raise SystemExit(f"filled-phial screenshots are unexpectedly small: {width_a}x{height_a}")
-    if PHIAL_SLOT_BOUNDS[2] > width_a or PHIAL_SLOT_BOUNDS[3] > height_a:
-        raise SystemExit("filled-phial hotbar crop falls outside the real-client screenshot")
+    bounds = (
+        center_x - PHIAL_SLOT_HALF_SIZE,
+        center_y - PHIAL_SLOT_HALF_SIZE,
+        center_x + PHIAL_SLOT_HALF_SIZE,
+        center_y + PHIAL_SLOT_HALF_SIZE,
+    )
+    if bounds[0] < 0 or bounds[1] < 0 or bounds[2] > width_a or bounds[3] > height_a:
+        raise SystemExit(f"filled-phial hotbar crop falls outside the real-client screenshot: {bounds}")
 
-    changed, total_delta = _count_changed_pixels(rows_a, rows_b, bpp_a, PHIAL_SLOT_BOUNDS)
+    changed, total_delta = _count_changed_pixels(rows_a, rows_b, bpp_a, bounds)
     if changed < 3 or total_delta < 72:
         raise SystemExit(
             "BETA26 filled-phial overlay did not animate in the real inventory: "
@@ -373,7 +381,7 @@ def _assert_phial_animation(log_path: Path, first_path: Path, second_path: Path)
         )
     print(
         "BETA26 filled-phial animation visible in real client: "
-        f"changed_pixels={changed} total_delta={total_delta} crop={PHIAL_SLOT_BOUNDS}"
+        f"changed_pixels={changed} total_delta={total_delta} crop={bounds}"
     )
     print("BETA26_PHIAL_ANIMATED_OVERLAY_REAL_CLIENT=PASS")
 
@@ -405,13 +413,16 @@ def main() -> None:
         _self_test()
         _phial_animation_self_test()
         return
-    if len(sys.argv) == 5 and sys.argv[1] == "--phial-animation":
-        _assert_phial_animation(Path(sys.argv[2]), Path(sys.argv[3]), Path(sys.argv[4]))
+    if len(sys.argv) == 7 and sys.argv[1] == "--phial-animation":
+        _assert_phial_animation(
+            Path(sys.argv[2]), Path(sys.argv[3]), Path(sys.argv[4]),
+            int(sys.argv[5]), int(sys.argv[6])
+        )
         return
     if len(sys.argv) != 3:
         raise SystemExit(
             "usage: assert_client_jar_liquid_smoke.py CLIENT_LOG SCREENSHOT_PNG "
-            "or --phial-animation CLIENT_LOG FIRST_PNG SECOND_PNG"
+            "or --phial-animation CLIENT_LOG FIRST_PNG SECOND_PNG SLOT_CENTER_X SLOT_CENTER_Y"
         )
     _assert_client(Path(sys.argv[1]), Path(sys.argv[2]))
 

@@ -225,10 +225,15 @@ body = r'''
   capture 102-phial-filled-animation-b
   xdotool key --clearmodifiers e
   send_chat '/gamemode creative'
+  phial_geometry="$(xdotool getwindowgeometry --shell "$WIN")"
+  eval "$phial_geometry"
+  read -r phial_slot_x phial_slot_y < <(minecraft_gui_point "$X" "$Y" "$WIDTH" "$HEIGHT" 2 176 166 16 150)
+  echo "PHIAL_HOTBAR_SLOT_CENTER=$phial_slot_x,$phial_slot_y" | tee -a client-smoke-status.txt
   python3 tools/assert_client_jar_liquid_smoke.py --phial-animation \
     client-smoke/client.log \
     client-smoke/screenshots/101-phial-filled-animation-a.png \
-    client-smoke/screenshots/102-phial-filled-animation-b.png
+    client-smoke/screenshots/102-phial-filled-animation-b.png \
+    "$phial_slot_x" "$phial_slot_y"
   echo 'BETA26_PHIAL_ANIMATED_OVERLAY_REAL_CLIENT=PASS' | tee -a client-smoke-status.txt client-smoke/client.log
 
   echo 'JAR_METAL_PARTS_REAL_CLIENT_AND_SCREENSHOT=PASS' | tee -a client-smoke-status.txt client-smoke/client.log
