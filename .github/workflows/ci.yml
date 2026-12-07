@@ -25,8 +25,9 @@ jobs:
           rm -rf "$OUT"
           mkdir -p "$OUT"
           mapfile -t CORE_SOURCES < <(find src/main/java/dev/ehtid/thaumcraft/port/core -name '*.java' -print | sort)
-          javac --release 21 -d "$OUT" "${CORE_SOURCES[@]}" src/test/java/dev/ehtid/thaumcraft/port/core/CoreParityTest.java src/test/java/dev/ehtid/thaumcraft/port/core/CrystalFarmerParityTest.java src/test/java/dev/ehtid/thaumcraft/port/core/CrystalGrowthParityTest.java src/test/java/dev/ehtid/thaumcraft/port/core/CrystalMeshParityTest.java src/test/java/dev/ehtid/thaumcraft/port/core/EssentiaJarParityTest.java src/test/java/dev/ehtid/thaumcraft/port/core/EssentiaSourceOrderParityTest.java src/test/java/dev/ehtid/thaumcraft/port/core/InfusionRitualLedgerParityTest.java src/test/java/dev/ehtid/thaumcraft/port/core/CrystalFarmerIngredientProgressTest.java src/test/java/dev/ehtid/thaumcraft/port/core/CrystalFarmerFinishCheckpointTest.java src/test/java/dev/ehtid/thaumcraft/port/core/LegacyTheorycraftSourceVisParityTest.java
+          javac --release 21 -d "$OUT" "${CORE_SOURCES[@]}" src/test/java/dev/ehtid/thaumcraft/port/core/CoreParityTest.java src/test/java/dev/ehtid/thaumcraft/port/core/CrystalFarmerParityTest.java src/test/java/dev/ehtid/thaumcraft/port/core/CrystalGrowthParityTest.java src/test/java/dev/ehtid/thaumcraft/port/core/CrystalMeshParityTest.java src/test/java/dev/ehtid/thaumcraft/port/core/EssentiaJarParityTest.java src/test/java/dev/ehtid/thaumcraft/port/core/EssentiaSourceOrderParityTest.java src/test/java/dev/ehtid/thaumcraft/port/core/InfusionRitualLedgerParityTest.java src/test/java/dev/ehtid/thaumcraft/port/core/CrystalFarmerIngredientProgressTest.java src/test/java/dev/ehtid/thaumcraft/port/core/CrystalFarmerFinishCheckpointTest.java src/test/java/dev/ehtid/thaumcraft/port/core/LegacyTheorycraftSourceVisParityTest.java src/test/java/dev/ehtid/thaumcraft/port/core/LegacyEssentiaMirrorLogicTest.java
           java -cp "$OUT" dev.ehtid.thaumcraft.port.core.CoreParityTest | tee /tmp/core.txt
+          java -cp "$OUT" dev.ehtid.thaumcraft.port.core.LegacyEssentiaMirrorLogicTest
           java -cp "$OUT" dev.ehtid.thaumcraft.port.core.LegacyTheorycraftSourceVisParityTest | tee /tmp/source-vis.txt
           grep -q "Original BETA26 CardInfuse explicit ore-tag Vis: OK" /tmp/source-vis.txt
           java -cp "$OUT" dev.ehtid.thaumcraft.port.core.CrystalFarmerParityTest | tee /tmp/crystal-farmer.txt
@@ -563,3 +564,93 @@ jobs:
           name: thaumcraft-port-jars
           path: build/libs/*.jar
           if-no-files-found: error
+
+  alchemy-native-gametest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.2.1'
+      - name: Run native NeoForge GameTests on checked-out candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "Candidate SHA: $(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
+          gradle --init-script tools/alchemy-gametest.gradle runAlchemyGameTest --no-daemon --console=plain 2>&1 | tee alchemy-native-gametest.log
+      - name: Require nonzero native GameTest pass count
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s alchemy-native-gametest.log
+          if grep -Eiq 'No test functions were given!|Failed to start the minecraft server|Exception in thread|[[:space:]]BUILD FAILED' alchemy-native-gametest.log; then
+            exit 1
+          fi
+          grep -Eiq 'All [1-9][0-9]* (required )?tests? passed|[1-9][0-9]* tests? (passed|succeeded)' alchemy-native-gametest.log
+          grep -Eiq 'All ([4-9]|[1-9][0-9]+) (required )?tests? passed|([4-9]|[1-9][0-9]+) tests? (passed|succeeded)' alchemy-native-gametest.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: alchemy-native-gametest-log
+          path: alchemy-native-gametest.log
+          if-no-files-found: warn
+
+  real-mirror-client:
+    # A candidate-only PR job: actually launch Minecraft, never claim a
+    # successful GUI probe from bash -n or server startup alone.
+    if: ${{ github.event_name == 'push' && github.ref_name == 'integration/alchemy-playable-2026-12-07' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.2.1'
+      - name: Install Minecraft GUI prerequisites
+        run: |
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            xvfb xdotool openbox mesa-utils libgl1-mesa-dri \
+            imagemagick ffmpeg x11-utils
+      - name: Run actual mirror transport in NeoForge client
+        shell: bash
+        env:
+          THAUMCRAFT_MIRROR_SMOKE: '1'
+        run: |
+          set -euo pipefail
+          echo "Candidate SHA: $(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
+          bash -n tools/client_smoke.sh
+          bash tools/client_smoke.sh 2>&1 | tee mirror-client-runner.log
+          grep -Fxq 'PASS: linked essentia mirrors transferred a physically debited jar unit' client-smoke-status.txt
+          grep -Fq 'MIRROR_EXACT_TOTAL_12_CONFIRMED' client-smoke-status.txt
+          grep -Fq 'MIRROR_REVERSE_EXACT_TOTAL_12_CONFIRMED' client-smoke-status.txt
+      - name: Document evidence limits
+        if: always()
+        run: |
+          echo 'GUI mirror smoke is not a native GameTest, reload or concurrency anti-dupe test.' >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload evidence on success or failure
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: real-mirror-client-evidence
+          path: |
+            mirror-client-runner.log
+            client-smoke-status.txt
+            client-smoke/client.log
+            client-smoke/screenshots/
+            client-smoke/renderer.txt
+            client-smoke/xvfb.log
+          if-no-files-found: warn
+          retention-days: 7
